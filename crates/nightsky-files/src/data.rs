@@ -280,7 +280,7 @@ impl IDropTarget_Impl for Target_Impl {
     fn Drop(&self, data: Ref<IDataObject>, keys: MODIFIERKEYS_FLAGS, at: &POINTL, effect: *mut DROPEFFECT) -> Result<()> {
         // Out of an archive or a letter: the source takes them away again once
         // it hears they were dropped.
-        let passing = self.files.borrow().iter().any(|f| f.starts_with(std::env::temp_dir()));
+        let passing = self.files.borrow().iter().any(|f| bounds::inside(f, &std::env::temp_dir()));
         let does = self.ask(at, keys, effect, true);
         if let Some(p) = &self.picture {
             // SAFETY: as above.

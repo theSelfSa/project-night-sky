@@ -16,6 +16,14 @@ function Run([string]$what, [scriptblock]$step) {
     if ($LASTEXITCODE) { throw "$what failed" }
 }
 
+# Programs keep the paths of the source they were built from, for their error
+# messages. The packages' are under your user folder, so those are shortened:
+# for Rust here, and for the C++ in some packages through the compiler's own
+# variable. These flags replace the ones in .cargo\config.toml, so its one is here too.
+$packages = if ($env:CARGO_HOME) { $env:CARGO_HOME.TrimEnd('\') } else { "$env:USERPROFILE\.cargo" }
+$env:CARGO_ENCODED_RUSTFLAGS = @('-C', 'target-feature=+crt-static', "--remap-path-prefix=$packages=cargo") -join [char]0x1f
+$env:CL = "/d1trimfile:`"$packages\\`" $env:CL".TrimEnd()
+
 # The settings app lists these as resources and won't compile without them,
 # and the bundle copies them. The helper and the lock screen go first: nightsky.exe
 # carries their hashes and checks them before setting them up.
@@ -48,7 +56,7 @@ if (-not $SkipTests) {
     # So is the memory window motion's pictures leave: theirs would count too.
     $alone = 'idle_acts_keep_the_resting_budget', 'pictures_never_flown_do_not_pile_up'
     $skip = $alone | ForEach-Object { '--skip', $_ }
-    Run 'Rust tests' { cargo test --workspace --release -- @skip }
+    Run 'Rust tests' { cargo test --workspace --release --no-fail-fast -- @skip }
     foreach ($one in $alone) { Run "By itself: $one" { cargo test --release -p nightsky-daemon --bin nightskyd $one } }
 }
 if ($Lint) {

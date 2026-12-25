@@ -24,7 +24,11 @@ pub fn may_change(path: &Path) -> bool {
 #[cfg(test)]
 pub fn may_change(path: &Path) -> bool {
     let temp = std::env::temp_dir();
-    path.strip_prefix(&temp).ok().and_then(|p| p.components().next()).and_then(|c| c.as_os_str().to_str()).is_some_and(|first| first.starts_with(crate::testbox::NAME)) && inside(path, &temp)
+    let Ok(real) = temp.canonicalize() else { return false };
+    // The test's folder, right in the temp folder. Compared as Windows writes
+    // it: either can be written with a short name (RUNNER~1).
+    let own = |a: &Path| a.file_name().is_some_and(|n| n.to_string_lossy().starts_with(crate::testbox::NAME)) && a.parent().and_then(|p| p.canonicalize().ok()).is_some_and(|p| p == real);
+    path.ancestors().any(own) && inside(path, &temp)
 }
 
 /// Whether `path` is in `folder` (or the folder itself), links followed.
@@ -61,5 +65,18 @@ mod tests {
         assert!(!may_change(Path::new(r"C:\Windows\x.txt")));
         assert!(inside(&b.dir.join("a.txt"), &b.dir) && inside(&b.dir, &b.dir));
         assert!(!inside(&b.dir.join("a.txt"), &b.dir.join("other")));
+    }
+
+    /// The temp folder is written with a short name when yours is long
+    /// (C:\Users\RUNNER~1), and what's in it comes with either.
+    #[test]
+    fn a_short_name_is_the_same_folder() {
+        let b = crate::testbox::Box::new("short names");
+        let file = b.file("a.txt", b"a");
+        let short = crate::testbox::short(&b.dir);
+        for (path, folder) in [(&file, &short), (&short.join("a.txt"), &b.dir)] {
+            assert!(inside(path, folder), "{} in {}", path.display(), folder.display());
+        }
+        assert!(may_change(&file));
     }
 }

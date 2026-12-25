@@ -57,6 +57,15 @@ impl Box {
     }
 }
 
+/// `path` by its short name, where the disk keeps them (else as it is).
+pub fn short(path: &Path) -> PathBuf {
+    use windows::Win32::Storage::FileSystem::GetShortPathNameW;
+    let mut name = [0u16; 1024];
+    // SAFETY: fills a local, whose size goes with it.
+    let n = unsafe { GetShortPathNameW(&windows::core::HSTRING::from(path), Some(&mut name)) } as usize;
+    if n == 0 || n > name.len() { path.to_path_buf() } else { PathBuf::from(String::from_utf16_lossy(&name[..n])) }
+}
+
 impl Drop for Box {
     fn drop(&mut self) {
         assert!(self.dir.file_name().is_some_and(|n| n.to_string_lossy().starts_with(NAME)));
