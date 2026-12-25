@@ -57,7 +57,8 @@ if (-not $SkipTests) {
     $alone = 'idle_acts_keep_the_resting_budget', 'pictures_never_flown_do_not_pile_up'
     $skip = $alone | ForEach-Object { '--skip', $_ }
     Run 'Rust tests' { cargo test --workspace --release --no-fail-fast -- @skip }
-    foreach ($one in $alone) { Run "By itself: $one" { cargo test --release -p nightsky-daemon --bin nightskyd $one } }
+    # As the whole workspace: on its own the program would be built all over again.
+    foreach ($one in $alone) { Run "By itself: $one" { cargo test --workspace --release --bin nightskyd $one } }
 }
 if ($Lint) {
     Run 'Clippy' { cargo clippy --workspace --all-targets --release -- -D warnings }

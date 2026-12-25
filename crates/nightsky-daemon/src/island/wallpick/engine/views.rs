@@ -20,7 +20,7 @@ const COVER_BACK: f32 = 0.9;
 
 fn aspect_of(ctx: &Ctx<'_>, idx: usize) -> Option<f32> {
     let c = ctx.cards[idx];
-    (c.w > 0 && c.h > 0).then(|| c.w as f32 / c.h as f32)
+    (c.w > 0 && c.h > 0).then_some(c.w as f32 / c.h as f32)
 }
 
 impl Scene {

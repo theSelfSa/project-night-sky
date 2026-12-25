@@ -12,7 +12,7 @@ lands in `target\release\bundle\nsis`.
 | Option | Does |
 | --- | --- |
 | `-SkipTests` | Builds without the tests |
-| `-Lint` | Runs Clippy too |
+| `-Lint` | Runs Clippy too. Newer versions have more rules: the one that counts is in [`ci.yml`](../.github/workflows/ci.yml) |
 
 The installer is `ProjectNightSky-<version>-setup.exe`. When `TAURI_SIGNING_PRIVATE_KEY_PATH` points at the
 signing key, `latest.json` is made beside it: the app reads that file to find an update, so a release needs both.

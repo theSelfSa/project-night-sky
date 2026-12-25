@@ -428,7 +428,7 @@ impl App {
             let mut a = Activity::new(id.clone(), Kind::Progress, name);
             a.icon = "download".into();
             a.app = (!browser.is_empty()).then(|| browser.clone());
-            a.progress = (total > 0).then(|| got as f32 / total as f32);
+            a.progress = (total > 0).then_some(got as f32 / total as f32);
             let mut detail = if total > 0 { format!("{} of {}", bytes(got), bytes(total)) } else { bytes(got) };
             if let Some(s) = speed.filter(|s| *s > 0.0 && !paused) {
                 detail.push_str(&format!(" · {}/s", bytes(s as u64)));
