@@ -1,0 +1,59 @@
+id = "focus-chime"
+name = "Focus chime"
+version = "1.0.0"
+author = "Project Night Sky"
+description = "A chip on the island when one of your chosen apps comes to the front."
+nightsky = ">=1.2.0"
+api = 1
+permissions = ["windows.read", "island"]
+memory_mb = 4
+
+[[settings]]
+key = "apps"
+type = "app_list"
+label = "Apps"
+help = "Coming to the front of one of these shows the chip. Empty means every app."
+default = ["Code.exe", "WindowsTerminal.exe"]
+
+[[settings]]
+key = "look"
+type = "heading"
+label = "How it shows"
+
+[[settings]]
+key = "style"
+type = "choice"
+label = "Show it as"
+default = "chip"
+options = [
+  { value = "chip", label = "A chip" },
+  { value = "notice", label = "A notice" },
+]
+
+[[settings]]
+key = "message"
+type = "text"
+label = "Words"
+help = "{app} becomes the app's name, {count} how many times it has come to the front."
+default = "Now in {app}"
+max_length = 60
+placeholder = "Now in {app}"
+
+[[settings]]
+key = "with_title"
+type = "bool"
+label = "Add the window's title"
+default = false
+show_if = { key = "style", equals = "notice" }
+
+[[settings]]
+key = "quiet_ms"
+type = "number"
+label = "Quiet after showing"
+help = "Another app coming to the front within this time shows nothing."
+unit = "ms"
+min = 0
+max = 5000
+step = 100
+integer = true
+default = 600

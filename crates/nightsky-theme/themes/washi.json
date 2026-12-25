@@ -1,0 +1,56 @@
+{
+  "format": 1,
+  "id": "washi",
+  "name": "Washi",
+  "author": "Project Night Sky",
+  "description": "Ink on paper: black by night, warm white by day.",
+  "extends": "sumi",
+  "tokens": {
+    "wallpaper-transition": "ink-bleed",
+    "wallpaper-picker": "cards",
+    "pointer": "brush",
+    "start-style": "folding",
+    "widget-frame": "paper",
+    "clock-style": "script"
+  },
+  "modes": [
+    "dark",
+    "light"
+  ],
+  "light": {
+    "tokens": {
+      "ink": "#16140F",
+      "soft": "#47433A",
+      "dim": "#625D50",
+      "signal": "#A8211A",
+      "accent": "#16140F",
+      "on-accent": "#F7F2E6",
+      "cool": "#0F5670",
+      "on-cool": "#F7F2E6",
+      "hazard": "#F7F2E6",
+      "raise": "#E6DFCE",
+      "line": "#CFC6B0",
+      "line-strong": "#A79D84",
+      "outline": "#16140F",
+      "frost": "#F3EEE1",
+      "frost-strength": 0.62,
+      "plate-shade": "#E2DAC8",
+      "plate-lit": "#F7F2E6",
+      "plate-ink": "#16140F",
+      "hot-shade": "#2A2620",
+      "hot-lit": "#16140F",
+      "hot-ink": "#F7F2E6",
+      "hot-line": "#F7F2E6",
+      "bezel-shade": "#E6DFCE",
+      "bezel-lit": "#F3EEE1",
+      "machine": "#DED6C3",
+      "bolt": "#A79D84",
+      "screen": "#F7F2E6",
+      "blade-shade": "#D2C9B4",
+      "blade-lit": "#E6DFCE",
+      "panel": "#F3EEE1",
+      "island-top": "#F3EEE1",
+      "island-bottom": "#F3EEE1"
+    }
+  }
+}

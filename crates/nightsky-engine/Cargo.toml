@@ -1,0 +1,15 @@
+[package]
+name = "nightsky-engine"
+description = "Project Night Sky's rules, with no Windows calls: the settings file, actions, keys, wheels, what each app's keys do, typing and mod manifests"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+nightsky-protocol.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_ignored = "0.1"
+toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }

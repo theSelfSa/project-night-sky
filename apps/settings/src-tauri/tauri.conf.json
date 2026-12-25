@@ -1,0 +1,98 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Project Night Sky",
+  "mainBinaryName": "nightsky-settings",
+  "identifier": "app.nightsky.settings",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:1520",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "create": false,
+        "title": "Project Night Sky",
+        "width": 1200,
+        "height": 780,
+        "minWidth": 1000,
+        "minHeight": 660,
+        "center": true,
+        "decorations": false,
+        "visible": false,
+        "backgroundColor": "#050307",
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion --disable-gpu --enable-unsafe-swiftshader"
+      },
+      {
+        "label": "widgets",
+        "create": false,
+        "title": "Widget editor",
+        "width": 404,
+        "height": 780,
+        "resizable": false,
+        "maximizable": false,
+        "minimizable": false,
+        "decorations": false,
+        "visible": false,
+        "focus": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "backgroundColor": "#050307",
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion --disable-gpu --enable-unsafe-swiftshader"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self' ipc: http://ipc.localhost; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "Project Night Sky",
+    "shortDescription": "A desktop shell for Windows 11, with its own Start, dock, island, wheels, wallpapers and lock screen",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"],
+    "resources": {
+      "../../../target/release/nightskyd.exe": "nightskyd.exe",
+      "../../../target/release/nightsky.exe": "nightsky.exe",
+      "../../../target/release/nightsky-keys.exe": "nightsky-keys.exe",
+      "../../../target/release/nightsky-lock.exe": "nightsky-lock.exe",
+      "../../../target/release/nightsky-live.exe": "nightsky-live.exe",
+      "../../../target/release/nightsky-index.exe": "nightsky-index.exe",
+      "../../../target/release/nightsky-look.exe": "nightsky-look.exe",
+      "../../../target/release/nightsky-menu.exe": "nightsky-menu.exe",
+      "../../../target/release/nightsky-files.exe": "nightsky-files.exe",
+      "../../../target/shell/nightsky_shell.dll": "nightsky-shell.dll",
+      "../../../target/shell/nightsky_glass_hook.dll": "nightsky-glass.dll",
+      "../../../THIRD-PARTY-NOTICES.md": "licences/THIRD-PARTY-NOTICES.md",
+      "../../../licences/LIBRARIES.txt": "licences/LIBRARIES.txt",
+      "../../../assets/fonts/chakra_petch_OFL.txt": "licences/chakra_petch_OFL.txt",
+      "../../../assets/fonts/barlow_condensed_OFL.txt": "licences/barlow_condensed_OFL.txt",
+      "../../../assets/fonts/newsreader_OFL.txt": "licences/newsreader_OFL.txt",
+      "../../../assets/fonts/nunito_OFL.txt": "licences/nunito_OFL.txt",
+      "../../../assets/fonts/outfit_OFL.txt": "licences/outfit_OFL.txt",
+      "../../../assets/fonts/jetbrains_mono_OFL.txt": "licences/jetbrains_mono_OFL.txt",
+      "../../../assets/fonts/shippori_mincho_b1_OFL.txt": "licences/shippori_mincho_b1_OFL.txt",
+      "../../../assets/fonts/tilt_neon_OFL.txt": "licences/tilt_neon_OFL.txt",
+      "../../../assets/fonts/yuji_syuku_OFL.txt": "licences/yuji_syuku_OFL.txt"
+    },
+    "windows": {
+      "webviewInstallMode": { "type": "embedBootstrapper" },
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "./installer-hooks.nsh",
+        "installerIcon": "icons/icon.ico",
+        "headerImage": "icons/installer-header.bmp",
+        "sidebarImage": "icons/installer-sidebar.bmp"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEFBMUY1N0YxRTU3QjZGNUUKUldSZWIzdmw4VmNmcWdpVjJrRW92ajg1K3RJTnh5TUxudDRtU0pSMXhvRXZ5USsrMlUwUzcrVEkK",
+      "endpoints": ["https://github.com/theSelfSa/project-night-sky/releases/latest/download/latest.json"],
+      "windows": { "installMode": "passive" }
+    }
+  }
+}

@@ -1,0 +1,83 @@
+; Project Night Sky installer: the settings app plus the background app (nightskyd.exe) and
+; the command line tool (nightsky.exe). `nightsky setup` makes the scheduled task
+; that starts the background app, and `nightsky quit` lets it hand the dial back.
+
+!macro NIGHTSKY_STOP
+  IfFileExists "$INSTDIR\nightsky.exe" nightsky_quit nightsky_wait
+  nightsky_quit:
+    nsExec::Exec '"$INSTDIR\nightsky.exe" quit'
+  nightsky_wait:
+  StrCpy $1 0
+  nightsky_check:
+    nsis_tauri_utils::FindProcessCurrentUser "nightskyd.exe"
+    Pop $0
+    IntCmp $0 0 0 nightsky_gone nightsky_gone
+    IntOp $1 $1 + 1
+    IntCmp $1 20 nightsky_force
+    Sleep 250
+    Goto nightsky_check
+  nightsky_force:
+    nsExec::Exec 'taskkill /F /IM nightskyd.exe'
+    Sleep 500
+    ; The dock's guard has the same name and went too, so its job falls to this.
+    IfFileExists "$INSTDIR\nightsky.exe" 0 nightsky_gone
+      nsExec::Exec '"$INSTDIR\nightsky.exe" restore'
+  nightsky_gone:
+  ; The live wallpaper host leaves when nightskyd's channel closes; this is for
+  ; one caught between the two, so its file is free to replace.
+  nsExec::Exec 'taskkill /F /IM nightsky-live.exe'
+  nsExec::Exec 'taskkill /F /IM nightsky-index.exe'
+  nsExec::Exec 'taskkill /F /IM nightsky-look.exe'
+  ; A design being tried. The one set up in Program Files isn't this file.
+  nsExec::Exec 'taskkill /F /IM nightsky-lock.exe'
+  ; The menu helper leaves with nightskyd too, unless it has a window open.
+  nsExec::Exec 'taskkill /F /IM nightsky-menu.exe'
+  ; Its windows close first, which keeps how they were left, and a copy or
+  ; move it has under way is waited for: Windows shows how far it is.
+  IfFileExists "$INSTDIR\nightsky-files.exe" 0 +2
+    nsExec::Exec '"$INSTDIR\nightsky-files.exe" --leave'
+  Sleep 300
+  nsExec::Exec 'taskkill /F /IM nightsky-files.exe'
+!macroend
+
+!macro NSIS_HOOK_PREINSTALL
+  !insertmacro NIGHTSKY_STOP
+!macroend
+
+!macro NSIS_HOOK_POSTINSTALL
+  nsExec::Exec '"$INSTDIR\nightsky.exe" setup'
+  nsExec::Exec '"$INSTDIR\nightsky.exe" native-host install'
+  nsExec::Exec '"$INSTDIR\nightsky.exe" keys refresh'
+  nsExec::Exec '"$INSTDIR\nightsky.exe" lock refresh'
+  nsExec::Exec '"$INSTDIR\nightsky.exe" start'
+!macroend
+
+; An upgrade runs the old uninstaller in place, from the install folder itself.
+; A real uninstall runs it from a temporary copy. Upgrades keep what you set up.
+!macro NSIS_HOOK_PREUNINSTALL
+  !insertmacro NIGHTSKY_STOP
+  StrCmp $EXEDIR $INSTDIR nightsky_upgrading
+  StrCmp $UpdateMode 1 nightsky_upgrading
+    nsExec::Exec '"$INSTDIR\nightsky.exe" native-host uninstall'
+    nsExec::Exec '"$INSTDIR\nightsky.exe" keys remove'
+    nsExec::Exec '"$INSTDIR\nightsky.exe" lock remove'
+    nsExec::Exec '"$INSTDIR\nightsky.exe" setup remove'
+    ; The copies of nightsky-shell.dll explorer loaded; one it still holds stays.
+    RMDir /r "$INSTDIR\shell"
+    ; The copies of nightsky-glass.dll the apps you picked loaded.
+    RMDir /r "$INSTDIR\glass"
+    StrCmp $DeleteAppDataCheckboxState 1 0 nightsky_keep_secrets
+      nsExec::Exec '"$INSTDIR\nightsky.exe" setup forget'
+    nightsky_keep_secrets:
+    RMDir /r "$LOCALAPPDATA\Project Night Sky\pointers"
+  nightsky_upgrading:
+!macroend
+
+!macro NSIS_HOOK_POSTUNINSTALL
+  StrCmp $EXEDIR $INSTDIR nightsky_kept
+  StrCmp $UpdateMode 1 nightsky_kept
+  StrCmp $DeleteAppDataCheckboxState 1 0 nightsky_kept
+    RMDir /r "$APPDATA\Project Night Sky"
+    RMDir /r "$LOCALAPPDATA\Project Night Sky"
+  nightsky_kept:
+!macroend

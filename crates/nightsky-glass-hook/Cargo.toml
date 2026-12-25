@@ -1,0 +1,20 @@
+[package]
+name = "nightsky-glass-hook"
+description = "Glass's inside layer: Project Night Sky's 64-bit hook DLL, loaded only into apps you pick, that makes their classic content see-through"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Shipped built with `--profile shell`, whose panics unwind: every entry from
+# the app catches them, so none can take the app down.
+[lib]
+name = "nightsky_glass_hook"
+crate-type = ["cdylib"]
+
+[dependencies]
+# MinHook (BSD-2-Clause) through its Rust wrapper (MIT): patches a function's
+# first bytes with the app's other threads suspended.
+minhook = "0.9"

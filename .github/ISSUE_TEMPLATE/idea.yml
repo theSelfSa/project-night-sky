@@ -1,0 +1,16 @@
+name: An idea
+description: Something it could do, or do better
+labels: [enhancement]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What do you want to do?
+      description: The thing you're trying to do, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How could it work?
+      description: If you've seen it done well somewhere, a link helps.

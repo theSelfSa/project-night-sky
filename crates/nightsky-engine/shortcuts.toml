@@ -1,0 +1,65 @@
+# Apps' own shortcuts for the shortcut sheet: only keys the app's own pages
+# list for Windows, with the page they were read on (December 2026). What an
+# app's App wheel does in defaults.toml is added after them. A row is what it
+# does, then the keys that do it.
+
+[[app]]
+exe = ["chrome.exe"]
+source = "https://support.google.com/chrome/answer/157179"
+keys = [
+    ["New tab", "ctrl+t"], ["Close tab", "ctrl+w"], ["Reopen closed tab", "ctrl+shift+t"],
+    ["Previous / next tab", "ctrl+shift+tab", "ctrl+tab"], ["Last tab", "ctrl+9"],
+    ["New window", "ctrl+n"], ["Incognito window", "ctrl+shift+n"],
+    ["Address bar", "ctrl+l"], ["Find on the page", "ctrl+f"], ["Back / forward", "alt+left", "alt+right"],
+    ["Reload", "ctrl+r"], ["Reload everything", "ctrl+shift+r"],
+    ["History", "ctrl+h"], ["Downloads", "ctrl+j"], ["Bookmark this page", "ctrl+d"], ["Bookmarks bar", "ctrl+shift+b"],
+    ["Full screen", "f11"], ["Developer tools", "f12"],
+]
+
+[[app]]
+exe = ["Code.exe"]
+source = "https://code.visualstudio.com/docs/reference/default-keybindings"
+keys = [
+    ["Commands", "ctrl+shift+p"], ["Open a file by name", "ctrl+p"], ["Settings", "ctrl+comma"],
+    ["Find in files", "ctrl+shift+f"], ["Go to line", "ctrl+g"], ["Go to symbol", "ctrl+shift+o"], ["Go to definition", "f12"],
+    ["Rename symbol", "f2"], ["Quick fix", "ctrl+period"], ["Format document", "shift+alt+f"],
+    ["Comment the line", "ctrl+slash"], ["Move line up / down", "alt+up", "alt+down"], ["Copy the line", "shift+alt+up", "shift+alt+down"],
+    ["Delete line", "ctrl+shift+k"], ["Select the next match", "ctrl+d"],
+    ["Split editor", "ctrl+backslash"], ["Sidebar", "ctrl+b"], ["Explorer", "ctrl+shift+e"], ["Terminal", "ctrl+backtick"],
+    ["Start debugging", "f5"], ["Breakpoint", "f9"],
+]
+
+[[app]]
+exe = ["WindowsTerminal.exe"]
+source = "https://learn.microsoft.com/windows/terminal/customize-settings/actions"
+keys = [
+    ["New tab", "ctrl+shift+t"], ["Duplicate tab", "ctrl+shift+d"], ["Next tab", "ctrl+tab"], ["Pick a profile", "ctrl+shift+space"],
+    ["Split pane", "alt+shift+d"], ["Split to the right / down", "alt+shift+equals", "alt+shift+minus"], ["Pane to the left / right", "alt+left", "alt+right"], ["Pane above / below", "alt+up", "alt+down"], ["Close pane", "ctrl+shift+w"],
+    ["Copy", "ctrl+shift+c"], ["Paste", "ctrl+shift+v"], ["Find", "ctrl+shift+f"],
+    ["Settings", "ctrl+comma"], ["Full screen", "f11"],
+]
+
+[[app]]
+exe = ["WINWORD.EXE"]
+source = "https://support.microsoft.com/office/keyboard-shortcuts-in-word-95ef89dd-7142-4b50-afb2-f762f663ceb2"
+keys = [
+    ["Undo / redo", "ctrl+z", "ctrl+y"], ["Find", "ctrl+f"], ["Replace", "ctrl+h"], ["Go to", "ctrl+g"],
+    ["Bold", "ctrl+b"], ["Italic", "ctrl+i"], ["Underline", "ctrl+u"], ["Plain characters", "ctrl+space"],
+    ["Heading 1", "ctrl+alt+1"], ["Heading 2", "ctrl+alt+2"], ["Heading 3", "ctrl+alt+3"], ["Centre", "ctrl+e"],
+    ["Link", "ctrl+k"], ["Page break", "ctrl+enter"], ["Comment", "ctrl+alt+m"], ["Track changes", "ctrl+shift+e"],
+]
+
+[[app]]
+exe = ["EXCEL.EXE"]
+source = "https://support.microsoft.com/office/keyboard-shortcuts-in-excel-1798d9d5-842a-42b8-9c99-9b7213f0040f"
+keys = [
+    ["Edit the cell", "f2"], ["New line in the cell", "alt+enter"], ["Fill down", "ctrl+d"], ["Go to", "f5"],
+    ["Sum", "alt+equals"], ["Today's date", "ctrl+semicolon"], ["Repeat, or fix a reference", "f4"],
+    ["Format cells", "ctrl+1"], ["Make a table", "ctrl+t"], ["Select the column / row", "ctrl+space", "shift+space"],
+    ["Previous / next sheet", "ctrl+pageup", "ctrl+pagedown"], ["New sheet", "shift+f11"],
+]
+
+[[app]]
+exe = ["Spotify.exe"]
+source = "https://support.spotify.com/article/keyboard-shortcuts/"
+keys = [["Play / pause", "space"], ["Search", "ctrl+k"], ["Like the song", "alt+shift+b"], ["Shuffle", "ctrl+s"], ["Repeat", "ctrl+r"]]

@@ -1,0 +1,42 @@
+{
+  "current_condition": [
+    {
+      "FeelsLikeC": "25",
+      "humidity": "40",
+      "localObsDateTime": "2026-12-16 01:12 PM",
+      "temp_C": "24",
+      "weatherCode": "116",
+      "weatherDesc": [{ "value": "Partly cloudy" }],
+      "windspeedKmph": "9"
+    }
+  ],
+  "nearest_area": [{ "areaName": [{ "value": "Lisbon" }] }],
+  "weather": [
+    {
+      "date": "2026-12-16",
+      "maxtempC": "31",
+      "mintempC": "17",
+      "astronomy": [{ "sunrise": "07:01 AM", "sunset": "06:02 PM" }],
+      "hourly": [
+        { "time": "0", "tempC": "18", "weatherCode": "113" },
+        { "time": "300", "tempC": "17", "weatherCode": "113" },
+        { "time": "600", "tempC": "17", "weatherCode": "116" },
+        { "time": "900", "tempC": "23", "weatherCode": "113" },
+        { "time": "1200", "tempC": "29", "weatherCode": "113" },
+        { "time": "1500", "tempC": "30", "weatherCode": "113" },
+        { "time": "1800", "tempC": "27", "weatherCode": "119" },
+        { "time": "2100", "tempC": "22", "weatherCode": "176" }
+      ]
+    },
+    {
+      "date": "2026-12-17",
+      "maxtempC": "30",
+      "mintempC": "16",
+      "astronomy": [{ "sunrise": "07:02 AM", "sunset": "06:02 PM" }],
+      "hourly": [
+        { "time": "0", "tempC": "19", "weatherCode": "113" },
+        { "time": "300", "tempC": "17", "weatherCode": "113" }
+      ]
+    }
+  ]
+}

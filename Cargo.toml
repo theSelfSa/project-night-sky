@@ -1,0 +1,40 @@
+[workspace]
+resolver = "3"
+members = ["crates/*", "apps/settings/src-tauri"]
+
+[workspace.package]
+version = "1.0.0"
+edition = "2024"
+rust-version = "1.87"
+license = "MIT"
+repository = "https://github.com/theSelfSa/project-night-sky"
+publish = false
+
+[workspace.dependencies]
+nightsky-protocol = { path = "crates/nightsky-protocol" }
+nightsky-theme = { path = "crates/nightsky-theme" }
+nightsky-device = { path = "crates/nightsky-device" }
+nightsky-engine = { path = "crates/nightsky-engine" }
+nightsky-glass = { path = "crates/nightsky-glass" }
+nightsky-ipc = { path = "crates/nightsky-ipc" }
+nightsky-search = { path = "crates/nightsky-search" }
+nightsky-lock = { path = "crates/nightsky-lock" }
+nightsky-lockart = { path = "crates/nightsky-lockart" }
+nightsky-paint = { path = "crates/nightsky-paint" }
+nightsky-widgets = { path = "crates/nightsky-widgets" }
+nightsky-win = { path = "crates/nightsky-win" }
+serde_json = "1"
+windows-sys = "0.61"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# nightsky-shell.dll runs inside explorer: its panics unwind to the catch at
+# every entry instead of aborting explorer. Built with `--profile shell`.
+[profile.shell]
+inherits = "release"
+panic = "unwind"

@@ -1,0 +1,13 @@
+[package]
+name = "nightsky-theme"
+description = "Project Night Sky's themes: the token catalogue, the theme file format, and how a theme resolves"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+miniz_oxide = "0.8"
+serde_json.workspace = true

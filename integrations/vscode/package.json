@@ -1,0 +1,18 @@
+{
+  "name": "nightsky-vscode",
+  "displayName": "Project Night Sky",
+  "description": "Runs VS Code commands from Project Night Sky's keys, wheels and dial, and shows tasks and debugging on its island.",
+  "version": "1.0.0",
+  "publisher": "theselfsa",
+  "license": "MIT",
+  "private": true,
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Other"],
+  "extensionKind": ["ui"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./extension.js",
+  "icon": "icon.png",
+  "contributes": {
+    "commands": [{ "command": "nightsky.reconnect", "title": "Project Night Sky: Reconnect" }]
+  }
+}

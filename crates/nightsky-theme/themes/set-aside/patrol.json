@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "id": "patrol",
+  "name": "Patrol",
+  "author": "Project Night Sky",
+  "description": "Police navy with a clear blue and yellow. After Patlabor's patrol units.",
+  "extends": "ghost",
+  "modes": [
+    "dark"
+  ],
+  "tokens": {
+    "ink": "#EAF1FF",
+    "soft": "#A9BBD9",
+    "dim": "#8496B5",
+    "signal": "#FFD400",
+    "accent": "#FFD400",
+    "on-accent": "#0A1120",
+    "hazard": "#0A1120",
+    "raise": "#121C33",
+    "line": "#223150",
+    "line-strong": "#2F4266",
+    "outline": "#000000",
+    "frost": "#0A1120",
+    "frost-strength": 0.5,
+    "plate-shade": "#0C1424",
+    "plate-lit": "#34486E",
+    "plate-ink": "#EAF1FF",
+    "hot-shade": "#143F96",
+    "hot-lit": "#2562D2",
+    "hot-ink": "#FFFFFF",
+    "hot-line": "#A9C8FF",
+    "bezel-shade": "#121C33",
+    "bezel-lit": "#223150",
+    "machine": "#0A1222",
+    "bolt": "#2F4266",
+    "screen": "#070D19",
+    "blade-shade": "#18243F",
+    "blade-lit": "#223150",
+    "panel": "#08101C",
+    "island-top": "#0A1120",
+    "island-bottom": "#08101C"
+  }
+}

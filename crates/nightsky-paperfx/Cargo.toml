@@ -1,0 +1,34 @@
+[package]
+name = "nightsky-paperfx"
+description = "skwd-paper's wallpaper transitions on Direct3D 11: every effect, sand style and studio piece, exact"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[build-dependencies]
+# skwd-paper's GLSL to HLSL (pinned with the daemon's), compiled with Windows'
+# own D3DCompile; regex-lite runs skwd's own hash rewrite.
+naga = { version = "=31.0.1", features = ["glsl-in", "hlsl-out"] }
+regex-lite = "0.1"
+windows = { version = "0.62", features = ["Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D_Fxc", "Win32_Foundation"] }
+
+[dependencies]
+# The studio environment map, kept compressed.
+miniz_oxide = "0.8"
+
+[dependencies.windows]
+version = "0.62"
+features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+]
+
+[dev-dependencies]
+# A test holds the studio environment map to skwd's own, byte for byte.
+sha2 = "0.11"

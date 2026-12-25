@@ -1,0 +1,1107 @@
+# Project Night Sky built-in mapping. Your own %APPDATA%\Project Night Sky\nightsky.toml is laid over
+# this file: anything it sets wins, everything else comes from here.
+#
+# Wheels list their items clockwise from Cancel at the top: on a wheel of
+# eight, the first four run down the right, the last four come back up the
+# left, and the last one is one notch left of Cancel. On every App wheel that
+# last item is the app's main dial job (Tabs, Speed, Zoom), and one notch
+# right is its most used one-shot. A wheel longer than nine keeps its first
+# eight and puts the rest behind More, at the bottom; an App wheel keeps its
+# first seven and its dial job. An App wheel leaves out what the app in front
+# can't do, so the context wheels end with items that work everywhere.
+#
+# The grammar is the same in every context:
+#   knob turn        volume of what you hear        knob click   play / pause
+#   press + turn     move through what is in front
+#   top left/right   previous / next                top middle   the main action
+#   side upper       back / forward
+#   side lower left  System wheel                   side lower right  App wheel
+#
+# A control holds an action ("keys:ctrl+c"), an intent ("@back": what that means
+# for the app in front) or a wheel ("wheel:system", "wheel:app").
+# Intents give each context its words and icons; app entries below only say how
+# their app does it.
+
+[settings]
+browsers = ["zen.exe", "firefox.exe", "chrome.exe", "msedge.exe", "brave.exe", "opera.exe", "vivaldi.exe",
+            "arc.exe", "librewolf.exe", "floorp.exe", "waterfox.exe"]
+
+# ---------------------------------------------------------------- audio devices
+[audio]
+move_on_connect = true
+calls_follow = false
+pause_on_drop = true
+reconnect = true
+
+# ---------------------------------------------------------------- keyboard and mouse
+# Each key or button does what one of the dial's controls does (side_left_lower)
+# or anything a control can (wheel:tools, keys:ctrl+c, @back). none frees it.
+# A context or an app can have its own in [contexts.video.controls] or an app's
+# controls, which win here and only while it's in front.
+[controls]
+dial = true
+keyboard = true
+mouse = false
+# Hold the right button over files or the desktop for their menu as a wheel. A
+# click is still Windows' own menu.
+hold_menu = true
+
+# All three held: Ctrl+Alt alone is AltGr, which types letters on many keyboards,
+# and the Windows key is kept for Windows.
+[controls.map]
+"ctrl+alt+shift+space" = "side_left_lower"
+"ctrl+alt+shift+a" = "side_right_lower"
+"ctrl+alt+shift+k" = "wheel:keys"
+# The knob: Plus and Minus (the = and - keys), louder and quieter. Not the
+# arrows or Page Up / Down: code editors select columns with Ctrl+Alt+Shift and
+# those. The keyboard's own volume keys stay Windows'.
+"ctrl+alt+shift+equals" = "knob_right"
+"ctrl+alt+shift+minus" = "knob_left"
+# Virtual desktops: what Windows has no key for. Its own stay its own:
+# Win+Ctrl+Left / Right to switch, Win+Ctrl+D new, Win+Ctrl+F4 close, Win+Tab.
+# D opens the Desktops wheel (arrows, Enter and Esc drive it): move the window
+# in front, keep it on every desktop, go to one, the panel, close.
+"ctrl+alt+shift+d" = "wheel:desktops"
+# F1 to F8 go to desktop 1 to 8: the number row is Firefox's profiler (1, 2) and
+# Word's ¡ and types on some layouts; function keys type nothing anywhere, and
+# F9 is Excel's. A ninth desktop is on the Desktops wheel.
+"ctrl+alt+shift+f1" = "desktop:go:1"
+"ctrl+alt+shift+f2" = "desktop:go:2"
+"ctrl+alt+shift+f3" = "desktop:go:3"
+"ctrl+alt+shift+f4" = "desktop:go:4"
+"ctrl+alt+shift+f5" = "desktop:go:5"
+"ctrl+alt+shift+f6" = "desktop:go:6"
+"ctrl+alt+shift+f7" = "desktop:go:7"
+"ctrl+alt+shift+f8" = "desktop:go:8"
+# Wallpapers: the picker, the next and the one before (W, and the > and < keys),
+# with the theme's transition. Free in Windows, VS Code, Terminal, Firefox,
+# Zen and Office.
+"ctrl+alt+shift+w" = "wallpaper:pick"
+"ctrl+alt+shift+period" = "wallpaper:next"
+"ctrl+alt+shift+comma" = "wallpaper:previous"
+# Desktop widgets: E opens the editor (drag, resize, restyle; Esc leaves),
+# H draws the privacy curtain over them or takes it away. Free in Windows,
+# VS Code, Terminal, Firefox, Zen and Office.
+"ctrl+alt+shift+e" = "widgets:edit"
+"ctrl+alt+shift+h" = "widgets:curtain"
+# Plain Graphite, for a look that can't be read; again, yours is back.
+"ctrl+alt+shift+backspace" = "nightsky:plain"
+# Keep awake, on or off (Y, "stay"): free in Windows, VS Code, Terminal,
+# Firefox, Zen, Office and JetBrains' editors.
+"ctrl+alt+shift+y" = "awake:toggle"
+# The clipboard panel (B, "clipboard": V is InDesign's and Photoshop's, C is
+# Zen's) and the shortcut sheet (F10, beside the desktops' keys: the slash most
+# sheets use types ¿ in Word). Free in Windows, VS Code, Terminal, Firefox, Zen
+# and Office.
+"ctrl+alt+shift+b" = "nightsky:clipboard"
+"ctrl+alt+shift+f10" = "nightsky:keys"
+mouse4 = "side_left_lower"
+mouse5 = "side_right_lower"
+
+# Taken only while something is open, and free the rest of the time.
+[controls.wheel]
+previous = ["left", "up"]
+next = ["right", "down"]
+pick = "enter"
+back = "esc"
+
+# ---------------------------------------------------------------- video
+[contexts.video]
+name = "Video"
+top_left = "@previous"
+top_middle = "@main"
+top_right = "@next"
+side_left_upper = "@back"
+side_right_upper = "@forward"
+side_left_lower = { wheel = "system", label = "System wheel", icon = "wheel" }
+side_right_lower = { wheel = "app", label = "App wheel", icon = "apps" }
+knob_turn = "@volume"
+knob_click = "@play_pause"
+knob_press_turn = "@scrub"
+# What the player has keys for, then what works in any player; Speed, its
+# dial job, one notch left, or Scrub where it has no speed key. View holds the
+# player's views (full screen, theater, mini player, pop out), the one on
+# marked; where a player has only one, the slot is that one.
+wheel = ["@captions", { wheel = "video_view", label = "View", icon = "fullscreen" }, "@audio_track", "@skip", "@restart",
+         "@mute", "@back", "@forward", "@previous", "@next", "@play_pause", { do = "list:sound", label = "Sound", icon = "speaker" },
+         "@scrub", "@speed"]
+
+[contexts.video.intents]
+volume = { turn = "volume:playing", label = "Volume", icon = "volume" }
+play_pause = { do = "media:play_pause", label = "Play / pause", icon = "play" }
+scrub = { turn = "seek:5", label = "Scrub", icon = "scrub" }
+previous = { do = "media:previous", label = "Previous", icon = "previous" }
+next = { do = "media:next", label = "Next", icon = "next" }
+main = { do = "keys:f", label = "Full screen", icon = "fullscreen" }
+back = { do = "media:seek:-10", label = "Back 10 s", icon = "rewind" }
+forward = { do = "media:seek:+10", label = "Forward 10 s", icon = "forward" }
+captions = { do = "none", label = "Captions", icon = "captions" }
+speed = { left = "none", right = "none", label = "Speed", icon = "speed" }
+audio_track = { do = "none", label = "Audio track", icon = "audio" }
+skip = { do = "none", label = "Skip intro", icon = "skip" }
+pip = { do = "none", label = "Pop out", icon = "pip" }
+restart = { do = "none", label = "From the start", icon = "restart" }
+mute = { do = "mute:playing", label = "Mute", icon = "mute" }
+theater = { do = "none", label = "Theater", icon = "theater" }
+mini = { do = "none", label = "Mini player", icon = "pip" }
+skip_ad = { do = "none", label = "Skip ad", icon = "skip" }
+
+# ---------------------------------------------------------------- music
+[contexts.music]
+name = "Music"
+top_left = "@previous"
+top_middle = "@main"
+top_right = "@next"
+side_left_upper = "@back"
+side_right_upper = "@forward"
+side_left_lower = { wheel = "system", label = "System wheel", icon = "wheel" }
+side_right_lower = { wheel = "app", label = "App wheel", icon = "apps" }
+knob_turn = "@volume"
+knob_click = "@play_pause"
+knob_press_turn = "@scrub"
+# What the player has keys for (Like, the queue, lyrics…), then what works in
+# any player through Windows' media controls; Scrub one notch left. A player
+# with no keys of its own gets Shuffle, Repeat, Previous, Next, Mute, Sound and
+# Play / pause on the ring, Back and Forward 10 s behind More.
+wheel = ["@main", { wheel = "music_view", label = "View", icon = "fullscreen" }, "@shuffle", "@repeat", "@queue", "@lyrics",
+         "@playlist", "@open", "@search", "@previous", "@next", "@mute", { do = "list:sound", label = "Sound", icon = "speaker" },
+         "@play_pause", "@back", "@forward", "@speed", "@scrub"]
+
+[contexts.music.intents]
+volume = { turn = "volume:playing", label = "Volume", icon = "volume" }
+play_pause = { do = "media:play_pause", label = "Play / pause", icon = "play" }
+scrub = { turn = "seek:5", label = "Scrub", icon = "scrub" }
+previous = { do = "media:previous", label = "Previous", icon = "previous" }
+next = { do = "media:next", label = "Next", icon = "next" }
+main = { do = "none", label = "Like", icon = "heart" }
+back = { do = "media:seek:-10", label = "Back 10 s", icon = "rewind" }
+forward = { do = "media:seek:+10", label = "Forward 10 s", icon = "forward" }
+shuffle = { do = "media:shuffle", label = "Shuffle", icon = "shuffle" }
+repeat = { do = "media:repeat", label = "Repeat", icon = "repeat" }
+lyrics = { do = "none", label = "Lyrics", icon = "lyrics" }
+queue = { do = "none", label = "Queue", icon = "queue" }
+playlist = { do = "none", label = "Add to playlist", icon = "add" }
+mute = { do = "mute:playing", label = "Mute", icon = "mute" }
+speed = { left = "none", right = "none", label = "Speed", icon = "speed" }
+open = { do = "none", label = "Open player", icon = "open" }
+fullscreen_player = { do = "none", label = "Full screen player", icon = "fullscreen" }
+mini = { do = "none", label = "Mini player", icon = "pip" }
+desktop_lyrics = { do = "none", label = "Desktop lyrics", icon = "lyrics" }
+search = { do = "none", label = "Search", icon = "find" }
+
+# ---------------------------------------------------------------- browser
+[contexts.browser]
+name = "Browser"
+top_left = "@previous"
+top_middle = "@main"
+top_right = "@next"
+side_left_upper = "@back"
+side_right_upper = "@forward"
+side_left_lower = { wheel = "system", label = "System wheel", icon = "wheel" }
+side_right_lower = { wheel = "app", label = "App wheel", icon = "apps" }
+knob_turn = "@volume"
+knob_click = "@play_pause"
+knob_press_turn = "@scroll"
+# Tabs one notch left; Close tab, Reopen tab, Refresh and New tab down the
+# right; Full screen, Zoom and Spaces back up the left; the rest behind More.
+wheel = ["@close_tab", "@reopen_tab", "@reload", "@new_tab", "@fullscreen", "@zoom", "@spaces",
+         "@pip", "@reader", "@mute_tab", "@downloads", "@bookmark", "@history", "@split", "@compact", "@copy_link", "@page_screenshot", "@find", "@tabs"]
+
+[contexts.browser.intents]
+volume = { turn = "volume:playing", label = "Volume", icon = "volume" }
+play_pause = { do = "media:play_pause", label = "Play / pause", icon = "play" }
+scroll = { turn = "scroll:vertical:120", label = "Scroll", icon = "scroll" }
+# Ctrl+PageUp and Ctrl+PageDown go in tab order even when a browser is set
+# to Ctrl+Tab in recently used order.
+previous = { do = "keys:ctrl+pageup", label = "Previous tab", icon = "previous_tab" }
+next = { do = "keys:ctrl+pagedown", label = "Next tab", icon = "next_tab" }
+# The address bar opens with typing ready.
+main = { do = "type:keys:ctrl+l", label = "Address bar", icon = "search" }
+back = { do = "keys:browser_back", label = "Page back", icon = "back" }
+forward = { do = "keys:browser_forward", label = "Page forward", icon = "forward_page" }
+new_tab = { do = "keys:ctrl+t", label = "New tab", icon = "add" }
+reopen_tab = { do = "keys:ctrl+shift+t", label = "Reopen tab", icon = "restore" }
+close_tab = { do = "keys:ctrl+w", label = "Close tab", icon = "close" }
+find = { do = "keys:ctrl+f", label = "Find", icon = "find" }
+zoom = { left = "keys:ctrl+minus", right = "keys:ctrl+equals", label = "Zoom", icon = "zoom" }
+bookmark = { do = "keys:ctrl+d", label = "Bookmark", icon = "star" }
+history = { do = "keys:ctrl+h", label = "History", icon = "history" }
+downloads = { do = "keys:ctrl+j", label = "Downloads", icon = "download" }
+# Zen's own keys, as Zen 1.24 sets them (Firefox's where Zen has none).
+copy_link = { do = "keys:ctrl+shift+c", label = "Copy page link", icon = "link" }
+spaces = { left = "keys:ctrl+alt+left", right = "keys:ctrl+alt+right", label = "Spaces", icon = "desktops" }
+tabs = { left = "keys:ctrl+pageup", right = "keys:ctrl+pagedown", label = "Tabs", icon = "next_tab" }
+split = { do = "keys:ctrl+alt+v", label = "Split view", icon = "split" }
+compact = { do = "keys:ctrl+s", label = "Compact mode", icon = "compact" }
+mute_tab = { do = "keys:ctrl+m", label = "Mute tab", icon = "mute" }
+# F9 on Windows (Ctrl+Alt+R is the Mac's).
+reader = { do = "keys:f9", label = "Reader view", icon = "reader" }
+page_screenshot = { do = "keys:ctrl+shift+s", label = "Page screenshot", icon = "camera" }
+reload = { do = "keys:f5", label = "Refresh", icon = "refresh" }
+fullscreen = { do = "keys:f11", label = "Full screen", icon = "fullscreen" }
+# A real picture-in-picture window (Firefox and Zen), not the page's mini player.
+pip = { do = "keys:ctrl+shift+bracketright", label = "Pop out video", icon = "pip" }
+
+# Chromium browsers (Chrome, Edge, Brave, Vivaldi, Opera): what they do
+# another way than the keys above (Zen's). An intent here wins over the app's
+# while one of them is in front. The rest of the keys above are Chromium's
+# too (Ctrl+W, Ctrl+Shift+T, F5, Ctrl+T, F11, Ctrl+- and Ctrl+=, Ctrl+J,
+# Ctrl+D, Ctrl+H, Ctrl+F, Ctrl+PageUp / PageDown, Ctrl+L, the browser keys).
+# Keys from Chromium's accelerator_table.cc (Chrome 146) and Chrome's own
+# list of shortcuts. What it has no key for stays in its place, greyed, and
+# says so; Zen's keys there do something else in Chromium (Ctrl+S saves the
+# page, Ctrl+Shift+C opens the inspector).
+[chromium]
+exe = ["chrome.exe", "msedge.exe", "brave.exe", "vivaldi.exe", "opera.exe", "arc.exe"]
+# Chromium has no pop-out key: a video's own button or right-click menu opens
+# one. Pop out stays in its place, greyed, and says so.
+intents.pip = { do = "none", why = "No pop-out key in this browser: use the video's own button" }
+# No key copies the address: the address bar takes it (Ctrl+L selects it
+# all, Ctrl+C copies it whole), and Ctrl+F6 gives the page its keys back.
+intents.copy_link = { do = ["keys:ctrl+l", "keys:ctrl+c", "keys:ctrl+f6"] }
+# Shift+Alt+N opens split view in the tab in front.
+intents.split = { do = "keys:alt+shift+n" }
+intents.spaces = { do = "none", why = "No key to switch spaces in this browser" }
+intents.compact = { do = "none", why = "No compact mode in this browser" }
+intents.mute_tab = { do = "none", why = "No key mutes a tab in this browser: use the tab's speaker" }
+intents.reader = { do = "none", why = "No reading-mode key in this browser" }
+intents.page_screenshot = { do = "none", why = "No screenshot key in this browser" }
+
+# A browser's own keys where they differ from Chrome's, over the ones above.
+# Edge, from its own list of shortcuts: F9 opens Immersive Reader and Ctrl+M
+# mutes the tab. It lists no split screen key.
+[chromium.browser.edge]
+exe = "msedge.exe"
+intents.reader = { do = "keys:f9" }
+intents.mute_tab = { do = "keys:ctrl+m" }
+intents.split = { do = "none", why = "No split screen key in Edge" }
+
+# Brave, from brave-core's accelerator_table.cc: Shift+Alt+N opens a Tor
+# window there, and split view is Ctrl+Alt+T. Ctrl+M mutes the tab and
+# Ctrl+Shift+S takes a screenshot.
+[chromium.browser.brave]
+exe = "brave.exe"
+intents.split = { do = "keys:ctrl+alt+t" }
+intents.mute_tab = { do = "keys:ctrl+m" }
+intents.page_screenshot = { do = "keys:ctrl+shift+s" }
+
+# Vivaldi sets its own keys, from Vivaldi's help pages: Downloads is
+# Ctrl+Shift+D, workspaces go by number, and tiling starts from tabs you've
+# selected. Nor do they name Ctrl+F6, which Copy page link needs to give the
+# page its keys back. The rest they don't name stays Chrome's.
+[chromium.browser.vivaldi]
+exe = "vivaldi.exe"
+intents.downloads = { do = "keys:ctrl+shift+d" }
+intents.spaces = { do = "none", why = "Vivaldi goes to a workspace by its number: Ctrl+Shift+1, 2, 3" }
+intents.split = { do = "none", why = "No split key in Vivaldi: select tabs, then tile them" }
+intents.copy_link = { do = "none", why = "No key copies the address in Vivaldi" }
+
+# ---------------------------------------------------------------- work
+[contexts.work]
+name = "Work"
+top_left = "@previous"
+top_middle = "@main"
+top_right = "@next"
+side_left_upper = "@back"
+side_right_upper = "@forward"
+side_left_lower = { wheel = "system", label = "System wheel", icon = "wheel" }
+side_right_lower = { wheel = "app", label = "App wheel", icon = "apps" }
+knob_turn = "@volume"
+knob_click = "@play_pause"
+knob_press_turn = "@scroll"
+# The app's own actions first (where it has them), then what works in most
+# apps; Zoom one notch left.
+wheel = ["@action1", "@action2", "@action3", "@save", "@find", "@copy", "@paste", "@back", "@forward", "@fullscreen", "@zoom"]
+
+[contexts.work.intents]
+volume = { turn = "volume:playing", label = "Volume", icon = "volume" }
+play_pause = { do = "media:play_pause", label = "Play / pause", icon = "play" }
+scroll = { turn = "scroll:vertical:120", label = "Scroll", icon = "scroll" }
+previous = { do = "keys:ctrl+shift+tab", label = "Previous tab", icon = "previous_tab" }
+next = { do = "keys:ctrl+tab", label = "Next tab", icon = "next_tab" }
+main = { do = "keys:ctrl+f", label = "Search", icon = "search" }
+back = { do = "keys:ctrl+z", label = "Undo", icon = "undo" }
+forward = { do = "keys:ctrl+y", label = "Redo", icon = "redo" }
+copy = { do = "keys:ctrl+c", label = "Copy", icon = "copy" }
+paste = { do = "keys:ctrl+v", label = "Paste", icon = "paste" }
+save = { do = "keys:ctrl+s", label = "Save", icon = "save" }
+find = { do = "keys:ctrl+f", label = "Find", icon = "find" }
+zoom = { left = "keys:ctrl+minus", right = "keys:ctrl+equals", label = "Zoom", icon = "zoom" }
+fullscreen = { do = "keys:f11", label = "Full screen", icon = "fullscreen" }
+action1 = { do = "none", label = "", icon = "" }
+action2 = { do = "none", label = "", icon = "" }
+action3 = { do = "none", label = "", icon = "" }
+
+# ---------------------------------------------------------------- game
+[contexts.game]
+name = "Game"
+top_left = "@previous"
+top_middle = "@main"
+top_right = "@next"
+side_left_upper = "@back"
+side_right_upper = "@forward"
+side_left_lower = { wheel = "system", label = "System wheel", icon = "wheel" }
+side_right_lower = { wheel = "app", label = "App wheel", icon = "apps" }
+knob_turn = "@volume"
+knob_click = "@play_pause"
+knob_press_turn = "@music_volume"
+wheel = ["@game_bar", "@record", "@performance", "@mute_all", "@sound", "@brightness", "@steam_overlay"]
+
+[contexts.game.intents]
+volume = { turn = "volume:master", label = "Volume", icon = "volume" }
+music_volume = { turn = "volume:background", label = "Music volume", icon = "music" }
+play_pause = { do = "media:play_pause", label = "Play / pause", icon = "play" }
+previous = { do = "media:previous", label = "Previous track", icon = "previous" }
+next = { do = "media:next", label = "Next track", icon = "next" }
+main = { do = "mic:toggle", label = "Microphone", icon = "mic" }
+back = { do = "keys:win+alt+printscreen", label = "Screenshot", icon = "camera" }
+forward = { do = "keys:win+alt+g", label = "Clip last 30 s", icon = "record" }
+game_bar = { do = "keys:win+g", label = "Game Bar", icon = "game" }
+record = { do = "keys:win+alt+r", label = "Record", icon = "record" }
+mute_all = { do = "mute:master", label = "Mute all", icon = "mute" }
+performance = { do = "keys:ctrl+shift+alt+p", label = "Performance", icon = "chart" }
+capture_screen = { do = "keys:win+alt+printscreen", label = "Screenshot", icon = "camera" }
+sound = { do = "list:sound", label = "Sound", icon = "speaker" }
+brightness = { left = "brightness:-5", right = "brightness:+5", label = "Brightness", icon = "brightness" }
+steam_overlay = { do = "keys:shift+tab", label = "Steam overlay", icon = "steam" }
+
+# ---------------------------------------------------------------- wheels
+[wheels.system]
+title = "System"
+# Down the right: moving between windows and apps, typing, arranging. Wallpaper
+# at the bottom, five notches either way, so the rest are where they were with
+# eight. Back up the left: Power four notches (the least used, and away from a
+# slip), Sound, Desktops, and Tools one notch left. Show desktop is in Windows,
+# Games in Tools.
+items = [
+    { do = "switch", label = "Switch", icon = "switch" },
+    { do = "list:apps", label = "Apps", icon = "apps" },
+    { do = "type", label = "Type", icon = "keyboard" },
+    { wheel = "windows", label = "Windows", icon = "window" },
+    { do = "wallpaper:pick", label = "Wallpaper", icon = "wallpaper" },
+    { wheel = "power", label = "Power", icon = "power" },
+    { do = "list:sound", label = "Sound", icon = "speaker" },
+    { wheel = "desktops", label = "Desktops", icon = "desktops" },
+    { wheel = "tools", label = "Tools", icon = "tools" },
+]
+
+# The window in front. Layout tries ready-made arrangements as you turn (shape
+# and place together; Cancel puts it back); Pick and lay out chooses another
+# window first. Size and Position fine-tune one without the other.
+[wheels.windows]
+title = "Windows"
+items = [
+    { do = "list:layouts", label = "Layout", icon = "layout" },
+    { do = "switch:list:layouts", label = "Pick and lay out", icon = "switch" },
+    { do = "window:all", label = "All windows", icon = "layout" },
+    { do = "window:maximize", label = "Maximise", icon = "maximize" },
+    { do = "window:minimize", label = "Minimise", icon = "minimize" },
+    { do = "window:close", label = "Close window", icon = "close" },
+    { left = "window:size:-1", right = "window:size:+1", label = "Size", icon = "size" },
+    { left = "window:move:-1", right = "window:move:+1", label = "Position", icon = "move" },
+    { do = "keys:win+d", label = "Show desktop", icon = "show_desktop" },
+    { do = "window:top", label = "Keep on top", icon = "window" },
+    { do = "window:pip", label = "Picture in picture", icon = "pip" },
+    { left = "window:opacity:-5", right = "window:opacity:+5", label = "See-through", icon = "window" },
+    { do = "window:end", label = "End program", icon = "close" },
+]
+
+# Virtual desktops: the knob goes through them, and the window in front can go
+# to the one beside it or a new one. Renaming and reordering are in the panel.
+[wheels.desktops]
+title = "Desktops"
+items = [
+    { left = "desktop:previous", right = "desktop:next", label = "Switch", icon = "desktops" },
+    { do = "list:desktops", label = "Go to", icon = "switch" },
+    { do = "desktop:new", label = "New desktop", icon = "add" },
+    { do = "desktop:move:previous", label = "Window left", icon = "previous" },
+    { do = "desktop:move:next", label = "Window right", icon = "next" },
+    { do = "desktop:move:new", label = "Window to new", icon = "new_folder" },
+    { do = "desktop:pin", label = "On every desktop", icon = "star" },
+    { do = "desktop:panel", label = "Desktops panel", icon = "dock" },
+    { do = "desktop:close", label = "Close desktop", icon = "close", confirm = true },
+]
+
+# The PC and its screen stay on: until you say so, for a while, or for as long
+# as the app in front runs.
+[wheels.awake]
+title = "Keep awake"
+items = [
+    { do = "awake:on", label = "Until I turn it off", icon = "awake" },
+    { do = "awake:60", label = "1 hour", icon = "timer" },
+    { do = "awake:120", label = "2 hours", icon = "timer" },
+    { do = "awake:app", label = "While this app runs", icon = "window" },
+    { do = "awake:off", label = "Let it sleep", icon = "sleep" },
+]
+
+[wheels.tools]
+title = "Tools"
+# Eight on the ring, four each side of Cancel; the rest behind More, at the
+# bottom, in this order.
+items = [
+    { do = "keys:win+shift+s", label = "Screenshot", icon = "screenshot" },
+    { do = "nightsky:settings", label = "Settings", icon = "settings" },
+    { do = "nightsky:dashboard", label = "Dashboard", icon = "chart" },
+    { do = "nightsky:dock", label = "Taskbar", icon = "dock" },
+    { do = "nightsky:start", label = "Start", icon = "apps" },
+    { left = "timer:-5", right = "timer:+5", label = "Timer", icon = "timer" },
+    { left = "brightness:-5", right = "brightness:+5", label = "Brightness", icon = "brightness" },
+    { do = "keys:win+h", label = "Voice typing", icon = "mic" },
+    # Start shows what's running and what needs you, so the list of them is one notch in.
+    { do = "list:activities", label = "Activities", icon = "notification" },
+    { do = "list:games", label = "Games", icon = "game" },
+    { do = "wallpaper:pick", label = "Wallpaper", icon = "wallpaper" },
+    { do = "widgets:edit", label = "Widgets", icon = "layout" },
+    { wheel = "awake", label = "Keep awake", icon = "awake" },
+    { do = "nightsky:clipboard", label = "Clipboard", icon = "clipboard" },
+    { do = "nightsky:keys", label = "Shortcuts", icon = "keyboard" },
+    { do = "run:calc.exe", label = "Calculator", icon = "calculator" },
+    { left = "keys:win+minus", right = "keys:win+equals", label = "Magnifier", icon = "zoom" },
+    { left = "pointer:x:-18", right = "pointer:x:+18", label = "Pointer", icon = "pointer" },
+    { do = "run:osk.exe", label = "On-screen keyboard", icon = "keyboard" },
+    { do = "nightsky:expand", label = "Island detail", icon = "reader" },
+    { do = "nightsky:swap", label = "Swap activities", icon = "switch" },
+    { do = "system:empty_bin", label = "Empty recycle bin", icon = "bin", confirm = true },
+]
+
+
+# Typed into the app in front and sent (Claude's quick replies).
+# A player's views, each its own key, marked while it's on. Choosing the one
+# that's on turns it off. Full screen and Pop out are seen from the window;
+# Theater and Mini player need the browser bridge to be marked. Skip ad is
+# first, and there only while an ad plays (the bridge says so).
+[wheels.video_view]
+title = "View"
+items = [
+    { use = "@skip_ad", view = "ad", only = true },
+    { use = "@main", label = "Full screen", icon = "fullscreen", view = "fullscreen" },
+    { use = "@theater", view = "theater" },
+    { use = "@mini", view = "mini" },
+    { use = "@pip", view = "pip" },
+]
+
+# A music player's views, each its own key, marked while on.
+[wheels.music_view]
+title = "View"
+items = [
+    { use = "@fullscreen_player", view = "fullscreen" },
+    { use = "@mini", view = "mini" },
+    { use = "@desktop_lyrics", view = "desktop_lyrics" },
+]
+
+[wheels.replies]
+title = "Replies"
+items = [
+    { do = ["text:Yes, go ahead", "keys:enter"], label = "Yes, go ahead", icon = "check" },
+    { do = ["text:Continue", "keys:enter"], label = "Continue", icon = "next" },
+    { do = ["text:Looks good. Commit and push", "keys:enter"], label = "Commit and push", icon = "branch" },
+    { do = ["text:Explain that more simply", "keys:enter"], label = "Simpler", icon = "info" },
+]
+
+[wheels.power]
+title = "Power"
+items = [
+    { do = "system:lock", label = "Lock", icon = "lock" },
+    { do = "system:sleep", label = "Sleep", icon = "sleep" },
+    { do = "nightsky:handback", label = "Pause dial", icon = "pause" },
+    { do = "system:restart", label = "Restart", icon = "restart", confirm = true },
+    { do = "system:shutdown", label = "Shut down", icon = "power", confirm = true },
+    { do = "system:signout", label = "Sign out", icon = "signout", confirm = true },
+]
+
+# ---------------------------------------------------------------- apps
+# How each app does an intent. `when = "playing"` entries apply only while the
+# window plays media (a browser tab with YouTube open but nothing loaded stays
+# a browser).
+
+# Browser video sites: the page's own keys work in every browser.
+[[app]]
+name = "YouTube"
+match = { title = "YouTube", browser = true }
+when = "playing"
+context = "video"
+intents.previous = "keys:shift+p"
+intents.next = "keys:shift+n"
+intents.back = "keys:j"
+intents.forward = "keys:l"
+intents.scrub = { left = "keys:left", right = "keys:right" }
+intents.captions = "keys:c"
+intents.speed = { left = "keys:shift+comma", right = "keys:shift+period" }
+intents.pip = "keys:ctrl+shift+bracketright"
+intents.restart = "keys:0"
+intents.mute = "keys:m"
+intents.theater = "keys:t"
+# The page's own keys, a real pop-out window, and the page controls: Tabs one
+# notch left, as in the browser, and Speed beside it.
+intents.mini = "keys:i"
+# Through the browser bridge: YouTube's own Skip button.
+intents.skip_ad = "browser:skip_ad"
+# Down the right: Captions, View (theater, full screen, mini player, pop out),
+# Next video, Page back. Back up the left: Back and Forward 10 s, Speed, and
+# Tabs one notch left. The rest behind More.
+wheel = [{ use = "@captions", view = "captions" }, { wheel = "video_view", label = "View", icon = "fullscreen" },
+         { do = "keys:shift+n", label = "Next video", icon = "next" },
+         { do = "keys:browser_back", label = "Page back", icon = "back" },
+         "@back", "@forward", "@speed",
+         { do = "keys:browser_forward", label = "Page forward", icon = "forward_page" }, "@mute", "@restart",
+         { left = "keys:ctrl+left", right = "keys:ctrl+right", label = "Chapters", icon = "skip" },
+         { do = "keys:slash", label = "Search", icon = "find" },
+         { do = "keys:f5", label = "Refresh", icon = "refresh" },
+         { left = "keys:ctrl+alt+left", right = "keys:ctrl+alt+right", label = "Spaces", icon = "desktops" },
+         { left = "keys:minus", right = "keys:shift+equals", label = "Caption size", icon = "captions" },
+         { do = "keys:shift+p", label = "Previous in playlist", icon = "previous" },
+         { left = "keys:ctrl+pageup", right = "keys:ctrl+pagedown", label = "Tabs", icon = "next_tab" }]
+
+# YouTube Shorts, known by the page's address (needs the browser bridge):
+# the next and previous Short by the page's own buttons, as a turn.
+[[app]]
+name = "YouTube Shorts"
+match = { url = "youtube.com/shorts/", browser = true }
+context = "video"
+intents.play_pause = "browser:play_pause"
+intents.captions = "keys:c"
+intents.mute = "keys:m"
+wheel = ["@mute", { use = "@captions", view = "captions" },
+         { do = "keys:browser_back", label = "Page back", icon = "back" },
+         { do = "keys:f5", label = "Refresh", icon = "refresh" },
+         { left = "keys:ctrl+alt+left", right = "keys:ctrl+alt+right", label = "Spaces", icon = "desktops" },
+         { do = "keys:browser_forward", label = "Page forward", icon = "forward_page" },
+         { left = "browser:shorts:-1", right = "browser:shorts:+1", label = "Shorts", icon = "skip" },
+         { left = "keys:ctrl+pageup", right = "keys:ctrl+pagedown", label = "Tabs", icon = "next_tab" }]
+
+[[app]]
+name = "YouTube Music"
+match = { title = "YouTube Music", browser = true }
+when = "playing"
+context = "music"
+# The site's own "?" list: + likes, h and l jump 10 s, s, r, q, m, f and /.
+intents.main = "keys:shift+equals"
+intents.back = "keys:h"
+intents.forward = "keys:l"
+intents.shuffle = "keys:s"
+intents.repeat = "keys:r"
+intents.queue = "keys:q"
+intents.mute = "keys:m"
+intents.fullscreen_player = "keys:f"
+intents.search = "keys:slash"
+
+# Spotify's web player, from its own key map (the desktop app's differ).
+[[app]]
+name = "Spotify web"
+match = { title = "Spotify", browser = true }
+when = "playing"
+context = "music"
+intents.main = "keys:alt+shift+b"
+intents.shuffle = "keys:alt+s"
+intents.repeat = "keys:alt+r"
+intents.queue = "keys:alt+shift+q"
+intents.playlist = { do = "keys:alt+shift+s", label = "Liked Songs", icon = "heart" }
+intents.open = { do = "keys:alt+shift+r", label = "Now playing view", icon = "sidebar" }
+intents.search = "keys:ctrl+k"
+
+# SoundCloud's own shortcut list (H on the site shows it).
+[[app]]
+name = "SoundCloud"
+match = { title = "SoundCloud", browser = true }
+when = "playing"
+context = "music"
+intents.main = "keys:l"
+intents.shuffle = "keys:shift+s"
+intents.repeat = "keys:shift+l"
+intents.queue = { do = "keys:q", label = "Next up" }
+intents.playlist = { do = "keys:r", label = "Repost", icon = "link" }
+intents.open = { do = "keys:p", label = "Go to playing track", icon = "locate" }
+intents.mute = "keys:m"
+intents.search = "keys:s"
+
+[[app]]
+name = "Netflix"
+match = { title = "Netflix", browser = true }
+when = "playing"
+context = "video"
+intents.back = "keys:left"
+intents.forward = "keys:right"
+intents.scrub = { left = "keys:left", right = "keys:right" }
+intents.skip = "keys:s"
+intents.mute = "keys:m"
+intents.pip = "keys:ctrl+shift+bracketright"
+
+[[app]]
+name = "Prime Video"
+match = { title = "Prime Video", browser = true }
+when = "playing"
+context = "video"
+intents.back = "keys:left"
+intents.forward = "keys:right"
+intents.scrub = { left = "keys:left", right = "keys:right" }
+intents.mute = "keys:m"
+intents.pip = "keys:ctrl+shift+bracketright"
+# C turns subtitles on and cycles their languages; A cycles audio tracks.
+intents.captions = { do = "keys:c", label = "Subtitles" }
+intents.audio_track = "keys:a"
+
+# Twitch's own player keys. Speed and seeking work on videos, not live.
+[[app]]
+name = "Twitch"
+match = { title = "Twitch", browser = true }
+when = "playing"
+context = "video"
+intents.theater = "keys:alt+t"
+intents.mute = "keys:m"
+intents.speed = { left = "keys:comma", right = "keys:period" }
+intents.back = "keys:left"
+intents.forward = "keys:right"
+intents.pip = "keys:ctrl+shift+bracketright"
+
+[[app]]
+name = "Streaming site"
+match = { title = ["Hotstar", "JioCinema", "Disney+", "Vimeo", "Zee5", "SonyLIV"], browser = true }
+when = "playing"
+context = "video"
+intents.back = "keys:left"
+intents.forward = "keys:right"
+intents.scrub = { left = "keys:left", right = "keys:right" }
+intents.pip = "keys:ctrl+shift+bracketright"
+
+[[app]]
+name = "Music site"
+match = { title = ["Apple Music", "JioSaavn", "Gaana", "Amazon Music"], browser = true }
+when = "playing"
+context = "music"
+
+# A video popped out of Zen or Firefox: a window of its own (class
+# MozillaDialogClass, titled Picture-in-Picture in each of Zen's languages),
+# with the keys the pop-out itself takes. It never takes focus by itself;
+# this wheel is for when you've clicked into it.
+[[app]]
+name = "Pop-out"
+match = { exe = ["zen.exe", "firefox.exe", "librewolf.exe", "floorp.exe", "waterfox.exe"], class = "MozillaDialogClass", title = [
+         "Bild-i-bild", "Bild-im-Bild", "Bilde-i-bilde", "Billede-i-billede", "Gambar-dalam-Gambar",
+         "Görüntü içinde görüntü", "Hình trong hình", "Imagine în imagine", "Imatge sobre imatge",
+         "Incrustation vidéo", "Kuva kuvassa", "Kép a képben", "Llun-mewn-Llun", "Mynd-í-mynd", "Obraz v obraze",
+         "Obraz w obrazie", "Pictiúr i bPictiúr", "Picture-in-Picture", "Picture-in-picture", "Pilt-pildis",
+         "Slika-u-slici", "Vaizdas-vaizde", "Vídeo em janela flutuante", "Εικόνα εντός εικόνας",
+         "Зображення в зображенні", "Картина в картината", "Картинка в картинке", "תמונה בתוך תמונה",
+         "تصویر در تصویر", "فديو معترِض", "ภาพซ้อนภาพ", "ピクチャーインピクチャー", "子母畫面", "画中画", "화면 속 화면"] }
+context = "video"
+intents.play_pause = "keys:space"
+intents.main = "keys:f"
+intents.back = { do = "keys:left", label = "Back 5 s" }
+intents.forward = { do = "keys:right", label = "Forward 5 s" }
+intents.scrub = { left = "keys:left", right = "keys:right" }
+intents.speed = { left = "keys:shift+comma", right = "keys:shift+period" }
+# Play / pause and Back to tab down the right; Speed one notch left.
+wheel = [
+    { do = "keys:space", label = "Play / pause", icon = "play" },
+    { do = "window:back_to_tab", label = "Back to tab", icon = "back" },
+    { do = "keys:ctrl+w", label = "Close", icon = "close" },
+    { do = "keys:f", label = "Full screen", icon = "fullscreen", view = "fullscreen" },
+    { left = "keys:ctrl+down", right = "keys:ctrl+up", label = "Sound off / on", icon = "mute" },
+    { left = "keys:left", right = "keys:right", label = "Scrub", icon = "scrub" },
+    { left = "keys:down", right = "keys:up", label = "Video volume", icon = "volume" },
+    "@speed",
+]
+
+# A video popped out of Chrome, Edge, Brave or Vivaldi: a window that stays on
+# top, titled Picture in picture in the browser's language (Project Night Sky knows it
+# from its window). It takes Space, Left and Right (10 s) and Alt+F4, and has
+# buttons for the rest. The places are Zen's pop-out's; what it can't do stays
+# greyed in its place and says why.
+[[app]]
+name = "Picture in picture"
+match = { exe = ["chrome.exe", "msedge.exe", "brave.exe", "vivaldi.exe", "opera.exe", "arc.exe"], pop_out = "video" }
+context = "video"
+intents.play_pause = "keys:space"
+intents.main = { do = "window:back_to_tab", label = "Back to tab", icon = "back" }
+intents.back = { do = "keys:left", label = "Back 10 s" }
+intents.forward = { do = "keys:right", label = "Forward 10 s" }
+intents.scrub = { left = "keys:left", right = "keys:right" }
+intents.speed = { do = "none", why = "No speed keys in this pop-out" }
+wheel = [
+    { do = "keys:space", label = "Play / pause", icon = "play" },
+    { do = "window:back_to_tab", label = "Back to tab", icon = "back" },
+    { do = "window:close_pop_out", label = "Close", icon = "close" },
+    { do = "none", label = "Full screen", icon = "fullscreen", why = "No full screen in this pop-out" },
+    { do = "none", label = "Sound off / on", icon = "mute", why = "No sound key in this pop-out" },
+    { left = "keys:left", right = "keys:right", label = "Scrub", icon = "scrub" },
+    { do = "none", label = "Video volume", icon = "volume", why = "No volume keys in this pop-out" },
+    { do = "none", label = "Speed", icon = "speed", why = "No speed keys in this pop-out" },
+]
+
+# A page popped out of Chrome or Edge (document picture-in-picture, as video
+# calls use): a window on top with its page's title. Its keys are the page's,
+# so the same places hold what works from outside: Back to tab and Close by
+# its own buttons. Play / pause stays greyed: the media controls reach
+# whichever tab last started to play, not the pop-out's video.
+[[app]]
+name = "Page pop-out"
+match = { exe = ["chrome.exe", "msedge.exe", "brave.exe", "vivaldi.exe", "opera.exe", "arc.exe"], pop_out = "page" }
+context = "video"
+intents.play_pause = { do = "none", why = "A page's pop-out: use its own buttons" }
+intents.main = { do = "window:back_to_tab", label = "Back to tab", icon = "back" }
+intents.back = { do = "none", why = "A page's pop-out: use its own buttons" }
+intents.forward = { do = "none", why = "A page's pop-out: use its own buttons" }
+intents.scrub = { do = "none", why = "A page's pop-out: use its own buttons" }
+intents.speed = { do = "none", why = "A page's pop-out: use its own buttons" }
+wheel = [
+    { do = "none", label = "Play / pause", icon = "play", why = "A page's pop-out: use its own buttons" },
+    { do = "window:back_to_tab", label = "Back to tab", icon = "back" },
+    { do = "window:close_pop_out", label = "Close", icon = "close" },
+    { do = "none", label = "Full screen", icon = "fullscreen", why = "A page's pop-out: use its own buttons" },
+    { do = "none", label = "Sound off / on", icon = "mute", why = "A page's pop-out: use its own buttons" },
+    { do = "none", label = "Scrub", icon = "scrub", why = "A page's pop-out: use its own buttons" },
+    { do = "none", label = "Video volume", icon = "volume", why = "A page's pop-out: use its own buttons" },
+    { do = "none", label = "Speed", icon = "speed", why = "A page's pop-out: use its own buttons" },
+]
+
+# Desktop video players.
+[[app]]
+name = "VLC"
+match = { exe = "vlc.exe" }
+context = "video"
+space_pauses = true
+intents.volume = { turn = "volume:master", label = "Volume", icon = "volume" }
+intents.previous = "keys:p"
+intents.next = "keys:n"
+intents.back = "keys:alt+left"
+intents.forward = "keys:alt+right"
+intents.scrub = { left = "keys:shift+left", right = "keys:shift+right" }
+intents.captions = { do = "keys:shift+v", label = "Subtitles on / off" }
+intents.audio_track = "keys:b"
+intents.speed = { left = "keys:bracketleft", right = "keys:bracketright" }
+intents.mute = "keys:m"
+# VLC's own default keys (libvlc-module.c); Speed one notch left.
+wheel = [
+    "@captions",
+    { do = "keys:v", label = "Subtitle track", icon = "captions" },
+    "@audio_track", "@mute",
+    { do = "keys:shift+s", label = "Snapshot", icon = "camera" },
+    { do = "keys:a", label = "Aspect ratio", icon = "fit" },
+    { do = "keys:l", label = "Loop", icon = "repeat" },
+    { do = "keys:f", label = "Full screen", icon = "fullscreen" },
+    { left = "keys:g", right = "keys:h", label = "Subtitle delay", icon = "timer" },
+    { left = "keys:j", right = "keys:k", label = "Audio delay", icon = "audio" },
+    { left = "keys:shift+p", right = "keys:shift+n", label = "Chapters", icon = "skip" },
+    { do = "keys:r", label = "Random", icon = "shuffle" },
+    "@previous", "@next",
+    { do = "list:sound", label = "Sound", icon = "speaker" },
+    "@speed",
+]
+
+[[app]]
+name = "PotPlayer"
+match = { exe = ["PotPlayerMini64.exe", "PotPlayerMini.exe"] }
+context = "video"
+space_pauses = true
+intents.volume = { turn = "volume:master", label = "Volume", icon = "volume" }
+intents.main = "keys:enter"
+intents.previous = "keys:pageup"
+intents.next = "keys:pagedown"
+intents.back = { do = "keys:left", label = "Back 5 s" }
+intents.forward = { do = "keys:right", label = "Forward 5 s" }
+intents.scrub = { left = "keys:left", right = "keys:right" }
+intents.captions = "keys:alt+h"
+intents.speed = { left = "keys:x", right = "keys:c" }
+intents.mute = "keys:m"
+# Every key here is the one PotPlayer's own menu shows beside the command.
+# A and L only open the audio and subtitle menus; Alt+A and Alt+L step
+# through the tracks. Subtitle sync also answers to < and >, which are the
+# Shift keys audio sync uses, so it gets the plain comma and period.
+wheel = [
+    { do = "keys:alt+h", label = "Subtitles on / off", icon = "captions" },
+    { do = "keys:alt+a", label = "Audio track", icon = "audio" },
+    { do = "keys:alt+l", label = "Subtitle track", icon = "captions" },
+    { do = "keys:m", label = "Mute", icon = "mute" },
+    { left = "keys:shift+comma", right = "keys:shift+period", label = "Audio delay", icon = "audio" },
+    { do = "keys:ctrl+e", label = "Save frame", icon = "camera" },
+    { left = "keys:comma", right = "keys:period", label = "Subtitle delay", icon = "timer" },
+    { do = "keys:f6", label = "Playlist", icon = "queue" },
+    { do = "keys:backslash", label = "A-B repeat", icon = "repeat" },
+    { do = "keys:ctrl+f1", label = "Video info", icon = "info" },
+    { do = "keys:f3", label = "Open file", icon = "open_file" },
+    { left = "keys:x", right = "keys:c", label = "Speed", icon = "speed" },
+]
+
+[[app]]
+name = "mpv"
+match = { exe = ["mpv.exe", "mpvnet.exe"] }
+context = "video"
+space_pauses = true
+intents.previous = "keys:shift+comma"
+intents.next = "keys:shift+period"
+intents.back = { do = "keys:left", label = "Back 5 s" }
+intents.forward = { do = "keys:right", label = "Forward 5 s" }
+intents.scrub = { left = "keys:left", right = "keys:right" }
+intents.captions = "keys:v"
+intents.audio_track = "keys:shift+3"
+intents.speed = { left = "keys:bracketleft", right = "keys:bracketright" }
+intents.mute = "keys:m"
+# mpv's own default bindings (etc/input.conf); Speed one notch left.
+wheel = [
+    "@captions",
+    { do = "keys:j", label = "Subtitle track", icon = "captions" },
+    "@audio_track", "@mute",
+    { do = "keys:s", label = "Screenshot", icon = "camera" },
+    { do = "keys:l", label = "Loop A-B", icon = "repeat" },
+    { do = "keys:f", label = "Full screen", icon = "fullscreen" },
+    { left = "keys:pageup", right = "keys:pagedown", label = "Chapters", icon = "skip" },
+    { left = "keys:z", right = "keys:x", label = "Subtitle delay", icon = "timer" },
+    { do = "keys:backspace", label = "Normal speed", icon = "restart" },
+    "@previous", "@next",
+    { do = "list:sound", label = "Sound", icon = "speaker" },
+    "@speed",
+]
+
+# MPC-HC's own default keys (AppSettings.cpp).
+[[app]]
+name = "MPC"
+match = { exe = ["mpc-hc64.exe", "mpc-hc.exe"] }
+context = "video"
+space_pauses = true
+intents.main = "keys:alt+enter"
+intents.scrub = { left = "keys:left", right = "keys:right" }
+intents.previous = "keys:pageup"
+intents.next = "keys:pagedown"
+intents.captions = { do = "keys:w", label = "Subtitles on / off" }
+intents.audio_track = { do = "keys:a", label = "Next audio track" }
+intents.speed = { left = "keys:ctrl+down", right = "keys:ctrl+up" }
+intents.mute = "keys:ctrl+m"
+
+[[app]]
+name = "MPC-BE"
+match = { exe = ["mpc-be64.exe", "mpc-be.exe"] }
+context = "video"
+space_pauses = true
+intents.main = "keys:alt+enter"
+intents.scrub = { left = "keys:left", right = "keys:right" }
+
+[[app]]
+name = "Media Player"
+match = { exe = ["Microsoft.Media.Player.exe", "Video.UI.exe"] }
+context = "video"
+intents.main = "keys:f11"
+
+# The old player goes full screen on Alt+Enter.
+[[app]]
+name = "Windows Media Player Legacy"
+match = { exe = "wmplayer.exe" }
+context = "video"
+intents.main = "keys:alt+enter"
+
+[[app]]
+name = "Stremio"
+match = { exe = ["stremio-shell-ng.exe", "stremio.exe"] }
+context = "video"
+space_pauses = true
+intents.main = "keys:f"
+intents.back = "keys:left"
+intents.forward = "keys:right"
+intents.scrub = { left = "keys:left", right = "keys:right" }
+# C turns subtitles on and off; S opens their menu.
+intents.captions = { do = "keys:c", label = "Subtitles" }
+intents.audio_track = { do = "keys:a", label = "Audio menu" }
+intents.speed = { left = "keys:bracketleft", right = "keys:bracketright" }
+intents.mute = "keys:m"
+intents.next = { do = "keys:shift+n", label = "Play next", icon = "next" }
+
+[[app]]
+name = "Plex"
+
+match = { exe = ["Plex.exe", "Plex HTPC.exe"] }
+context = "video"
+space_pauses = true
+intents.main = "keys:f"
+
+[[app]]
+name = "Video app"
+match = { exe = ["kodi.exe", "Netflix.exe", "Jellyfin Media Player.exe"] }
+context = "video"
+space_pauses = true
+
+# Desktop music players.
+[[app]]
+name = "Venuta"
+match = { exe = "app.exe", title = "Venuta" }
+media = ["venuta", "app.exe"]
+context = "music"
+intents.main = "keys:ctrl+alt+shift+l"
+intents.lyrics = "keys:ctrl+shift+d"
+# Its views, as seen from outside: big screen lyrics open on F11 and close on
+# Esc; the mini player and desktop lyrics each have a window of their own.
+intents.fullscreen_player = { do = "keys:f11", label = "Big screen lyrics", off = "keys:escape" }
+intents.mini = "keys:ctrl+m"
+intents.desktop_lyrics = "keys:ctrl+shift+d"
+views.fullscreen = { title = "Venuta lyrics" }
+views.mini = { title = "Venuta", on_top = true }
+views.desktop_lyrics = { title = "Venuta desktop lyrics", on_top = true }
+wheel = [
+    { do = "keys:l", label = "Lyrics", icon = "lyrics" },
+    { do = "keys:q", label = "Queue", icon = "queue" },
+    { wheel = "music_view", label = "View", icon = "fullscreen" },
+    { do = "list:sound", label = "Sound", icon = "speaker" },
+    { do = "mute:playing", label = "Mute", icon = "mute" },
+    "@previous", "@next",
+    { do = "media:shuffle", label = "Shuffle", icon = "shuffle" },
+]
+
+[[app]]
+name = "Spotify"
+match = { exe = "Spotify.exe" }
+context = "music"
+# Spotify's help page and its own key map for the desktop app.
+intents.main = "keys:alt+shift+b"
+intents.shuffle = "keys:ctrl+s"
+intents.repeat = "keys:ctrl+r"
+intents.queue = "keys:alt+shift+q"
+intents.playlist = { do = "keys:alt+shift+s", label = "Liked Songs", icon = "heart" }
+intents.open = { do = "keys:alt+shift+r", label = "Now playing view", icon = "sidebar" }
+intents.search = "keys:ctrl+k"
+intents.speed = { left = "keys:shift+comma", right = "keys:shift+period", label = "Speed" }
+
+[[app]]
+name = "Apple Music"
+match = { exe = ["AppleMusic.exe", "iTunes.exe"] }
+context = "music"
+intents.mini = "keys:ctrl+shift+m"
+intents.fullscreen_player = "keys:ctrl+shift+f"
+# Apple's own list. Lyrics, the queue, shuffle, repeat and search have only
+# access keys (Alt, then L, then L…); Scrub (Ctrl+Alt+arrows) one notch left.
+wheel = [
+    { do = ["keys:alt", "keys:l", "keys:l"], label = "Lyrics", icon = "lyrics" },
+    { do = ["keys:alt", "keys:l", "keys:q"], label = "Queue", icon = "queue" },
+    { do = ["keys:alt", "keys:l", "keys:s"], label = "Shuffle", icon = "shuffle" },
+    { do = ["keys:alt", "keys:l", "keys:r"], label = "Repeat", icon = "repeat" },
+    { wheel = "music_view", label = "View", icon = "fullscreen" },
+    { do = "keys:ctrl+l", label = "Go to playing song", icon = "locate" },
+    { do = "keys:ctrl+shift+e", label = "Equalizer", icon = "audio" },
+    { do = ["keys:alt", "keys:n", "keys:f"], label = "Search", icon = "find" },
+    { left = "keys:ctrl+alt+left", right = "keys:ctrl+alt+right", label = "Scrub", icon = "scrub" },
+]
+
+
+[[app]]
+name = "Music app"
+match = { exe = ["foobar2000.exe", "MusicBee.exe", "AIMP.exe", "Winamp.exe", "Tidal.exe", "Deezer.exe", "Music.UI.exe"] }
+context = "music"
+
+# Work apps.
+[[app]]
+name = "VS Code"
+match = { exe = ["Code.exe", "Cursor.exe", "Windsurf.exe"] }
+context = "work"
+intents.previous = "keys:ctrl+pageup"
+intents.next = "keys:ctrl+pagedown"
+intents.main = { do = "keys:ctrl+shift+p", label = "Commands" }
+intents.action1 = { do = "keys:ctrl+backtick", label = "Terminal", icon = "terminal" }
+intents.action2 = { do = "keys:f5", label = "Run / debug", icon = "run" }
+intents.action3 = { do = "keys:ctrl+shift+g", label = "Git", icon = "branch" }
+wheel = [
+    { do = "keys:ctrl+backtick", label = "Terminal", icon = "terminal" },
+    { do = "keys:f5", label = "Run / debug", icon = "run" },
+    { do = "keys:ctrl+shift+g", label = "Source control", icon = "branch" },
+    { do = "keys:ctrl+b", label = "Sidebar", icon = "sidebar" },
+    { do = "keys:shift+alt+f", label = "Format document", icon = "format" },
+    { left = "keys:shift+alt+f5", right = "keys:alt+f5", label = "Changes", icon = "history" },
+    { left = "keys:shift+f8", right = "keys:f8", label = "Problems", icon = "warning" },
+    { left = "keys:ctrl+minus", right = "keys:ctrl+equals", label = "Zoom", icon = "zoom" },
+]
+
+[[app]]
+name = "Claude"
+match = { exe = "claude.exe" }
+context = "work"
+intents.main = { do = "keys:ctrl+k", label = "Commands" }
+wheel = [
+    { do = "type", label = "Type", icon = "keyboard" },
+    { do = "keys:escape", label = "Stop reply", icon = "stop" },
+    { do = "keys:win+h", label = "Voice typing", icon = "mic" },
+    { wheel = "replies", label = "Quick replies", icon = "chat" },
+    { do = "keys:ctrl+n", label = "New chat", icon = "chat" },
+    { do = "keys:ctrl+b", label = "Sidebar", icon = "sidebar" },
+    { left = "keys:ctrl+minus", right = "keys:ctrl+equals", label = "Zoom", icon = "zoom" },
+]
+
+[[app]]
+name = "Figma"
+match = { exe = "Figma.exe" }
+context = "work"
+intents.main = { do = "keys:ctrl+k", label = "Actions" }
+intents.forward = "keys:ctrl+shift+z"
+intents.action1 = { do = "keys:shift+a", label = "Auto layout", icon = "layout" }
+intents.action2 = { do = "keys:ctrl+alt+k", label = "Component", icon = "component" }
+intents.action3 = { do = "keys:shift+1", label = "Zoom to fit", icon = "fit" }
+
+[[app]]
+name = "Office"
+match = { exe = ["WINWORD.EXE", "EXCEL.EXE", "POWERPNT.EXE", "OUTLOOK.EXE", "ONENOTE.EXE"] }
+context = "work"
+intents.main = { do = "keys:alt+q", label = "Search" }
+
+[[app]]
+name = "File Explorer"
+match = { exe = "explorer.exe" }
+context = "work"
+intents.main = { do = "keys:ctrl+e", label = "Search" }
+intents.back = { do = "keys:alt+left", label = "Back", icon = "back" }
+intents.forward = { do = "keys:alt+right", label = "Forward", icon = "forward_page" }
+intents.action1 = { do = "keys:ctrl+shift+n", label = "New folder", icon = "folder" }
+intents.action2 = { do = "keys:alt+enter", label = "Properties", icon = "info" }
+intents.action3 = { do = "keys:ctrl+t", label = "New tab", icon = "add" }
+# Terminal here: the address bar runs commands in the folder it shows.
+wheel = [
+    { do = "keys:ctrl+shift+n", label = "New folder", icon = "new_folder" },
+    { do = "keys:f2", label = "Rename", icon = "rename" },
+    { do = "keys:ctrl+shift+c", label = "Copy path", icon = "copy" },
+    { do = ["keys:alt+d", "text:wt -d .", "keys:enter"], label = "Terminal here", icon = "terminal" },
+    { do = "keys:alt+enter", label = "Properties", icon = "info" },
+    { do = "keys:alt+p", label = "Preview pane", icon = "sidebar" },
+    { do = "keys:ctrl+t", label = "New tab", icon = "add" },
+    { do = "keys:alt+up", label = "Up one folder", icon = "up" },
+]
+
+[[app]]
+name = "Terminal"
+match = { exe = ["WindowsTerminal.exe", "wezterm-gui.exe", "alacritty.exe"] }
+context = "work"
+intents.main = { do = "keys:ctrl+shift+p", label = "Commands" }
+intents.back = "none"
+intents.forward = "none"
+intents.action1 = { do = "keys:ctrl+shift+t", label = "New tab", icon = "add" }
+wheel = [
+    { do = "keys:ctrl+shift+t", label = "New tab", icon = "add" },
+    { do = "keys:alt+shift+d", label = "Split pane", icon = "split" },
+    { do = "keys:ctrl+shift+w", label = "Close pane", icon = "close" },
+    { do = "keys:ctrl+shift+space", label = "Pick profile", icon = "terminal" },
+    { do = "keys:f11", label = "Full screen", icon = "fullscreen" },
+    { do = "keys:ctrl+shift+f", label = "Find", icon = "find" },
+    { left = "keys:ctrl+minus", right = "keys:ctrl+equals", label = "Zoom", icon = "zoom" },
+    { left = "keys:alt+left", right = "keys:alt+right", label = "Switch pane", icon = "switch" },
+]
+
+# ---------------------------------------------------------------- wallpaper
+# How the wallpaper changes. Settings › Look › Wallpaper writes these.
+#   effect       skwd-paper's transitions by name (iris, sand-galaxy, photo-cutout,
+#                fade…), "random" (another of them each time), or "nightsky:<id>" for one of Project Night Sky's own
+#   picker       the picker's layout: strip, slant, fan, cards, deck, coverflow,
+#                flow, hexagons, orbit, fisheye, tunnel or radial-fan; or
+#                "random", another one of `pickers` each time it opens (none
+#                named: of all). Unset, slant
+#   fit          fill, fit, stretch, tile, centre or span; unset, as Windows has it
+#   fill         the colour round a picture that doesn't fill the screen ("#202020")
+#   transition, transitions, speed and duration are older settings, no longer used
+[wallpaper]
+effect = "random"
+effect_ms = 0                 # how long a change takes, 50 to 10000; 0, each transition its own length
+preset_timing = true          # Studio effects (and Project Night Sky's own) keep their own lengths
+close_after_choosing = true   # the picker goes once you choose and the change plays over the clear desktop; false, it stays open
+transitions = []
+speed = "snappy"        # snappy, normal or cinematic
+duration = 1.0          # a share of the theme's time, 0.5 to 2
+origin = "auto"         # where it starts: auto, centre, pointer, dial or dock
+screens = "alike"       # every screen the same picture, or "each" its own
+battery = true          # lighter transitions on battery saver
+exact = "auto"          # give Windows Project Night Sky's own frame when it can't show the picture as drawn: auto, always or never
+
+[integrations.obs]
+host = "127.0.0.1"
+port = 4455

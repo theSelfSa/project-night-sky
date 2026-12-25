@@ -1,0 +1,31 @@
+[package]
+name = "nightsky-cli"
+description = "Project Night Sky's command line tool: status, notices, activities, hooks, the browser bridge, setup and checks"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "nightsky"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-winres = "0.3"
+
+[dependencies]
+nightsky-protocol.workspace = true
+nightsky-device.workspace = true
+nightsky-win.workspace = true
+nightsky-ipc.workspace = true
+serde_json.workspace = true
+sha2 = "0.11"
+
+[dev-dependencies]
+nightsky-lock.workspace = true
+
+[dependencies.windows-sys]
+workspace = true
+features = ["Win32_Foundation", "Win32_System_Console", "Win32_System_SystemInformation"]

@@ -1,0 +1,25 @@
+name: Something is wrong
+description: A part doesn't work, or looks broken
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead. Pictures help.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: The report
+      description: Settings › Project Night Sky › Help › Copy a report. Read it before you paste it, since it can name programs and wallpaper files. Don't paste the log file.
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: screens
+    attributes:
+      label: Screens
+      description: How many, their sizes and scale, if it's about something you see.
+      placeholder: One, 2560 x 1600 at 125%

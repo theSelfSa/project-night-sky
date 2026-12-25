@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "id": "bebop",
+  "name": "Bebop",
+  "author": "Project Night Sky",
+  "description": "Slate blue and mustard, with a brick-red note: a jazz record sleeve. After Cowboy Bebop.",
+  "extends": "ghost",
+  "modes": [
+    "dark"
+  ],
+  "tokens": {
+    "ink": "#F3EEDF",
+    "soft": "#B7C2C4",
+    "dim": "#8C9CA1",
+    "signal": "#F0C040",
+    "accent": "#FF7A52",
+    "on-accent": "#14100A",
+    "hazard": "#0F1D27",
+    "raise": "#15262F",
+    "line": "#25404E",
+    "line-strong": "#35505F",
+    "outline": "#000000",
+    "frost": "#0C1720",
+    "frost-strength": 0.5,
+    "plate-shade": "#0F1D27",
+    "plate-lit": "#3D5A6C",
+    "plate-ink": "#F3EEDF",
+    "hot-shade": "#C8921A",
+    "hot-lit": "#E8B02E",
+    "hot-ink": "#14100A",
+    "hot-line": "#14100A",
+    "bezel-shade": "#15262F",
+    "bezel-lit": "#25404E",
+    "machine": "#0D1A22",
+    "bolt": "#35505F",
+    "screen": "#09131A",
+    "blade-shade": "#1C313D",
+    "blade-lit": "#25404E",
+    "panel": "#0A151D",
+    "island-top": "#0C1720",
+    "island-bottom": "#0A151D"
+  }
+}

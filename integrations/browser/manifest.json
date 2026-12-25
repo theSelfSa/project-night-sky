@@ -1,0 +1,30 @@
+{
+  "manifest_version": 3,
+  "name": "Project Night Sky",
+  "version": "1.0.0",
+  "description": "Exact video control for Project Night Sky's keys, wheels and dial, app profiles by site, and downloads shown on its island.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoUVwQiFuOKVf0TGz4/zp6VjGvpH285JM+PWpWjICwOyPwAAH+YF6BD4++YAl6Q36TfFxEItW8kq5H1+M57av0WFrIGv3T158FxbyaL1v3Zke5KPfsPr7AjxokqeSJ3A4bifBcmsVCxFfuKclGy6mBfcofRLtgdgkk1n6Po8Uty8/WXsToiNyyrF7XmHo7Hx2vSPZwKGk2uaHY4DubQvcDZACctkpn0YF5PL7S1ZLCJHfzSNpWyqdpfqxKTS0ZFm9C7vg49oKDxcFAu9JnaWKkpahJfY6/dHGdJ9cZM0lkuwvzvTgLZqXzrDWtObCnDlhUoSKMiaXXxUMQ/7a8GzreQIDAQAB",
+  "browser_specific_settings": {
+    "gecko": { "id": "nightsky@theselfsa.github.io", "strict_min_version": "128.0" }
+  },
+  "icons": { "32": "icons/32.png", "64": "icons/64.png", "128": "icons/128.png" },
+  "permissions": ["nativeMessaging", "tabs", "downloads"],
+  "background": {
+    "service_worker": "background.js",
+    "scripts": ["background.js"]
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "all_frames": true,
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["*://*.netflix.com/*"],
+      "js": ["netflix.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+[package]
+name = "nightsky-device"
+description = "Windows HID transport and connected-mode session for the Ulanzi D100H dial"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[features]
+# A dial in memory, for the tests of crates that use this one.
+fake = []
+
+[dependencies]
+nightsky-protocol.workspace = true
+
+[dependencies.windows-sys]
+workspace = true
+features = [
+    "Win32_Foundation",
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Devices_HumanInterfaceDevice",
+    "Win32_Security",
+    "Win32_Security_Cryptography",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_Threading",
+]
+
+[dev-dependencies.windows-sys]
+workspace = true
+features = ["Win32_System_Pipes"]

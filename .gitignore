@@ -1,0 +1,6 @@
+/target
+.claude/
+*.log
+/research/run/
+__pycache__/
+tools/hands/recorder.exe

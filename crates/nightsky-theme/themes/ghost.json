@@ -1,0 +1,42 @@
+{
+  "format": 1,
+  "id": "ghost",
+  "name": "Ghost",
+  "author": "Project Night Sky",
+  "description": "The island's own plum-black, ivory, red and amber.",
+  "modes": [
+    "dark"
+  ],
+  "tokens": {
+    "ink": "#F6E7D8",
+    "soft": "#B9ADB5",
+    "dim": "#8A7F88",
+    "signal": "#FF3A4C",
+    "accent": "#FFB347",
+    "on-accent": "#120A06",
+    "hazard": "#000000",
+    "raise": "#171017",
+    "line": "#2A1F2A",
+    "line-strong": "#3A2B38",
+    "outline": "#000000",
+    "frost": "#0E0911",
+    "frost-strength": 0.5,
+    "plate-shade": "#110A11",
+    "plate-lit": "#4A3748",
+    "plate-ink": "#F6E7D8",
+    "hot-shade": "#4A0D18",
+    "hot-lit": "#8E1A2C",
+    "hot-ink": "#FFFFFF",
+    "hot-line": "#FF9AA2",
+    "bezel-shade": "#171017",
+    "bezel-lit": "#2A1F2A",
+    "machine": "#0C080D",
+    "bolt": "#3A2B38",
+    "screen": "#09060B",
+    "blade-shade": "#1D141C",
+    "blade-lit": "#2A1E28",
+    "panel": "#050307",
+    "island-top": "#120C16",
+    "island-bottom": "#050307"
+  }
+}

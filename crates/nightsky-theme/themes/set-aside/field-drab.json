@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "id": "field-drab",
+  "name": "Field Drab",
+  "author": "Project Night Sky",
+  "description": "Military olive and khaki with oxide red. After VOTOMS' armoured troopers.",
+  "extends": "ghost",
+  "modes": [
+    "dark"
+  ],
+  "tokens": {
+    "ink": "#ECE9D4",
+    "soft": "#BDBA9F",
+    "dim": "#908E77",
+    "signal": "#F0713A",
+    "accent": "#D6BE5A",
+    "on-accent": "#14170D",
+    "hazard": "#14170D",
+    "raise": "#1B1F12",
+    "line": "#2F351F",
+    "line-strong": "#444C2E",
+    "outline": "#000000",
+    "frost": "#10120A",
+    "frost-strength": 0.5,
+    "plate-shade": "#14170D",
+    "plate-lit": "#4E5636",
+    "plate-ink": "#ECE9D4",
+    "hot-shade": "#7A2811",
+    "hot-lit": "#A6391A",
+    "hot-ink": "#FFFFFF",
+    "hot-line": "#F2B29A",
+    "bezel-shade": "#1B1F12",
+    "bezel-lit": "#2F351F",
+    "machine": "#12140B",
+    "bolt": "#444C2E",
+    "screen": "#0C0E07",
+    "blade-shade": "#23281A",
+    "blade-lit": "#2F351F",
+    "panel": "#0E1009",
+    "island-top": "#10120A",
+    "island-bottom": "#0E1009"
+  }
+}

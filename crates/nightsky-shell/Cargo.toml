@@ -1,0 +1,15 @@
+[package]
+name = "nightsky-shell"
+description = "Loaded into explorer: takes Start, Win+S and Win+number from Windows for Project Night Sky, and gives them back"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# Shipped built with `--profile shell`, whose panics unwind: every entry
+# from explorer catches them, so none can take explorer down.
+[lib]
+name = "nightsky_shell"
+crate-type = ["cdylib"]

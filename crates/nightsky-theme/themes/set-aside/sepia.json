@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "id": "sepia",
+  "name": "Sepia",
+  "author": "Project Night Sky",
+  "description": "Warm charcoal, bone and rust: paper and ink, gently aged. After Pluto.",
+  "extends": "ghost",
+  "modes": [
+    "dark"
+  ],
+  "tokens": {
+    "ink": "#F0E7D6",
+    "soft": "#C4B8A3",
+    "dim": "#978B78",
+    "signal": "#E9825A",
+    "accent": "#D9C79C",
+    "on-accent": "#1A1612",
+    "hazard": "#1A1612",
+    "raise": "#211C17",
+    "line": "#3A332B",
+    "line-strong": "#4A4136",
+    "outline": "#000000",
+    "frost": "#14110D",
+    "frost-strength": 0.5,
+    "plate-shade": "#1A1612",
+    "plate-lit": "#544B3F",
+    "plate-ink": "#F0E7D6",
+    "hot-shade": "#7E3019",
+    "hot-lit": "#A8452A",
+    "hot-ink": "#FFF5E6",
+    "hot-line": "#F0B59E",
+    "bezel-shade": "#211C17",
+    "bezel-lit": "#3A332B",
+    "machine": "#16130F",
+    "bolt": "#4A4136",
+    "screen": "#0F0D0A",
+    "blade-shade": "#2A241E",
+    "blade-lit": "#3A332B",
+    "panel": "#12100C",
+    "island-top": "#14110D",
+    "island-bottom": "#12100C"
+  }
+}

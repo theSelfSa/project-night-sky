@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: A security problem
+    url: https://github.com/theSelfSa/project-night-sky/security
+    about: Please report it there, not in an issue.

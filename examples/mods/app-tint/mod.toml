@@ -1,0 +1,51 @@
+id = "app-tint"
+name = "App tint"
+version = "0.1.0"
+author = "Project Night Sky"
+description = "A coloured wash or frame over the apps you choose while they're in front, drawn by Project Night Sky's overlay."
+nightsky = ">=1.2.0"
+api = 1
+permissions = ["windows.read", "overlay", "input.hotkeys"]
+
+[[settings]]
+key = "apps"
+type = "app_list"
+label = "Apps"
+help = "Tinted while one of these is in front."
+default = ["mspaint.exe"]
+max = 20
+
+[[settings]]
+key = "mode"
+type = "choice"
+label = "Tint"
+default = "wash"
+options = [
+  { value = "wash", label = "Over the whole window" },
+  { value = "frame", label = "A frame round it" },
+]
+
+[[settings]]
+key = "colour"
+type = "colour"
+label = "Colour"
+alpha = true
+default = "#2323233A"
+
+[[settings]]
+key = "frame_px"
+type = "number"
+label = "Frame width"
+unit = "px"
+min = 1
+max = 12
+integer = true
+default = 3
+show_if = { key = "mode", equals = "frame" }
+
+[[settings]]
+key = "toggle"
+type = "hotkey"
+label = "Switch the tint on and off"
+default = "ctrl+alt+t"
+trigger = true

@@ -1,0 +1,99 @@
+[package]
+name = "nightsky-daemon"
+description = "A desktop shell for Windows 11, with its own Start, dock, island, wheels, wallpapers and lock screen: the background app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "nightskyd"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-winres = "0.3"
+# The wallpaper transitions: WGSL to HLSL and GLSL (pinned: its HLSL needs the
+# fix-up in shaders/fixup.rs), compiled with Windows' own D3DCompile.
+naga = { version = "=31.0.1", features = ["wgsl-in", "hlsl-out", "glsl-out"] }
+windows = { version = "0.62", features = ["Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D_Fxc", "Win32_Foundation"] }
+
+[dependencies]
+nightsky-protocol.workspace = true
+nightsky-device.workspace = true
+nightsky-engine = { path = "../nightsky-engine" }
+nightsky-search.workspace = true
+nightsky-paperfx = { path = "../nightsky-paperfx" }
+nightsky-theme.workspace = true
+nightsky-win = { path = "../nightsky-win" }
+nightsky-lock.workspace = true
+nightsky-lockart.workspace = true
+nightsky-glass.workspace = true
+nightsky-widgets.workspace = true
+windows-core = "0.62"
+windows-numerics = "0.3"
+nightsky-ipc.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json.workspace = true
+toml_edit = "0.25"
+sha2 = "0.11"
+base64 = "0.23"
+mlua = { version = "0.11", features = ["luau"] }
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+# Cutout masks: small grey PNGs.
+miniz_oxide = "0.8"
+
+[dev-dependencies]
+nightsky-device = { workspace = true, features = ["fake"] }
+
+[dependencies.windows]
+version = "0.62"
+features = [
+    "Foundation_Numerics",
+    "Graphics",
+    "Graphics_Capture",
+    "Graphics_DirectX",
+    "Graphics_DirectX_Direct3D11",
+    "Graphics_Effects",
+    "Security_Authorization_AppCapabilityAccess",
+    "Storage",
+    "System_UserProfile",
+    "System",
+    "UI",
+    "UI_Composition",
+    "UI_Composition_Desktop",
+    "Win32_System_WinRT",
+    "Win32_System_WinRT_Composition",
+    "Win32_System_WinRT_Direct3D11",
+    "Win32_System_WinRT_Graphics",
+    "Win32_System_WinRT_Graphics_Capture",
+    "Win32_System_WinRT_Graphics_Direct2D",
+    "Win32_Graphics_Dwm",
+    "Win32_System_Performance",
+    "Win32_Foundation",
+    "Win32_Graphics_Direct2D",
+    "Win32_Graphics_Direct3D",
+    "Win32_Graphics_Direct3D11",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Direct2D_Common",
+    "Win32_Graphics_DirectComposition",
+    "Win32_Graphics_DirectWrite",
+    "Win32_Graphics_Dxgi_Common",
+    "Win32_Graphics_Gdi",
+    "Win32_Graphics_Imaging",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
+    "Win32_System_IO",
+    "Win32_System_LibraryLoader",
+    "Win32_System_ProcessStatus",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+    "Win32_System_Threading",
+    "Win32_System_WindowsProgramming",
+    "Win32_UI_Accessibility",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+]
+

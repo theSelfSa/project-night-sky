@@ -1,0 +1,20 @@
+{
+  "format": 1,
+  "id": "crystal",
+  "name": "Crystal",
+  "author": "Project Night Sky",
+  "description": "Clear glass, with most of your screen showing through.",
+  "extends": "graphite",
+  "modes": [
+    "dark"
+  ],
+  "tokens": {
+    "material": "glass",
+    "frost-strength": 0.72,
+    "plate-opacity": 0.7,
+    "screen-opacity": 0.78,
+    "panel-opacity": 0.8,
+    "island-material": "frost",
+    "panel-material": "frost"
+  }
+}

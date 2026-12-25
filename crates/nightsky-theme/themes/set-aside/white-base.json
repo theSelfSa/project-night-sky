@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "id": "white-base",
+  "name": "White Base",
+  "author": "Project Night Sky",
+  "description": "White armour on navy, with red and yellow: the one light suit. After the classic Gundam.",
+  "extends": "ghost",
+  "modes": [
+    "light"
+  ],
+  "tokens": {
+    "ink": "#F4F6FB",
+    "soft": "#C3CBE0",
+    "dim": "#98A3C2",
+    "signal": "#FFD21F",
+    "accent": "#FFD21F",
+    "on-accent": "#14224F",
+    "hazard": "#14224F",
+    "raise": "#1A2A5E",
+    "line": "#2C4184",
+    "line-strong": "#4A62AC",
+    "outline": "#0B1330",
+    "frost": "#DDE2EC",
+    "frost-strength": 0.42,
+    "plate-shade": "#C4CAD6",
+    "plate-lit": "#FFFFFF",
+    "plate-ink": "#14224F",
+    "hot-shade": "#B51528",
+    "hot-lit": "#D01F33",
+    "hot-ink": "#FFFFFF",
+    "hot-line": "#FFC2C9",
+    "bezel-shade": "#1A2A5E",
+    "bezel-lit": "#2C4184",
+    "machine": "#14204A",
+    "bolt": "#4A62AC",
+    "screen": "#0E1836",
+    "blade-shade": "#22367A",
+    "blade-lit": "#2C4184",
+    "panel": "#0F1A3A",
+    "island-top": "#0F1A3A",
+    "island-bottom": "#0F1A3A"
+  }
+}

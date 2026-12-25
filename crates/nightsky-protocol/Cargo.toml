@@ -1,0 +1,11 @@
+[package]
+name = "nightsky-protocol"
+description = "Wire protocol of the Ulanzi D100H dial: TEA frames, commands, events, handshake check"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]

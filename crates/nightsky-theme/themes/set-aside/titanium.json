@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "id": "titanium",
+  "name": "Titanium",
+  "author": "Project Night Sky",
+  "description": "Cold steel with an electric cyan, and amber warning marks.",
+  "extends": "ghost",
+  "modes": [
+    "dark"
+  ],
+  "tokens": {
+    "ink": "#E8F1F5",
+    "soft": "#A5B5BF",
+    "dim": "#7F8F99",
+    "signal": "#22D3EE",
+    "accent": "#FFB000",
+    "on-accent": "#0B1014",
+    "hazard": "#0B1014",
+    "raise": "#141B20",
+    "line": "#26323A",
+    "line-strong": "#33424D",
+    "outline": "#000000",
+    "frost": "#0B1014",
+    "frost-strength": 0.5,
+    "plate-shade": "#0E1418",
+    "plate-lit": "#3E4C56",
+    "plate-ink": "#E8F1F5",
+    "hot-shade": "#06485A",
+    "hot-lit": "#0B7288",
+    "hot-ink": "#FFFFFF",
+    "hot-line": "#6FE3F7",
+    "bezel-shade": "#141B20",
+    "bezel-lit": "#26323A",
+    "machine": "#0B1115",
+    "bolt": "#33424D",
+    "screen": "#070C0F",
+    "blade-shade": "#18222A",
+    "blade-lit": "#26323A",
+    "panel": "#080D11",
+    "island-top": "#0B1014",
+    "island-bottom": "#080D11"
+  }
+}

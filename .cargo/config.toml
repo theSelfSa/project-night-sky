@@ -1,0 +1,4 @@
+# The C runtime goes inside each program, so a PC without the Visual C++
+# redistributable can still run them.
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-feature=+crt-static"]

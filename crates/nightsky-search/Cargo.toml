@@ -1,0 +1,11 @@
+[package]
+name = "nightsky-search"
+description = "Night Sky Start's search: the index, the ranking, instant answers and type-to-do commands, with no Windows calls"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
