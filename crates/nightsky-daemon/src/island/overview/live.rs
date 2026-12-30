@@ -183,7 +183,7 @@ fn live_all_windows_at_once() {
     };
     let mode = if light { nightsky_theme::Mode::Light } else { nightsky_theme::Mode::Dark };
     let config = nightsky_engine::Config::parse("[island]\ndashboard = false\nshelf = false\n").unwrap();
-    let options = super::super::Options { theme: std::sync::Arc::new(super::super::gfx::in_our_fonts(nightsky_theme::resolve_for(&id, &[], mode).0)), dashboard: false, shelf: false, calm: false, ..crate::app::island_options(&config) };
+    let options = super::super::Options { looks: super::super::looks::Looks::alike(std::sync::Arc::new(super::super::gfx::in_our_fonts(nightsky_theme::resolve_for(&id, &[], mode).0))), dashboard: false, shelf: false, calm: false, ..crate::app::island_options(&config) };
     let island = Island::start(options);
     let (tx, rx) = channel();
     island.on_overview(move |said| {

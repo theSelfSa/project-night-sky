@@ -1,7 +1,8 @@
-//! Holding the right button over Explorer's files or the desktop, which opens
-//! Project Night Sky's menu. Everything else the right button does there stays Windows':
-//! a press is held back only until it's clear what it is, then a tap or a drag
-//! goes out again as it was made, marked as ours.
+//! The right button over Explorer's files or the desktop, which opens Project
+//! Night Sky's menu: a click does, or only holding it. Everything else it does
+//! there stays Windows': a press is held back only until it's clear what it is,
+//! then a drag (or a click that isn't ours) goes out again as it was made,
+//! marked as ours.
 //!
 //! What was learned trying it out: the press must go out again from a thread
 //! that isn't the hook's (from the hook's own it waits 300 ms for itself), a
@@ -34,6 +35,16 @@ type At = (i32, i32);
 /// What the app hears.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Event {
+    /// It went down, here; which of the next three it is isn't known yet.
+    Pressed(i32, i32),
+    /// It was a click.
+    Tap,
+    /// It was neither, and Windows has the press.
+    Gone,
+    /// It drags something, and Windows has the press.
+    Drag,
+    /// The button Windows had for a drag came up.
+    Dropped,
     /// It's been held, here. [`give_back`] hands it to Windows after all.
     Held(i32, i32),
     /// The button that was held came up.
@@ -47,23 +58,35 @@ pub enum Event {
 
 impl Event {
     fn pack(self) -> (usize, isize) {
+        let at = |x: i32, y: i32| ((x as u16 as u32) | ((y as u16 as u32) << 16)) as isize;
         match self {
-            Self::Held(x, y) => (0, ((x as u16 as u32) | ((y as u16 as u32) << 16)) as isize),
+            Self::Held(x, y) => (0, at(x, y)),
             Self::Up => (1, 0),
             Self::Scroll(far) => (2, far as isize),
             Self::Left => (3, 0),
             Self::Other => (4, 0),
+            Self::Pressed(x, y) => (5, at(x, y)),
+            Self::Tap => (6, 0),
+            Self::Gone => (7, 0),
+            Self::Dropped => (8, 0),
+            Self::Drag => (9, 0),
         }
     }
 
     /// From the message the app got.
     pub fn read(wparam: usize, lparam: isize) -> Option<Self> {
+        let (x, y) = (i32::from(lparam as u16 as i16), i32::from((lparam as u32 >> 16) as u16 as i16));
         Some(match wparam {
-            0 => Self::Held(i32::from(lparam as u16 as i16), i32::from((lparam as u32 >> 16) as u16 as i16)),
+            0 => Self::Held(x, y),
             1 => Self::Up,
             2 => Self::Scroll(lparam as i32),
             3 => Self::Left,
             4 => Self::Other,
+            5 => Self::Pressed(x, y),
+            6 => Self::Tap,
+            7 => Self::Gone,
+            8 => Self::Dropped,
+            9 => Self::Drag,
             _ => return None,
         })
     }
@@ -103,6 +126,8 @@ enum Seen {
 enum Again {
     /// The right button went down here.
     DownAt(At),
+    /// It went down and came up here.
+    ClickAt(At),
     Down(Button),
     Up(Button),
 }
@@ -126,13 +151,17 @@ enum Now {
 #[derive(Debug, Default)]
 struct State {
     now: Now,
+    /// A click opens the menu, not only holding.
+    click: bool,
+    /// The press that's Windows' is a drag of files.
+    drag: bool,
     at: At,
     /// Buttons whose press was taken: their way up is taken too.
     taken: u8,
     queue: Vec<Again>,
     /// When and where the last tap went out, for the second of a double click.
     tapped: Option<(u64, At)>,
-    /// The menu's button is already up.
+    /// The menu's button is already up, or none opened it.
     up: bool,
 }
 
@@ -168,14 +197,22 @@ impl State {
         match (self.now, seen) {
             (Now::Idle | Now::Over, Seen::Down(Button::Right)) => {
                 self.now = Now::Idle;
+                self.drag = false;
                 let second = self.tapped.take().is_some_and(|(t, p)| time.saturating_sub(t) <= double_ms && near(p, at, 4));
                 if second || !ours() {
                     return PASS;
                 }
                 (self.now, self.at, self.up) = (Now::Waiting, at, false);
-                Do { wait: Some(true), ..EAT }
+                Do { wait: Some(true), tell: self.click.then_some(Event::Pressed(at.0, at.1)), ..EAT }
             }
-            (Now::Waiting, Seen::Move) if !near(at, self.at, DRAG_PX) => self.out(&[], false),
+            (Now::Waiting, Seen::Move) if !near(at, self.at, DRAG_PX) => {
+                self.drag = true;
+                self.out(&[], false)
+            }
+            (Now::Waiting, Seen::Up(Button::Right)) if self.click => {
+                (self.now, self.up) = (Now::Idle, true);
+                Do { wait: Some(false), tell: Some(Event::Tap), ..EAT }
+            }
             (Now::Waiting, Seen::Up(Button::Right)) => {
                 self.tapped = Some((time, self.at));
                 self.out(&[Again::Up(Button::Right)], true)
@@ -192,7 +229,12 @@ impl State {
             }
             (Now::Passing, Seen::Up(Button::Right)) => {
                 self.now = Now::Idle;
-                PASS
+                Do { tell: std::mem::take(&mut self.drag).then_some(Event::Dropped), ..PASS }
+            }
+            // Nobody was holding it: its press went to the menu, like any other's.
+            (Now::Menu, Seen::Up(Button::Right)) if self.up => {
+                self.taken &= !Button::Right.bit();
+                EAT
             }
             (Now::Menu, Seen::Up(Button::Right)) => {
                 self.up = true;
@@ -218,7 +260,14 @@ impl State {
         self.now = Now::Sending;
         self.queue.push(Again::DownAt(self.at));
         self.queue.extend_from_slice(then);
-        Do { eat, tell: None, wait: Some(false), send: true }
+        Do { eat, tell: if self.drag { Some(Event::Drag) } else { self.click.then_some(Event::Gone) }, wait: Some(false), send: true }
+    }
+
+    /// The menu is up and no button is: the presses are its own until it's over.
+    fn take(&mut self) {
+        if self.now == Now::Idle {
+            (self.now, self.up) = (Now::Menu, true);
+        }
     }
 
     /// It was held long enough.
@@ -233,8 +282,13 @@ impl State {
     /// that's been.
     fn give_back(&mut self) -> bool {
         match self.now {
+            // No press was kept from Windows for this one.
+            Now::Menu if self.up => {
+                self.now = Now::Over;
+                return false;
+            }
             Now::Menu | Now::Waiting => self.queue.push(Again::DownAt(self.at)),
-            Now::Idle if self.up => self.queue.extend([Again::DownAt(self.at), Again::Up(Button::Right)]),
+            Now::Idle if self.up => self.queue.push(Again::ClickAt(self.at)),
             _ => return false,
         }
         self.up = false;
@@ -248,7 +302,7 @@ impl State {
         for a in &out {
             match a {
                 Again::DownAt(_) | Again::Down(Button::Right) => *right_down = true,
-                Again::Up(Button::Right) => *right_down = false,
+                Again::Up(Button::Right) | Again::ClickAt(_) => *right_down = false,
                 _ => {}
             }
         }
@@ -257,9 +311,15 @@ impl State {
         }
         out
     }
+
+    /// The button came up while its press was still going out: what it dragged
+    /// is let go of all the same.
+    fn flicked(&mut self) -> bool {
+        self.now == Now::Idle && std::mem::take(&mut self.drag)
+    }
 }
 
-static STATE: Mutex<State> = Mutex::new(State { now: Now::Idle, at: (0, 0), taken: 0, queue: Vec::new(), tapped: None, up: false });
+static STATE: Mutex<State> = Mutex::new(State { now: Now::Idle, click: false, drag: false, at: (0, 0), taken: 0, queue: Vec::new(), tapped: None, up: false });
 static SEND: OnceLock<Mutex<Sender<()>>> = OnceLock::new();
 static ASIDE: AtomicBool = AtomicBool::new(false);
 static TARGET: AtomicIsize = AtomicIsize::new(0);
@@ -282,6 +342,17 @@ fn class_of(h: HWND) -> ([u16; 32], usize) {
 fn is_class(h: HWND, name: &str) -> bool {
     let (class, n) = class_of(h);
     class[..n].iter().copied().eq(name.encode_utf16())
+}
+
+/// Whether a click opens the menu, or only holding.
+pub fn click_opens(on: bool) {
+    state().click = on;
+}
+
+/// The menu is up with no button down, and something else would hear the
+/// presses: they're told to the app instead, until [`over`].
+pub fn take_presses() {
+    state().take();
 }
 
 /// Whether the files of an Explorer window, or the desktop, are at a point;
@@ -325,11 +396,19 @@ fn seen(message: u32, details: &MSLLHOOKSTRUCT) -> Option<Seen> {
 
 /// A press another program sent is its own, but a test's stands in for a hand's.
 fn by_hand(details: &MSLLHOOKSTRUCT) -> bool {
-    details.flags & LLMHF_INJECTED == 0 || (cfg!(test) && details.dwExtraInfo == TEST)
+    details.flags & LLMHF_INJECTED == 0 || (TRYING.load(Ordering::Relaxed) && details.dwExtraInfo == TEST)
 }
 
 /// Marks what a test sends.
-const TEST: usize = 0x4348_5453;
+#[doc(hidden)]
+pub const TEST: usize = 0x4348_5453;
+static TRYING: AtomicBool = AtomicBool::new(false);
+
+/// Only the live tests: their marked presses count as a hand's.
+#[doc(hidden)]
+pub fn hear_tests() {
+    TRYING.store(true, Ordering::Relaxed);
+}
 
 unsafe extern "system" fn watch(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     if code == HC_ACTION as i32 {
@@ -401,6 +480,9 @@ fn send_all(rx: Receiver<()>) {
         loop {
             let out = state().next(&mut right_down);
             if out.is_empty() {
+                if state().flicked() {
+                    tell(Event::Dropped);
+                }
                 break;
             }
             let inputs: Vec<INPUT> = out.iter().flat_map(|a| inputs(*a)).collect();
@@ -441,18 +523,20 @@ fn inputs(a: Again) -> Vec<INPUT> {
             let (_, up, data) = flags(b);
             vec![input(up, data, (0, 0))]
         }
-        Again::DownAt(at) => {
+        Again::DownAt(at) | Again::ClickAt(at) => {
+            let click = matches!(a, Again::ClickAt(_));
             let mut now = POINT::default();
             // SAFETY: fills a local point.
             let _ = unsafe { GetCursorPos(&mut now) };
-            let down = input(flags(Button::Right).0, 0, (0, 0));
+            let (down, up, _) = flags(Button::Right);
+            let presses = [input(down, 0, (0, 0)), input(up, 0, (0, 0))].into_iter().take(if click { 2 } else { 1 });
             if (now.x, now.y) == at {
-                return vec![down];
+                return presses.collect();
             }
             // Where it went down, then back to where the hand is.
             let screens = (metric(SM_XVIRTUALSCREEN), metric(SM_YVIRTUALSCREEN), metric(SM_CXVIRTUALSCREEN), metric(SM_CYVIRTUALSCREEN));
             let to = |p: At| input(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | MOUSEEVENTF_VIRTUALDESK, 0, whole(p, screens));
-            vec![to(at), down, to((now.x, now.y))]
+            [to(at)].into_iter().chain(presses).chain([to((now.x, now.y))]).collect()
         }
     }
 }
@@ -611,10 +695,10 @@ mod tests {
     fn a_drag_starts_where_the_button_went_down_and_its_way_up_is_windows() {
         let mut s = State::default();
         down(&mut s, 0);
-        assert_eq!(feed(&mut s, Seen::Move, (100, 110), 40), Do { eat: false, tell: None, wait: Some(false), send: true });
+        assert_eq!(feed(&mut s, Seen::Move, (100, 110), 40), Do { eat: false, tell: Some(Event::Drag), wait: Some(false), send: true });
         assert_eq!(sent(&mut s), [Again::DownAt(HERE)]);
         assert_eq!(s.now, Now::Passing);
-        assert_eq!(feed(&mut s, Seen::Up(Button::Right), (200, 110), 400), PASS);
+        assert_eq!(feed(&mut s, Seen::Up(Button::Right), (200, 110), 400), Do { tell: Some(Event::Dropped), ..PASS });
         assert_eq!(s.now, Now::Idle);
     }
 
@@ -626,6 +710,19 @@ mod tests {
         assert_eq!(feed(&mut s, Seen::Up(Button::Right), (150, 100), 41), EAT, "the press is still going out");
         assert_eq!(sent(&mut s), [Again::DownAt(HERE), UP]);
         assert_eq!(s.now, Now::Idle);
+        assert!(s.flicked() && !s.flicked(), "and it's let go of, once");
+    }
+
+    #[test]
+    fn scrolling_or_another_button_is_no_drag() {
+        for what in [Seen::Scroll(120), Seen::Down(Button::Left)] {
+            let mut s = State { click: true, ..State::default() };
+            down(&mut s, 0);
+            assert_eq!(feed(&mut s, what, HERE, 40).tell, Some(Event::Gone));
+            sent(&mut s);
+            assert_eq!(feed(&mut s, Seen::Up(Button::Right), HERE, 90).tell, None);
+            assert!(!s.flicked());
+        }
     }
 
     #[test]
@@ -698,8 +795,56 @@ mod tests {
         s.held();
         feed(&mut s, Seen::Up(Button::Right), HERE, 400);
         assert!(s.give_back());
-        assert_eq!(sent(&mut s), [Again::DownAt(HERE), UP]);
+        assert_eq!(sent(&mut s), [Again::ClickAt(HERE)]);
         assert!(!s.give_back(), "once");
+    }
+
+    #[test]
+    fn a_click_is_the_menus_and_windows_can_still_have_it() {
+        let mut s = State { click: true, ..State::default() };
+        assert_eq!(down(&mut s, 0), Do { wait: Some(true), tell: Some(Event::Pressed(100, 100)), ..EAT });
+        assert_eq!(feed(&mut s, Seen::Move, (103, 98), 40), PASS);
+        assert_eq!(feed(&mut s, Seen::Up(Button::Right), (103, 98), 80), Do { wait: Some(false), tell: Some(Event::Tap), ..EAT });
+        assert!(sent(&mut s).is_empty(), "Windows never heard of it");
+        assert!(s.give_back());
+        assert_eq!(sent(&mut s), [Again::ClickAt(HERE)], "both where it went down, however far the hand has gone");
+        assert!(!s.give_back(), "once");
+        assert!(down(&mut s, 200).eat, "and the next is a click of its own");
+    }
+
+    #[test]
+    fn a_drag_is_told_from_its_start_to_where_its_let_go() {
+        for click in [true, false] {
+            let mut s = State { click, ..State::default() };
+            down(&mut s, 0);
+            assert_eq!(feed(&mut s, Seen::Move, (130, 100), 40).tell, Some(Event::Drag));
+            assert_eq!(sent(&mut s), [Again::DownAt(HERE)]);
+            assert_eq!(feed(&mut s, Seen::Up(Button::Right), (400, 100), 900), Do { tell: Some(Event::Dropped), ..PASS });
+            assert_eq!(s.decide(Seen::Down(Button::Right), HERE, 5000, 500, || false), PASS);
+            assert_eq!(feed(&mut s, Seen::Up(Button::Right), HERE, 5100), PASS, "a press elsewhere is no drag");
+        }
+    }
+
+    #[test]
+    fn a_menu_with_no_button_down_has_the_presses_until_its_over() {
+        let mut s = State::default();
+        s.take();
+        assert_eq!(feed(&mut s, Seen::Down(Button::Left), HERE, 10).tell, Some(Event::Left));
+        assert_eq!(feed(&mut s, Seen::Up(Button::Left), HERE, 20), EAT);
+        assert_eq!(feed(&mut s, Seen::Move, (300, 100), 30), PASS);
+        // The right button is one of them.
+        assert_eq!(feed(&mut s, Seen::Down(Button::Right), HERE, 32).tell, Some(Event::Other));
+        assert_eq!(feed(&mut s, Seen::Up(Button::Right), HERE, 34), EAT);
+        assert_eq!((s.now, s.taken), (Now::Menu, 0), "the menu is still up");
+        s.now = Now::Over;
+        assert_eq!(feed(&mut s, Seen::Down(Button::Left), HERE, 40), PASS);
+        assert!(down(&mut s, 50).eat, "a right press is looked at again");
+
+        // The hook ends with it up: there's no press to give back.
+        let mut s = State { at: (5, 5), ..State::default() };
+        s.take();
+        assert!(!s.give_back() && sent(&mut s).is_empty());
+        assert_eq!(feed(&mut s, Seen::Down(Button::Left), HERE, 60), PASS);
     }
 
     #[test]
@@ -715,7 +860,7 @@ mod tests {
 
     #[test]
     fn what_the_app_hears_is_what_happened() {
-        for e in [Event::Held(-1920, 35), Event::Held(5000, -200), Event::Up, Event::Scroll(-240), Event::Left, Event::Other] {
+        for e in [Event::Held(-1920, 35), Event::Held(5000, -200), Event::Up, Event::Scroll(-240), Event::Left, Event::Other, Event::Pressed(-7, 9), Event::Tap, Event::Gone, Event::Drag, Event::Dropped] {
             let (w, l) = e.pack();
             assert_eq!(Event::read(w, l), Some(e));
         }
@@ -861,6 +1006,7 @@ mod live {
     #[test]
     #[ignore = "presses the right button over an Explorer window of its own"]
     fn a_hold_is_ours_and_a_click_is_windows() {
+        hear_tests();
         const RIGHT: Again = Again::Down(Button::Right);
         const UP: Again = Again::Up(Button::Right);
         // The whole program, as Project Night Sky is: the hook's own thread too.

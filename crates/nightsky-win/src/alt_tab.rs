@@ -54,7 +54,7 @@ use windows::Win32::System::SystemInformation::{GetTickCount, GetTickCount64};
 use windows::Win32::System::Threading::GetCurrentThreadId;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VIRTUAL_KEY, VK_CONTROL, VK_DOWN, VK_ESCAPE, VK_LEFT, VK_LWIN, VK_MENU, VK_RETURN, VK_RIGHT, VK_RWIN, VK_SHIFT, VK_SPACE, VK_TAB, VK_UP};
 use windows::Win32::UI::WindowsAndMessaging::{
-    CallNextHookEx, DispatchMessageW, FindWindowW, GetClassNameW, GetForegroundWindow, GetMessageW, HC_ACTION, InternalGetWindowText, IsWindowVisible, KBDLLHOOKSTRUCT, LLKHF_ALTDOWN, LLKHF_EXTENDED, LLKHF_INJECTED, MSG, PostMessageW, PostThreadMessageW, RemovePropW, SetPropW,
+    CallNextHookEx, DispatchMessageW, FindWindowExW, GetClassNameW, GetForegroundWindow, GetMessageW, HC_ACTION, InternalGetWindowText, IsWindowVisible, KBDLLHOOKSTRUCT, LLKHF_ALTDOWN, LLKHF_EXTENDED, LLKHF_INJECTED, MSG, PostMessageW, PostThreadMessageW, RemovePropW, SetPropW,
     SetWindowsHookExW, TranslateMessage, UnhookWindowsHookEx, WH_KEYBOARD_LL, WM_APP, WM_KEYDOWN, WM_KEYUP, WM_QUIT, WM_SYSKEYDOWN, WM_SYSKEYUP,
 };
 use windows::core::{PCWSTR, w};
@@ -528,20 +528,27 @@ pub fn windows_start_in_front() -> bool {
     is_windows_start(unsafe { GetForegroundWindow() }.0 as isize)
 }
 
-/// Windows' own Start shows: its core window ("Start" or "Search") is
-/// visible and not cloaked (hidden, Windows keeps them cloaked). Not for a
-/// hook: it asks the window manager.
+/// Windows' own Start shows: its core window, whatever Windows' language calls
+/// it, is visible and not cloaked (hidden, Windows keeps them cloaked). Not for
+/// a hook: it asks the window manager.
 pub fn windows_start_showing() -> bool {
     use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
-    [w!("Start"), w!("Search")].into_iter().any(|title| {
-        // SAFETY: looks for a window; a missing one only fails. Plain queries after.
-        unsafe {
-            let Ok(hwnd) = FindWindowW(w!("Windows.UI.Core.CoreWindow"), title) else { return false };
+    let mut after = None;
+    // Every store app's window is one of these: there are never many.
+    for _ in 0..200 {
+        // SAFETY: walks the windows at the top; one that's gone ends the walk. Plain queries after.
+        let shows = unsafe {
+            let Ok(hwnd) = FindWindowExW(None, after, w!("Windows.UI.Core.CoreWindow"), None) else { return false };
+            after = Some(hwnd);
             let mut cloaked = 0u32;
             let read = DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, (&mut cloaked as *mut u32).cast(), 4);
-            IsWindowVisible(hwnd).as_bool() && read.is_ok() && cloaked == 0
+            IsWindowVisible(hwnd).as_bool() && read.is_ok() && cloaked == 0 && is_windows_start(hwnd.0 as isize)
+        };
+        if shows {
+            return true;
         }
-    })
+    }
+    false
 }
 
 /// What [`guard_windows_start`] found and did.

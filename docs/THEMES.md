@@ -38,7 +38,7 @@ name another (`"soft": "@ink"`), and a value added in a later version starts fro
 every older theme already has, so themes don't go out of date.
 
 - `modes`: `dark`, `light` or both. With both, the theme follows Windows unless you
-  choose one under Themes › Colours and light, and
+  choose one under Settings › Themes, and
   `"dark": { "tokens": {...} }` and `"light": { "tokens": {...} }` write what differs.
 - `accent`: `theme`, or `cover` to follow the album cover of what's playing, or
   `wallpaper` to follow the desktop picture. The colour moves only as far as it must to
@@ -80,22 +80,39 @@ every value and the rules. Paste it into any chat assistant, save what comes bac
 
 ## A look is more than a theme
 
-Settings › Themes puts these around the theme, on the pages Colours and light, Mix parts and Other apps,
-and the sounds are under Sound. `nightsky.toml` has them like this, and each one left out changes
-nothing:
+Settings › Themes has all of this on one page. At its top is your desktop as it looks now. Under it you
+choose what to change: everything, or one part, such as the dock or the right-click menu. Then come
+its colours, light or dark and its font, and the themes. A part you change keeps its look when the rest
+changes, until you let it follow everything else again. Make everything the same does that for every part.
+
+A theme you choose comes whole, in its own colours. If you had the wallpaper's colours, a colour of your
+own or parts of other themes mixed in, what appears at the bottom of the window keeps them with one click.
+A font you chose stays, and so does Dark or Light, unless the theme comes only the other way. Both work
+in every theme: one that comes only light is turned dark, and the other way round.
+
+Mix themes and Other apps are pages of their own, and the sounds are under Sound. `nightsky.toml` has
+them like this, and each one left out changes nothing:
 
 ```toml
 [appearance]
 theme = "washi"
 colour = "wallpaper"     # or "cover", "windows", or a colour like "#2F6FD8"
 colour_all = true        # every colour follows it, not only the accent
-mode = "sun"             # "light", "dark", "wallpaper", "sun" or "hours"; unset, as Windows is
+mode = "sun"             # "light", "dark", "wallpaper", "sun" or "hours"; unset, the theme's, or as Windows is
+                         # for one with both
 light_from = "07:00"     # for "hours"
 dark_from = "19:00"
 mode_windows = true      # Windows goes light and dark with Project Night Sky
+font = "Segoe UI"        # for words and titles; unset, the theme's
 
 [appearance.layers]      # parts of other themes: colour, glass, shape, motion, type, pointer, effects
 motion = "sumi"
+
+[appearance.parts.menu]  # a part with a look of its own: dock, island, wheel, menu, start, switcher
+theme = "sortie"
+colour = "#2F6FD8"       # and colour_all, layers and glass, as above
+mode = "dark"            # or "light"; unset, light and dark with the rest
+font = "Segoe UI"        # for its words and titles; unset, the theme's
 
 [sounds]
 pack = "glass"           # or "wood" or "console"; unset, silence
@@ -107,16 +124,20 @@ vscode = true
 windows_theme = true
 ```
 
+A part with its own look takes nothing from the rest but Alt+Tab's, Start's and the menu's styles,
+and light or dark when it doesn't say. Keep it as it is now writes the look there is at that
+moment, a colour from the wallpaper as that very colour, so nothing changes until something else does.
+
 Colours that follow something keep their lightness exactly, and only their hue and strength move, so
 text reads as well as it did. A theme's own rules for that (`What can go wrong`, above) are checked
 again on the result, and anything that falls short is moved until it passes.
 
-A changed look is shown for fifteen seconds and then goes back, unless you keep it. Undo goes back
-through the last twenty. Ctrl+Alt+Shift+Backspace (`nightsky:plain`) draws everything in plain
+A changed look is kept at once, and Undo takes it back. The look before goes back through the last
+twenty. Ctrl+Alt+Shift+Backspace (`nightsky:plain`) draws everything in plain
 Graphite, for a look you can't read; the same again brings yours back.
 
 A vibe is a whole look in one file. Save this look, on the same page, writes a `.nightsky-vibe` file. It
-holds all of the above but your light and dark: the theme (and any of your own it is
+holds all of the above but your light and dark, your font and the parts with their own look: the theme (and any of your own it is
 made of), colours, parts, Alt+Tab's and Start's styles, and which sounds. It never holds programs,
 mods, pictures, fonts or paths, and opening one takes nothing else from it.
 
@@ -274,6 +295,12 @@ nightskyd's own offline previews and writes a page to `target/gallery/index.html
 | `start-style` | start style | `deck` | The Start style this theme brings, unless you choose another: deck (Flight Deck) or tribunal. The older names schematic, armour, skyline, dive, orbit, visor, hive, console and folding still read, and draw Flight Deck |
 | `start-shadow` | colour | `#030008` | The shadows Start's modules cast on what's behind them |
 | `start-rim` | colour | `@line_strong` | The rim round Start's main screen; modules further back have a dimmer one |
+
+### Right-click menu
+
+| Value | Kind | Default | What it changes |
+| --- | --- | --- | --- |
+| `menu-form` | menu form | `blades` | What the right-click menu is made of, unless you choose another: blades, ink, wings, trails, field, reactor, scope or console |
 
 ### Shape
 

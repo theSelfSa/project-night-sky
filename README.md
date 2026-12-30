@@ -1,265 +1,157 @@
 <p align="center"><img src="assets/icon/nightsky.svg" width="96" alt=""></p>
 
-# Project Night Sky
+<h1 align="center">Project Night Sky</h1>
 
-A desktop shell for Windows 11, with its own Start, dock, island, wheels, wallpapers, widgets and lock screen.
-Free, open source, and nothing about you leaves your PC unless you ask for it.
+<p align="center">
+Make Windows 11 feel like yours: a new Start, dock, island, Alt+Tab, right-click menu, wallpapers, widgets and lock screen.<br>
+Use all of it, or just the piece you like. Free, open source and light on your PC.
+</p>
 
-![The System wheel and the island over a night sky](docs/pictures/hero.jpg)
+<p align="center"><a href="https://github.com/theSelfSa/project-night-sky/releases/latest"><b>Download for Windows 11</b></a></p>
 
-It runs beside Windows and draws its own versions of the parts you use most. Each part has a switch,
-so you can use all of it or one piece. You work it with a mouse and a keyboard. A Ulanzi D100H dial
-works too, if you have one.
+![Live wallpapers changing, the island, Start, the dock, the right-click menu, three themes and two lock screens](docs/pictures/demo.webp)
 
-- [What it does](#what-it-does)
-- [Install](#install) and [first steps](#first-steps)
-- [Keys](#keys)
-- [If something is wrong](#if-something-is-wrong)
-- [What it can't do](#what-it-cant-do)
-- [What leaves your PC](#what-leaves-your-pc) and [what is stored where](#what-is-stored-where)
-- [Uninstall](#uninstall)
-- [Build it](#build-it) and [help with it](#help-with-it)
+## Use all of it, or just one piece
 
-## What it does
+Every part has its own switch. The first time it runs, it asks which ones you want. Turn one off later and
+Windows' own comes straight back.
 
-| Part | What it is | When you install it |
-| --- | --- | --- |
-| [Start](docs/DESKTOP.md#start) | Search for apps, files, settings and sums, with what's going on beside it | On, with the Windows key |
-| [Dock](docs/DESKTOP.md#the-dock) | Your apps, Wi-Fi, sound, battery, tray icons and the clock, in place of the taskbar | Off |
-| [Island](docs/DESKTOP.md#the-island) | A small panel at the top of the screen: music, calls, timers, volume, what you just changed | On |
-| [Alt+Tab](docs/DESKTOP.md#alttab) | Live windows, in fifteen styles | On |
-| [All windows](docs/DESKTOP.md#all-windows-at-once) | Every open window at once, with your desktops along the top | On the Windows wheel; Win+Tab opens it if you turn that on |
-| [Moving windows](docs/DESKTOP.md#moving-windows) | Snapping, dragging from anywhere with the Windows key, and motion for opening and closing | On |
-| [Desktops](docs/DESKTOP.md#desktops) | Keys, names and moving windows for Windows' own virtual desktops | On |
-| [Wheels](docs/WHEELS.md) | Rings of actions you open with a key, a mouse button or the dial. One is for the app in front | On from the keyboard; mouse buttons are off |
-| [Right-button menu](docs/DESKTOP.md#the-right-button-menu) | Hold the right button over files for their menu as a wheel | On |
-| [Quick Look](docs/DESKTOP.md#quick-look) | Space shows a file without opening it | On |
-| [Night Sky Files](docs/DESKTOP.md#night-sky-files) | A small, quick file window | Opens when you ask for it |
-| [Clipboard panel](docs/DESKTOP.md#clipboard-panel) | Your last 50 copies, to find and paste | On |
-| [Shortcut sheet](docs/KEYS.md#the-shortcut-sheet) | The keys of the app in front and Project Night Sky's own | On |
-| [Keep awake](docs/DESKTOP.md#keep-awake) | Keeps the PC and its screen on for a while | When you ask for it |
-| [Wallpapers](docs/WALLPAPERS.md) | A picker, transitions, sets, videos, live scenes, Wallpaper Engine and online pictures | On; online pictures, live scenes and changing by itself are off |
-| [Widgets](docs/WALLPAPERS.md#widgets) | Forty widgets that take their colours and place from the picture, each yours to change | On, with only a clock |
-| [Idle clock](docs/WALLPAPERS.md#the-idle-clock) | One large clock over your wallpaper when you leave the PC alone | On |
-| [Lock screen](docs/WALLPAPERS.md#the-lock-screen) | Twelve designs above Windows' own sign-in | Off; asks for administrator approval once |
-| [Themes and Vibes](docs/THEMES.md) | 25 themes, parts you can mix, colours from the wallpaper, and a file that holds a whole look | Graphite |
-| [Glass](docs/GLASS.md) | See-through backdrops on other apps' windows | Off |
-| [Mods](docs/MODS.md) | Small programs that add to Project Night Sky, each with only the permissions you give it | None |
-| [Dial](docs/DIAL.md) | A Ulanzi D100H as the knob and keys for all of this | Used when one is connected |
+| Part | What you get |
+| --- | --- |
+| [Start](docs/DESKTOP.md#start) | Press the Windows key and type: apps, files, settings, sums |
+| [Dock](docs/DESKTOP.md#the-dock) | Your apps, sound, Wi-Fi, battery and the clock, in place of the taskbar |
+| [Island](docs/DESKTOP.md#the-island) | Music, calls, timers and volume in a small pill at the top |
+| [Right-click menu](docs/DESKTOP.md#the-right-click-menu) | What you can do with a file, fanned out round the pointer |
+| [Alt+Tab](docs/DESKTOP.md#alttab) | Your windows, live, in fifteen styles from Flip 3D to a tunnel |
+| [Wallpapers](docs/WALLPAPERS.md) | Hold Win and press W to flick through them, each arriving with its own transition |
+| [Widgets](docs/WALLPAPERS.md#widgets) | Forty clocks, calendars, music and weather widgets that take their colours from your wallpaper |
+| [Lock screen](docs/WALLPAPERS.md#the-lock-screen) | Twelve designs over Windows' own |
+| [Wheels](docs/WHEELS.md) | Rings of actions, for the PC and for the app in front |
+| [Window effects](docs/DESKTOP.md#moving-windows) | Snapping, dragging from anywhere, and motion as windows open and close |
 
-It also works with [VS Code, browsers, OBS, Govee and SignalRGB lights, calendars, Claude Code and
-Codex](docs/INTEGRATIONS.md), and can run [your own scripts](docs/SCRIPTING.md). None of these is
-needed.
+| Plenty on | Just a little |
+| --- | --- |
+| ![The dock, the island and a tall column with the time, dates, weather and the PC](docs/pictures/desktop-all.jpg) | ![The dock, the time and one line of weather](docs/pictures/desktop-few.jpg) |
 
-### Start
+There is more: a [clipboard panel](docs/DESKTOP.md#clipboard-panel), [Quick Look](docs/DESKTOP.md#quick-look) with
+the space bar, [virtual desktops](docs/DESKTOP.md#desktops), [glass](docs/GLASS.md) and
+[mods](docs/MODS.md). It works with mouse and keyboard, and with a [Ulanzi D100H dial](docs/DIAL.md) if you
+have one.
+
+## Make it yours
+
+Pick one of 25 [themes](docs/THEMES.md) for everything, or a different one for each part. Colours, light or dark
+and the font are yours to change too, and everything can follow your wallpaper. Any change can be undone.
+
+![Four desktops, each with its own wallpaper, theme and widgets](docs/pictures/looks.jpg)
+
+![The same wheel in six themes](docs/pictures/themes.jpg)
+
+![The right-click menu in six themes, each with its own shape and wallpaper](docs/pictures/right-click-menu.jpg)
+
+![The island with a song, the volume, a timer beside a download, an incoming call, the player and the weather](docs/pictures/island.jpg)
+
+![A window pouring into its icon on the dock, and Quick Settings](docs/pictures/dock.jpg)
 
 ![Start, with search results, a focus timer, sound, desktops and messages](docs/pictures/start.jpg)
 
-### Widgets
+![Two of the wallpaper pickers, and two of the ways a new wallpaper arrives](docs/pictures/wallpapers.jpg)
 
-Forty of them, plain on the wallpaper or on a panel you shape. This is some.
+![Three of the fifteen Alt+Tab styles](docs/pictures/alt-tab.jpg)
 
 | | |
 | --- | --- |
-| ![Clocks, dates, calendars and weather](docs/pictures/widgets.jpg) | ![The same widgets on glass, paper and other panels](docs/pictures/widget-panels.jpg) |
-
-### Lock screens
+| ![Clocks, a calendar, weather, music and the PC, straight on the wallpaper](docs/pictures/widgets.jpg) | ![Widgets on glass, paper and other panels](docs/pictures/widget-panels.jpg) |
 
 ![Six of the twelve lock screen designs](docs/pictures/lock-screens.jpg)
 
-Everything in these pictures was drawn by Project Night Sky, with made-up names and times.
+Project Night Sky's own drawing code made these pictures, with made-up names and times. The blur behind Start and
+Alt+Tab, which Windows adds on a real desktop, is recreated. The live wallpapers are from the Steam Workshop and
+don't come with the app: [credits](docs/pictures/CREDITS.md).
 
-## Install
+## Install it
 
-You need 64-bit Windows 11. Windows 10 hasn't been tested.
+You need 64-bit Windows 11.
 
 1. Download `ProjectNightSky-<version>-setup.exe` from the
-   [Releases page](https://github.com/theSelfSa/project-night-sky/releases).
-2. Run it. Project Night Sky isn't code-signed, so Windows warns about an unknown publisher. If you see "Windows
-   protected your PC", choose More info, then Run anyway. Do this only with a file from the Releases
-   page.
+   [Releases page](https://github.com/theSelfSa/project-night-sky/releases/latest) and open it.
+2. Windows may say **"Windows protected your PC"**. That's because the installer isn't signed with a paid
+   certificate yet. If you downloaded it from the page above, choose **More info**, then **Run anyway**.
+3. Pick a look, a wallpaper and the parts you want. That's all.
 
-It installs for your account only and doesn't need an administrator. It starts now, and again each
-time you sign in. Its settings window uses Microsoft Edge WebView2. Windows 11 has it; if yours
-doesn't, the installer gets it from Microsoft.
+It installs for your account and doesn't need an administrator. Only two optional parts ask for one: the lock
+screen, and a helper for apps that run as administrator.
 
-Two optional parts do need an administrator, and each asks once when you turn it on:
+**Three things to try first**
 
-- **Admin windows** (Settings › Keys and mouse › Windows' own shortcuts), a helper that keeps
-  Project Night Sky's shortcuts working while an app that runs as administrator is in front.
-- **The lock screen** (Settings › Lock screen).
+- Hold **Win** and press **W** to go through your wallpapers. Let go to choose.
+- Press **Ctrl+Alt+Shift+Space** for the System wheel.
+- Press **Ctrl+Alt+Shift+F10** to see every shortcut. You can [change any of them](docs/KEYS.md).
 
-## First steps
+Settings opens from the icon in the tray, which may be behind the arrow by the clock.
 
-Settings opens the first time Project Night Sky runs and asks four things: a look, a wallpaper, which pieces you
-want, and which keys open them. You can see these steps again under Project Night Sky › Help › Welcome.
+## Is it safe?
 
-After that, open Settings from Project Night Sky's icon in the tray, which may be behind the arrow by the clock.
-Right-click it for Pause and Quit. In Settings:
+- **It stays on your PC.** No account, no ads, no tracking and no crash reports. It goes online only for things
+  you turn on, such as weather, and [every address is listed](docs/PRIVACY.md).
+- **Windows stays as it was.** It draws its own parts beside Windows' and doesn't change Windows' files.
+- **It never sees your PIN or password.** The lock screen is a picture above Windows' own.
+- **You can read the code**, all of it, here.
+- **What it needs to work:** it listens for its shortcuts, and a small part of it runs inside Explorer to open its Start
+  with the Windows key. You can switch that part off. [SECURITY.md](SECURITY.md) explains both.
 
-- **Home** shows a small picture of your desktop. Click a part of it to change that part.
-- **Ctrl+F** finds a setting by everyday words, such as "taskbar" or "notch".
-- **Ctrl+Z** undoes the last change. Project Night Sky › Changes and backup lists them all.
+**Playing online games with anti-cheat?** It hasn't been tested with those. Quit it from the tray before you
+play.
 
-Three things to try:
+## Changed your mind?
 
-1. Press **Ctrl+Alt+Shift+Space** for the System wheel. Move with the arrow keys, Enter picks, Esc closes.
-2. Hold **Win** and press **W** to go through your wallpapers.
-3. Press **Ctrl+Alt+Shift+F10** to see every shortcut.
+- **For a moment:** right-click the tray icon and choose Quit. The taskbar, Start and Alt+Tab are Windows' again.
+- **For good:** Windows Settings › Apps › Installed apps › Project Night Sky › Uninstall. Tick the box to remove your
+  settings as well.
 
-Coming from Windhawk? [docs/WINDHAWK.md](docs/WINDHAWK.md) says where each mod's feature is and how to
-bring your settings over.
+## Questions
 
-## Keys
+**Will it slow my PC down?**<br>
+It's built to be light: when nothing on your screen changes, it does next to nothing. Its own moving
+wallpapers rest behind windows and in full screen, and with energy saver on it does less still.
 
-These are the ones to know first. [docs/KEYS.md](docs/KEYS.md) has all of them. You can change them in
-Settings › Keys and mouse.
+**Do I need Wallpaper Engine, or wallpapers of my own?**<br>
+No. It starts with the pictures that come with Windows, and you can choose any folder. If you have Wallpaper Engine
+or Lively, their wallpapers show up too.
 
-| Key | Does |
-| --- | --- |
-| Win | Start |
-| Win+S | Start, ready to search |
-| Win+W | Next wallpaper; keep Win held to browse |
-| Alt+Tab | The window switcher |
-| Alt and the key above Tab | The windows of the app in front |
-| Win and drag | Moves a window from anywhere on it; the right button sizes it |
-| Ctrl+Alt+Shift+Space | System wheel |
-| Ctrl+Alt+Shift+A | App wheel: actions for the app in front |
-| Ctrl+Alt+Shift+B | Clipboard panel |
-| Ctrl+Alt+Shift+W | Wallpaper picker |
-| Ctrl+Alt+Shift+E | Edit the widgets |
-| Ctrl+Alt+Shift+Y | Keep awake, on or off |
-| Ctrl+Alt+Shift+F1 to F8 | Go to desktop 1 to 8 |
-| Ctrl+Alt+Shift+F10 | All shortcuts on one sheet |
-| Ctrl+Alt+Shift+Backspace | A plain look, for when yours can't be read; again for yours |
+**I can't read anything with the theme I picked.**<br>
+Press **Ctrl+Alt+Shift+Backspace** for a plain look, and again for yours.
 
-With the dock on, Win+A opens Quick Settings, Win+N the clock and notifications, and Win and a number
-the app at that place.
+**Windows' own Start or Alt+Tab shows up over some apps.**<br>
+Those apps run as administrator, and Windows keeps shortcuts from other programs there.
+[An optional helper](docs/TROUBLESHOOTING.md#shortcuts-stop-over-some-windows) fixes it.
 
-## If something is wrong
+**I use Windhawk.**<br>
+You can keep it. Where a mod does the same thing, Project Night Sky's part waits. [Bring your settings
+over](docs/WINDHAWK.md) if you like.
 
-Start with **Settings › Project Night Sky › Help**. It lists what isn't working and why, copies a report for you
-to send, and opens the log. The report names the program in front, but leaves out window titles, web
-addresses, what notices said and your devices' names. It can still name programs and wallpaper files, so
-look it over before you post it. The log itself isn't cleaned like this.
+**Something is wrong.**<br>
+Settings › Project Night Sky › Help says what isn't working and why. There's
+[more here](docs/TROUBLESHOOTING.md), or [open an issue](https://github.com/theSelfSa/project-night-sky/issues).
 
-- **Project Night Sky isn't running.** Open Settings; it says so and starts it.
-- **You can't read anything.** Ctrl+Alt+Shift+Backspace gives a plain look.
-- **Windows' own Alt+Tab or Start comes up over some windows.** Those windows run as administrator,
-  and Windows hides keys from Project Night Sky there. The helper under
-  [Install](#install) fixes it.
-- **You want Windows' own parts back.** Turn off that part in Settings, or quit Project Night Sky from the tray:
-  the taskbar, Start and Alt+Tab are Windows' again. Pause Project Night Sky gives back only your keys and
-  buttons.
+## Good to know
 
-More, with the dial and sound among them: [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
+- After a restart, the first sign-in shows Windows' own lock screen with a matching picture.
+- Screen readers can't read its Start, so Windows' own opens while one runs. Windows' contrast themes aren't
+  followed yet.
+- It has mostly been used on one screen. If you have more, tell us how it goes.
+- StartAllBack, ExplorerPatcher and other taskbar or Start replacements change the same things. Use one or the
+  other.
 
-## What it can't do
+## For the curious
 
-- **Administrator windows.** Windows drops keys, typing and pointer moves that Project Night Sky sends to an app
-  run as administrator. Sound and media still work.
-- **Permission prompts and signing in.** Project Night Sky can't answer a User Account Control prompt or sign you
-  in. Your PIN and Windows Hello stay Windows' own.
-- **Games.** Nothing Project Night Sky sends lands in a full-screen game, except volume and media. Alt+Tab stays
-  Windows' own there. You can change the first under Settings › Apps.
-- **The first sign-in after a restart** shows Windows' own lock screen, with a picture that matches.
-- **Pointers an app draws itself**, such as a game's, stay as they are.
+It's written in Rust and draws with Windows' own graphics, not in a browser. Only the settings window is a web page.
+Script it with [actions](docs/ACTIONS.md), [Luau](docs/SCRIPTING.md) and [mods](docs/MODS.md), connect
+[VS Code, OBS, lights and calendars](docs/INTEGRATIONS.md), or [build it yourself](docs/BUILDING.md).
 
-## What leaves your PC
+Bug reports, ideas and code are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). New versions are in the
+[changelog](CHANGELOG.md).
 
-There are no accounts, no telemetry and no crash reports. These are the only times Project Night Sky goes online:
+If you like it, a star helps others find it.
 
-| When | Who it asks | What it sends |
-| --- | --- | --- |
-| Weather shows on the dashboard, Start, a widget or the lock screen; every 30 minutes at most | `wttr.in` | The city you set. With none set, wttr.in goes by your internet address |
-| Live lyrics are on (off by default) | `lrclib.net` | The song's name, artist, album and length |
-| You choose online wallpapers (off by default) | Bing, Windows Spotlight, NASA or Wallhaven, whichever you chose | The request for a picture; for Wallhaven, the words you typed |
-| You paste a calendar address | That address, every 5 minutes | The request for the calendar |
-| You press Look for an update | `github.com` | The request for the latest version |
-| You choose the web line in Start, or look a word up | Your browser opens Bing for the first and Merriam-Webster for the second, or the addresses you set | The words |
-| The installer finds no WebView2 | Microsoft | The request for it |
-
-OBS, Govee lights, SignalRGB and the browser extension talk to Project Night Sky on your own PC or network, and
-only if you use them. The browser extension sends the address of the page in front, without the part
-after `?`, to Project Night Sky on this PC.
-
-Project Night Sky counts which keys and wheel items you use, so that you can arrange them. The counts stay on
-this PC for 90 days, and you can turn that off under Settings › Wheels › How they behave.
-
-Actions, scripts and mods you add can do more than this. Use only ones you trust.
-
-## What is stored where
-
-| What | Where |
-| --- | --- |
-| Your settings, themes, scripts, mods and the dock's apps | `%APPDATA%\Project Night Sky` |
-| The programs, the log, and what Project Night Sky learns or makes for you | `%LOCALAPPDATA%\Project Night Sky` |
-| Your OBS password | Windows Credential Manager, never in a file |
-
-[docs/STORAGE.md](docs/STORAGE.md) lists every file. To move to another PC, use Settings › Project Night Sky ›
-Changes and backup › Back up or move to another PC.
-
-## Uninstall
-
-To update, press Look for an update under Settings › Project Night Sky, or run a newer installer over this one.
-Your settings stay.
-
-To remove Project Night Sky, use Windows Settings › Apps › Installed apps › Project Night Sky › Uninstall. It stops Project Night Sky,
-gives Windows its taskbar, keys and pointers back, and removes the programs. If you set up the lock
-screen or the administrator helper, Windows asks for approval to remove them. Tick the box to delete
-the application data if you want your settings gone too.
-
-Two things are yours to remove: the VS Code and browser extensions, and any Claude Code, Codex or
-PowerShell lines you pasted.
-
-## Build it
-
-You need Rust 1.87 or later (MSVC) and Node 22 or later.
-
-```powershell
-pwsh -File tools/release.ps1
-```
-
-This runs the tests, then builds the programs and the installer into `target\release\bundle\nsis`.
-[docs/BUILDING.md](docs/BUILDING.md) has the options, the tools and how to work on one part.
-
-| Crate | What it is |
-| --- | --- |
-| [`nightsky-daemon`](crates/nightsky-daemon) | `nightskyd.exe`, the background app: the dock, Start, the island, wheels, wallpapers and widgets |
-| [`nightsky-cli`](crates/nightsky-cli) | `nightsky.exe`, the command line: status, notices, activities, hooks, the browser bridge, setup and checks |
-| [`nightsky-engine`](crates/nightsky-engine) | The rules, with no Windows calls: the settings file, actions, keys, wheels, what each app's keys do |
-| [`nightsky-win`](crates/nightsky-win) | What Project Night Sky asks of Windows: keys, windows, desktops, sound, Bluetooth, media, power |
-| [`nightsky-theme`](crates/nightsky-theme) | The themes, their file format, and how a theme resolves |
-| [`nightsky-search`](crates/nightsky-search) | Start's search: ranking, sums and typed commands |
-| [`nightsky-index`](crates/nightsky-index) | `nightsky-index.exe`, the list of file names Start searches |
-| [`nightsky-shell`](crates/nightsky-shell) | A DLL loaded into Explorer that takes the Windows key, Win+S and Win+number, and gives them back |
-| [`nightsky-files`](crates/nightsky-files) | `nightsky-files.exe`, Night Sky Files |
-| [`nightsky-look`](crates/nightsky-look) | `nightsky-look.exe`, Quick Look |
-| [`nightsky-menu`](crates/nightsky-menu) | `nightsky-menu.exe`, which reads Windows' own menu for what's selected |
-| [`nightsky-paint`](crates/nightsky-paint) | What the windowed programs draw with |
-| [`nightsky-paperfx`](crates/nightsky-paperfx) | skwd-paper's wallpaper transitions on Direct3D 11 |
-| [`nightsky-live`](crates/nightsky-live) | `nightsky-live.exe`, the live wallpapers |
-| [`nightsky-lock`](crates/nightsky-lock) | `nightsky-lock.exe`, the optional lock screen |
-| [`nightsky-lockart`](crates/nightsky-lockart) | The lock screen's twelve designs |
-| [`nightsky-glass`](crates/nightsky-glass) | Glass, from outside a window |
-| [`nightsky-glass-hook`](crates/nightsky-glass-hook) | Glass's DLL for the apps you pick |
-| [`nightsky-keys`](crates/nightsky-keys) | `nightsky-keys.exe`, the optional administrator helper |
-| [`nightsky-ipc`](crates/nightsky-ipc) | The [local channel](docs/IPC.md) between Project Night Sky and its clients |
-| [`nightsky-protocol`](crates/nightsky-protocol) | The [dial's protocol](docs/PROTOCOL.md) |
-| [`nightsky-device`](crates/nightsky-device) | The connection to the dial |
-
-The settings window is in [`apps/settings`](apps/settings) (Tauri and SolidJS), the extensions in
-[`integrations`](integrations), and how the dial's protocol was worked out in
-[`research`](research/README.md). What changed between versions is in the [changelog](CHANGELOG.md).
-
-## Help with it
-
-Bug reports, ideas and code are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) says how. For a security problem,
-follow [SECURITY.md](SECURITY.md) instead of opening an issue.
-
-## Licence
-
-[MIT](LICENSE): use it, change it and share it, and keep the copyright line. Other people's work in it is listed in
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), and the licences of its libraries are in
-[LIBRARIES.txt](licences/LIBRARIES.txt). Both are installed with it: Settings › Project Night Sky › Licences opens
-the first.
+[MIT licence](LICENSE). Other people's work in it is listed in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

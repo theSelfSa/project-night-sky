@@ -75,7 +75,10 @@ impl App {
     /// either end nothing changes for it to see, so that's said here.
     pub(super) fn volume_key(&mut self, delta: i8) {
         let Some(audio) = &self.sound.audio else { return };
-        let Ok((before, muted)) = audio.master() else { return };
+        let Ok((before, muted)) = audio.master() else {
+            self.island.show(Show::Chip { icon: "warning".into(), label: "No sound output".into(), tone: crate::island::Tone::Plain });
+            return;
+        };
         let Ok(level) = audio.master_key_step(delta) else { return };
         if (level - before).abs() < 0.001 {
             self.island.show(Show::Volume { level: Some(level), muted, label: "Volume".into(), right: delta > 0, at_limit: true });

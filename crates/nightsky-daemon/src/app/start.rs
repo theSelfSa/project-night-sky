@@ -296,7 +296,7 @@ impl App {
         // whatever is in front ([`nightsky_win::shell_start`]). Without the DLL,
         // or if it can't attach, the hook above does it alone.
         let dll = std::env::current_exe().map(|exe| exe.with_file_name(nightsky_win::shell_start::DLL_NAME)).unwrap_or_default();
-        nightsky_win::shell_start::set(on, self.hwnd.0 as isize, &dll, &crate::paths::log_file().with_file_name("nightsky-shell.log"));
+        nightsky_win::shell_start::set(shell_on(self.engine.config()), self.hwnd.0 as isize, &dll, &crate::paths::log_file().with_file_name("nightsky-shell.log"));
         self.sync_shell_pass();
         self.sync_shell_groups();
     }
@@ -321,7 +321,7 @@ impl App {
     /// Start at the shell goes to Windows while a game is busy or Project Night Sky
     /// is paused, as the hook's does. Win+A goes with it.
     pub(super) fn sync_shell_pass(&self) {
-        nightsky_win::shell_start::set_pass(crate::fullscreen::busy() || self.paused());
+        nightsky_win::shell_start::set_pass(crate::fullscreen::game(nightsky_win::window::front()) || self.paused());
         self.sync_quick_key();
         self.sync_wall_key();
         self.sync_clips_key();
@@ -399,7 +399,7 @@ impl App {
             StartCommand::Folder { line, row } => match self.start_path(&line, row) {
                 Some(path) => {
                     let_go();
-                    let _ = std::process::Command::new("explorer.exe").arg(format!("/select,{path}")).spawn();
+                    nightsky_win::shell::show_in_folder(&path);
                 }
                 None => self.island.show(Show::Failed { label: "Open file location".into(), reason: "It has no file location".into() }),
             },
@@ -480,16 +480,13 @@ impl App {
             }
             StartCommand::ShowFile(path) => {
                 let_go();
-                let _ = std::process::Command::new("explorer.exe").arg(format!("/select,{path}")).spawn();
+                nightsky_win::shell::show_in_folder(&path);
             }
             StartCommand::ShowInFiles(path) => self.start_in_files(&path, true),
             StartCommand::FilePath(path) => self.start_copy(&path, "Copied the path"),
-            StartCommand::Setting(route) => match super::settings_exe() {
-                Some(exe) => {
-                    let_go();
-                    self.work.send(Job::Open { target: exe.display().to_string(), args: Some(format!("--page \"{route}\"")), said: Said::default() });
-                }
-                None => self.open_settings(),
+            StartCommand::Setting(route) => {
+                let_go();
+                self.open_settings_at(&route);
             },
             // Put away for good: kept on this PC, never in the user's config.
             StartCommand::CalendarHintOff => {
@@ -606,7 +603,7 @@ impl App {
         let mut windows = sources::open_windows();
         for w in &mut windows {
             let key = match (&w.app_id, &w.path) {
-                (Some(id), _) if id.contains('!') => format!(r"shell:AppsFolder{id}"),
+                (Some(id), _) if id.contains('!') => format!(r"shell:AppsFolder\{id}"),
                 (_, Some(path)) => path.clone(),
                 _ => continue,
             };
@@ -617,8 +614,9 @@ impl App {
     }
 
     fn start_build(&mut self) {
+        let dial = self.uses_dial();
         let p = &mut self.start_page;
-        let entries = sources::entries(&p.slow, &p.fresh, &p.spots);
+        let entries = sources::entries(&p.slow, &p.fresh, &p.spots, dial);
         let running = sources::running(&entries, &p.fresh.windows);
         let mut index = Index::build(entries);
         index.set_running(running.iter().map(String::as_str));
@@ -669,9 +667,14 @@ impl App {
         self.engine.config().start.web_search
     }
 
-    /// The side sections you've switched off under Start and files › Start's sides.
+    /// The side sections you've switched off under Start and files › Start's
+    /// sides, and the weather while it's off altogether.
     fn start_hidden(&self) -> Vec<StartSection> {
-        hidden(&self.engine.config().start.sections)
+        let mut off = hidden(&self.engine.config().start.sections);
+        if !self.engine.config().island.weather && !off.contains(&StartSection::Weather) {
+            off.push(StartSection::Weather);
+        }
+        off
     }
 
     /// Rows to draw for `hits`: the web line says where it searches.
@@ -805,12 +808,9 @@ impl App {
                 }
                 None => failed(self, format!("No desktop called {name}")),
             },
-            Run::Setting(route) => match super::settings_exe() {
-                Some(exe) => {
-                    let_go();
-                    self.work.send(Job::Open { target: exe.display().to_string(), args: Some(format!("--page \"{route}\"")), said: Said::default() });
-                }
-                None => self.open_settings(),
+            Run::Setting(route) => {
+                let_go();
+                self.open_settings_at(&route);
             },
             Run::Web(words) => match self.engine.config().start.web_search_url(&words) {
                 Some(address) => {
@@ -1162,9 +1162,16 @@ pub(super) fn event_time(start: i64, now: i64, offset: i64) -> (String, String) 
 }
 
 /// Whether the Win key alone is Project Night Sky's: its switch is on, and the island,
-/// which Start stands in, is on to show it. Otherwise it's Windows'.
+/// which Start stands in, is on to show it. Otherwise it's Windows', and so it
+/// is while a screen reader runs, which couldn't read this Start.
 pub(super) fn win_key_on(config: &nightsky_engine::Config) -> bool {
-    config.start.win_key && config.island.enabled
+    config.start.win_key && config.island.enabled && !nightsky_win::input::screen_reader()
+}
+
+/// Whether the DLL that takes the Windows key goes into explorer: Start on that
+/// key, and its part in there not switched off.
+pub(super) fn shell_on(config: &nightsky_engine::Config) -> bool {
+    win_key_on(config) && config.start.in_explorer
 }
 
 /// What's taken from explorer with Start: Win+S, which opens Project Night Sky's
@@ -1183,7 +1190,7 @@ pub(super) fn shell_groups(config: &nightsky_engine::Config) -> u32 {
 /// Whether Win+A opens Project Night Sky's Quick Settings: its switch on, the island
 /// and the dock there to open it over, and Project Night Sky not paused.
 pub(super) fn quick_key_on(config: &nightsky_engine::Config, paused: bool) -> bool {
-    config.start.win_a && config.island.enabled && config.island.dock && !paused
+    config.start.win_a && config.island.enabled && config.island.dock && !paused && !nightsky_win::input::screen_reader()
 }
 
 /// Project Night Sky's Start window, if it's showing.
@@ -1291,8 +1298,12 @@ mod tests {
         config.start.win_key = false;
         assert!(!win_key_on(&config), "switched off, it's Windows'");
         config.start.win_key = true;
+        assert!(shell_on(&config), "in explorer too");
+        config.start.in_explorer = false;
+        assert!(win_key_on(&config) && !shell_on(&config), "nothing in explorer, and the key is still ours by the hook");
+        config.start.in_explorer = true;
         config.island.enabled = false;
-        assert!(!win_key_on(&config), "with the island off there is no Start to open");
+        assert!(!win_key_on(&config) && !shell_on(&config), "with the island off there is no Start to open");
     }
 
     #[test]

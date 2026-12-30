@@ -143,7 +143,7 @@ fn pass_through(hwnd: HWND, right: bool) {
     // SAFETY: our own window; one input of our own making.
     unsafe {
         let _ = ShowWindow(hwnd, SW_HIDE);
-        let press = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: if right { MOUSEEVENTF_RIGHTDOWN } else { MOUSEEVENTF_LEFTDOWN }, ..Default::default() } } };
+        let press = INPUT { r#type: INPUT_MOUSE, Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: if right != nightsky_win::input::swapped() { MOUSEEVENTF_RIGHTDOWN } else { MOUSEEVENTF_LEFTDOWN }, ..Default::default() } } };
         SendInput(&[press], size_of::<INPUT>() as i32);
     }
     PASSED.with(|p| p.set(Some(std::time::Instant::now())));

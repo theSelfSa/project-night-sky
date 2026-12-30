@@ -486,6 +486,9 @@ fn the_weather_says_how_it_went_and_only_once_it_was_asked_for() {
     // What it knows stays through a failure to refresh it.
     scene.weather_asked();
     assert_eq!(scene.weather_news, None);
+    // Switched off, or for another place: nothing of it is left.
+    scene.forget_weather();
+    assert!(scene.weather.is_none() && !scene.panes().contains(&Pane::Weather));
 }
 
 #[test]

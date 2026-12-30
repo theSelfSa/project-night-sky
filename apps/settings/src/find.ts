@@ -36,11 +36,13 @@ function fits(word: string, text: string[], whole: number, start: number, inside
   return best
 }
 
-type Said = { title: string; words?: string; about?: string; options?: string; page?: string }
+type Said = { title: string; alone?: string; words?: string; about?: string; options?: string; page?: string }
 
 /** Nothing when a word isn't there at all. */
 function score(query: string[], s: Said) {
   const title = parts(s.title)
+  // Its name away from its page counts as much as its words do.
+  const alone = parts(s.alone ?? '')
   const words = parts(s.words ?? '')
   let sum = 0
   for (const w of query) {
@@ -48,6 +50,7 @@ function score(query: string[], s: Said) {
       fits(w, title, 100, 70, 30),
       // The first of its words is the one it's best known by.
       fits(w, words, stem(words[0] ?? '') === stem(w) ? 66 : 60, 40, 15),
+      fits(w, alone, 60, 40, 15),
       fits(w, parts(s.page ?? ''), 50, 35, 0),
       fits(w, parts(s.options ?? ''), 35, 25, 0),
       fits(w, parts(s.about ?? ''), 20, 12, 0),
@@ -74,9 +77,9 @@ export function find(query: string, extras: Extra[] = [], dial = true): Found {
   const rows = SETTINGS.filter((s) => (dial || !s.dial) && shown(pageOf(s.page)) && !s.in)
     .map((s) => {
       const p = pageWords(s.page)
-      const own = score(words, { title: s.title, words: s.words, about: s.about, options: s.options?.map((o) => o[1]).join(' '), page: p.said })
+      const own = score(words, { title: s.title, alone: s.alone, words: s.words, about: s.about, options: s.options?.map((o) => o[1]).join(' '), page: p.said })
       // A word only its page answers to finds the page's first rows, below the ones that say it themselves.
-      return { s, at: own || score(words, { title: s.title, words: `${s.words ?? ''} ${p.words}`, about: s.about, page: p.said }) * 0.45 }
+      return { s, at: own || score(words, { title: s.title, alone: s.alone, words: `${s.words ?? ''} ${p.words}`, about: s.about, page: p.said }) * 0.45 }
     })
     .filter((r) => r.at > 0)
     .sort((a, b) => b.at - a.at)

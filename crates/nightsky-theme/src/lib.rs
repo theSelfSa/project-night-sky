@@ -37,4 +37,4 @@ pub use resolve::{Reading, builtin, builtins, by_id, fix, readability, resolve, 
 pub use scheme::Scheme;
 pub use tone::mode_of;
 pub use desk::{ClockStyle, WidgetFrame};
-pub use wall::{WallPicker, WallTransition};
+pub use wall::{MenuForm, WallPicker, WallTransition};

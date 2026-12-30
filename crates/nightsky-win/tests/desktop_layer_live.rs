@@ -262,7 +262,8 @@ fn a_stalled_window_thread_is_noticed() {
         let _ = tx.send((Instant::now(), n));
     })
     .unwrap();
-    host.want(wants());
+    // Only windows on show are watched; under a hidden Progman nobody sees these.
+    host.want(wants().into_iter().map(|w| Wanted { visible: true, ..w }).collect());
     wait_for(&rx, Duration::from_secs(3), |n| matches!(n, Note::Placed(v) if v.len() == 2)).expect("placed");
     // Short hiccups aren't stalls.
     host.stall_for_test(120);
@@ -273,6 +274,14 @@ fn a_stalled_window_thread_is_noticed() {
     println!("stall seen after {:?}: {n:?}", at - t);
     assert!(at - t < Duration::from_millis(500));
     wait_for(&rx, Duration::from_secs(3), |n| matches!(n, Note::Answering)).expect("answering again");
+    // Long untouched, it's looked at once a second, and a stall still shows.
+    std::thread::sleep(Duration::from_millis(6500));
+    let t = Instant::now();
+    host.stall_for_test(3000);
+    let (at, n) = wait_for(&rx, Duration::from_secs(3), |n| matches!(n, Note::Stalled { .. })).expect("stall seen at rest");
+    println!("at rest, stall seen after {:?}: {n:?}", at - t);
+    assert!(at - t < Duration::from_millis(2300));
+    wait_for(&rx, Duration::from_secs(4), |n| matches!(n, Note::Answering)).expect("answering again");
     drop(host);
     kill(explorer);
 }

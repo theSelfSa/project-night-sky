@@ -70,6 +70,8 @@ pub struct DockStatus {
     pub wifi_on: Option<bool>,
     pub network: Option<(String, u32)>,
     pub networks: Vec<nightsky_win::system::Network>,
+    /// Windows won't list them: its Location is off.
+    pub location_off: bool,
     pub bluetooth_on: Option<bool>,
     pub paired: Vec<nightsky_win::system::Paired>,
     pub volume: f32,
@@ -320,6 +322,8 @@ pub enum DockCommand {
     /// and pressed by the dial rather than a click.
     Start { screen: Option<isize>, dial: bool },
     Wifi(bool),
+    /// Windows' page where Location is switched on.
+    LocationPage,
     Bluetooth(bool),
     /// One of Quick Settings' other switches, on or off.
     Quick(nightsky_win::quick::Toggle, bool),

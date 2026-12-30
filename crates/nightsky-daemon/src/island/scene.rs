@@ -158,6 +158,9 @@ pub struct Scene {
     /// The switcher the theme asks for, and the one in use: it falls back to
     /// the rail for as long as the graphics card can't be had.
     chosen_style: SwitchStyle,
+    /// The wheel's motion and Alt+Tab's, where they have looks of their own.
+    wheel_motion: Motion,
+    switch_motion: Motion,
     switch_style: SwitchStyle,
     /// A rotating ring's position, in slots (0 is Cancel), kept continuous
     /// so it always turns the short way.
@@ -304,6 +307,8 @@ impl Scene {
             switcher: Switcher::new(),
             stack: StackCell(RefCell::new(Stack::new())),
             chosen_style: SwitchStyle::Rail,
+            wheel_motion: Motion::Snap,
+            switch_motion: Motion::Snap,
             switch_style: SwitchStyle::Rail,
             // A ring's cells turn a notch as a Detent, as the wheel's bezel does.
             ring_pos: Spring::mass(0.0, Class::Detent),
@@ -442,6 +447,12 @@ impl Scene {
     /// Takes a new state; true when it should be on screen.
     pub fn apply(&mut self, show: Show, now: Instant) -> bool {
         let passing = |c: Content| Some((c, now));
+        // The wheel and Alt+Tab move as their own looks do.
+        let _felt = match &show {
+            Show::Wheel(_) | Show::WheelEnd { .. } => Some(motion::felt(self.wheel_motion)),
+            Show::Switcher(_) => Some(motion::felt(self.switch_motion)),
+            _ => None,
+        };
         match show {
             Show::Volume { level, muted, label, right, at_limit } => {
                 self.passing = passing(Content::Volume { level, muted, label, right });
@@ -1033,7 +1044,6 @@ impl Scene {
             &mut self.level,
             &mut self.trail,
             &mut self.progress,
-            &mut self.ring_pos,
             &mut self.page,
             &mut self.space_at,
         ] {
@@ -1046,9 +1056,16 @@ impl Scene {
             self.awake_out.to(out);
         }
         self.awake_out.step(dt);
-        self.unit.step(dt, now);
-        self.switcher.step(dt);
-        self.stack.borrow_mut().step(dt);
+        {
+            let _wheel = motion::felt(self.wheel_motion);
+            self.ring_pos.step(dt);
+            self.unit.step(dt, now);
+        }
+        {
+            let _switcher = motion::felt(self.switch_motion);
+            self.switcher.step(dt);
+            self.stack.borrow_mut().step(dt);
+        }
         // The rim's flash: lit at once, decaying as light does, on the frames'
         // real time as the springs are.
         let ms = dt * 1000.0; // real time: a mass move, the feel in its time
@@ -1112,6 +1129,7 @@ impl Scene {
 
     /// The wheel's window, over the whole screen: wheels, rings and typing as the Unit.
     pub fn draw_wheel(&mut self, g: &Gfx, now: Instant, scale: f32, origin: (i32, i32)) {
+        let felt = motion::felt(self.wheel_motion);
         let Self { unit, switcher, covers, icons, .. } = self;
         // One still picture of a ring holds pictures as they stood: when one is
         // made, and when they've finished coming in, it's out of date. Counting
@@ -1129,6 +1147,8 @@ impl Scene {
             g.begin();
         }
         unit.draw(g, now, self.dial_battery, self.ring_pos.value, kept, &mut |g, key| covers.shown(g, key));
+        drop(felt);
+        let _switcher = motion::felt(self.switch_motion);
         switcher.draw(g, scale, origin, &mut |g, key| icons.shown(g, key));
     }
 
@@ -1188,20 +1208,27 @@ impl Scene {
         let form = theme.island_form;
         self.doors = theme.island_doors;
         self.motion = theme.motion;
+        self.set_apart(theme, theme);
         self.ruler.set_theme(theme);
         motion::set_feel(self.motion, self.calm);
-        self.chosen_style = theme.switcher_style;
         self.comet = theme.comet;
-        // An open switcher finishes as it started.
-        if !self.switcher.active() && !self.stack.active() {
-            self.switch_style = self.chosen_style;
-        }
         if form == self.form {
             return;
         }
         self.form = form;
         self.doors_at = None;
         self.retarget();
+    }
+
+    /// How the wheel and Alt+Tab move, whose looks may be their own.
+    pub fn set_apart(&mut self, wheel: &Theme, switcher: &Theme) {
+        self.wheel_motion = wheel.motion;
+        self.switch_motion = switcher.motion;
+        self.chosen_style = switcher.switcher_style;
+        // An open switcher finishes as it started.
+        if !self.switcher.active() && !self.stack.active() {
+            self.switch_style = self.chosen_style;
+        }
     }
 
     /// Hangs from the very top of the screen.

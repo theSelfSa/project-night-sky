@@ -53,7 +53,7 @@ fn live_rotation_back_keep_never_and_a_video_through_the_wall_thread() {
     let v = v.display().to_string();
 
     let set = WallSet { name: "Test".into(), folders: vec![pics.display().to_string()], subfolders: false, rotation: Rotation { order: Order::InOrder, ..Default::default() }, ..Default::default() };
-    let settings = Settings { sets: vec![set], legacy_seconds: 0, folders: vec![(pics.clone(), false)], engine: false };
+    let settings = Settings { sets: vec![set], legacy_seconds: 0, chosen: true, folders: vec![(pics.clone(), false)], engine: false };
     let (dtx, drx) = channel::<Do>();
     let sink: Sink = Box::new(move |d| {
         let _ = dtx.send(d);
@@ -234,7 +234,7 @@ fn live_the_timer_goes_through_the_ticked_ones() {
     let b = crate::wall::tests::gradient(&pics, "b.png", (w, h), [30, 120, 160], [10, 40, 20]);
     let c = crate::wall::tests::gradient(&pics, "c.png", (w, h), [200, 180, 40], [60, 20, 20]);
 
-    let settings = Settings { sets: vec![], legacy_seconds: 30, folders: vec![(pics.clone(), false)], engine: false };
+    let settings = Settings { sets: vec![], legacy_seconds: 30, chosen: true, folders: vec![(pics.clone(), false)], engine: false };
     let (dtx, drx) = channel::<Do>();
     let sink: Sink = Box::new(move |d| {
         let _ = dtx.send(d);

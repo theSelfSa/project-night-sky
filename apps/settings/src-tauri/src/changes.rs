@@ -719,6 +719,17 @@ when = "hourly"
     }
 
     #[test]
+    fn a_parts_own_look_goes_back_whole() {
+        let mut b = Bench::new("parts", "[appearance]\ntheme = \"sortie\"\n");
+        let own = b.set(100, "appearance.parts", json!({ "menu": { "theme": "washi", "mode": "dark" } })).unwrap();
+        let both = b.set(100, "appearance.parts", json!({ "menu": { "theme": "washi", "mode": "dark" }, "dock": { "theme": "sumi", "colour": "#2F6FD8" } })).unwrap();
+        b.undo_id(both).unwrap();
+        assert_eq!(config::item_json(&b.doc()["appearance"]["parts"]), json!({ "menu": { "theme": "washi", "mode": "dark" } }));
+        b.undo_id(own).unwrap();
+        assert_eq!(b.text.trim(), "[appearance]\ntheme = \"sortie\"");
+    }
+
+    #[test]
     fn lists_are_never_put_together() {
         let mut b = Bench::new("lists", "[launch]\nwallpapers = [\"D:/old\"]\n");
         b.set(100, "launch.wallpapers", json!(["D:/old", "D:/new"]));

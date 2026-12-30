@@ -28,7 +28,7 @@ THIRD-PARTY-NOTICES.md lists the fonts, word lists and adapted code as well.
       Copyright (c) 2019-2026 The RustCrypto Project Developers
   const-oid 0.10.2
       Copyright (c) 2020-2026 The RustCrypto Project Developers
-  cookie 0.18.2
+  cookie 0.18.3
       Copyright (c) 2017 Sergio Benitez
       Copyright (c) 2014 Alex Crichton
   cpufeatures 0.3.1
@@ -134,8 +134,8 @@ THIRD-PARTY-NOTICES.md lists the fonts, word lists and adapted code as well.
       Copyright (c) 2014 Carl Lerche and other MIO contributors
   new_debug_unreachable 1.0.6
       Copyright (c) 2015 Jonathan Reem
-  num-conv 0.1.0
-      Copyright (c) 2023 Jacob Pratt
+  num-conv 0.2.2
+      Copyright (c) Jacob Pratt
   num-traits 0.2.19
       Copyright (c) 2014 The Rust Project Developers
   parking_lot 0.12.5
@@ -169,7 +169,7 @@ THIRD-PARTY-NOTICES.md lists the fonts, word lists and adapted code as well.
       Copyright (c) 2016-2019 Ulrik Sverdrup "bluss" and scopeguard developers
   serde_spanned 1.1.2
       Copyright (c) Individual contributors
-  serde_with 3.17.0
+  serde_with 3.21.0
       Copyright (c) 2015
   sha1 0.11.0
       Copyright (c) 2016-2026 The RustCrypto Project Developers
@@ -200,10 +200,12 @@ THIRD-PARTY-NOTICES.md lists the fonts, word lists and adapted code as well.
       Copyright (c) 2015 Steven Allen
   tendril 0.5.1
       Copyright (c) 2015 Keegan McAllister
-  time 0.3.45
+  time 0.3.47
       Copyright (c) Jacob Pratt et al.
-  time-core 0.1.7
+  time-core 0.1.8
       Copyright (c) Jacob Pratt et al.
+  tinyvec 1.13.3
+      Copyright (c) 2019 Daniel "Lokathor" Gee.
   tokio-rustls 0.26.6
       Copyright (c) 2017 quininer kel
   toml 1.1.8+spec-1.1.0
@@ -502,10 +504,10 @@ IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 
 ================================================================================
+  bs58 0.5.1
+      Copyright (c) 2016 The roaring-rs developers.
   cfb 0.7.3
       Copyright (c) 2017 Matthew D. Steele
-  crc32fast 1.5.4
-      Copyright (c) 2018 Sam Rijs, Alex Crichton and contributors
   infer 0.19.0
       Copyright (c) 2019 Bojan
   json-patch 3.0.1
@@ -593,12 +595,12 @@ DEALINGS IN THE SOFTWARE.
 
 MIT License
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
 
 The above copyright notice and this permission notice shall be included in all
 copies or substantial portions of the Software.
@@ -4090,34 +4092,6 @@ licensed under the Apache License, Version 2.0 <LICENSE-APACHE> or
     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE
-
-================================================================================
-  zip 4.6.1
-      Copyright (c) 2014 Mathijs van de Nes
---------------------------------------------------------------------------------
-
-The MIT License (MIT)
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
-Some files in the "tests/data" subdirectory of this repository are under other
-licences; see files named LICENSE.*.txt for details.
 
 ================================================================================
   seroval 1.6.12

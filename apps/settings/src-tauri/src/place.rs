@@ -32,6 +32,11 @@ impl Place {
     }
 }
 
+/// `size` made to fit a screen's `room`: it may have been left on a bigger one.
+fn fits(size: (u32, u32), room: (u32, u32)) -> (u32, u32) {
+    (size.0.min(room.0), size.1.min(room.1))
+}
+
 fn file() -> Option<PathBuf> {
     std::env::var_os("LOCALAPPDATA").map(|d| PathBuf::from(d).join("Project Night Sky").join("window.json"))
 }
@@ -47,8 +52,13 @@ pub fn restore(window: &WebviewWindow) {
     if !place.on_a_screen(&screens) {
         return;
     }
-    let _ = window.set_size(PhysicalSize::new(place.width, place.height));
     let _ = window.set_position(PhysicalPosition::new(place.x, place.y));
+    let (mut width, mut height) = (place.width, place.height);
+    if let Some(screen) = window.current_monitor().ok().flatten() {
+        let room = screen.work_area().size;
+        (width, height) = fits((width, height), (room.width, room.height));
+    }
+    let _ = window.set_size(PhysicalSize::new(width, height));
     if place.maximized {
         let _ = window.maximize();
     }
@@ -101,6 +111,12 @@ mod tests {
     fn a_title_bar_out_of_reach_doesnt_count() {
         assert!(!at(2500, 100).on_a_screen(&[WIDE]));
         assert!(!at(100, -40).on_a_screen(&[WIDE]));
+    }
+
+    #[test]
+    fn one_left_on_a_bigger_screen_is_made_to_fit() {
+        assert_eq!(fits((1800, 1170), (1920, 1008)), (1800, 1008));
+        assert_eq!(fits((1200, 780), (2560, 1552)), (1200, 780));
     }
 
     #[test]

@@ -66,13 +66,7 @@ if ($Lint) {
 # The workspace builds above can leave different programs behind, and the bundle
 # needs the helper and the hash in nightsky.exe to agree. Nothing to do if they do.
 Build-Programs
-# With the signing key, the build also makes what the updater downloads. Set
-# TAURI_SIGNING_PRIVATE_KEY_PATH to it; CI builds go without.
-$key = $env:TAURI_SIGNING_PRIVATE_KEY_PATH
-$updates = if ($key) { $env:TAURI_SIGNING_PRIVATE_KEY = Get-Content $key -Raw; @('--config', '{"bundle":{"createUpdaterArtifacts":true}}') } else { @() }
-# A signature left from an earlier build wouldn't match what's built now.
-Remove-Item target\release\bundle\nsis\*.sig -ErrorAction SilentlyContinue
-Run 'Settings and installer' { Push-Location apps\settings; npx tauri build @updates; Pop-Location }
+Run 'Settings and installer' { Push-Location apps\settings; npx tauri build; Pop-Location }
 
 # GitHub changes spaces in file names, and the updater needs the exact address,
 # so what goes on the Releases page has a name without any.
@@ -82,19 +76,9 @@ $name = "ProjectNightSky-$version-setup.exe"
 $out = "target\release\bundle\nsis\$name"
 Copy-Item $made $out -Force
 Write-Host "Built $((Resolve-Path $out).Path)" -ForegroundColor Green
-# The updater takes only a signed build: with the key, the signature must be there.
-if ($key) {
-    if (-not (Test-Path "$made.sig")) { throw 'The updater signature was not made, though TAURI_SIGNING_PRIVATE_KEY_PATH is set' }
-    # What the app reads when it looks for an update. It goes on the Releases page beside the installer.
-    @{
-        version = $version
-        pub_date = (Get-Date).ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ')
-        platforms = @{ 'windows-x86_64' = @{
-            signature = (Get-Content "$made.sig" -Raw).Trim()
-            url = "https://github.com/theSelfSa/project-night-sky/releases/download/v$version/$name"
-        } }
-    } | ConvertTo-Json -Depth 5 | Set-Content target\release\bundle\nsis\latest.json
-    Write-Host 'Signed for the updater: put the installer and latest.json on the release' -ForegroundColor Green
+# With the signing key, what the updater downloads too. CI builds go without.
+if ($env:TAURI_SIGNING_PRIVATE_KEY_PATH) {
+    Run 'Signature' { pwsh -NoProfile -File tools\sign.ps1 $out -Local }
 } else {
     Write-Host 'Not signed for the updater: TAURI_SIGNING_PRIVATE_KEY_PATH is not set' -ForegroundColor Yellow
 }

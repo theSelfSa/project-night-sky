@@ -18,6 +18,7 @@ mod fx;
 pub(crate) mod gfx;
 mod icons;
 mod kit;
+pub(crate) mod looks;
 pub(crate) mod menu;
 pub(crate) mod board;
 pub(crate) mod mass;
@@ -63,6 +64,7 @@ pub use scene::{CANVAS_H, CANVAS_W};
 pub use cost::cost;
 pub use tools::{dial_samples, preview, start_previews, thumbnails};
 
+use looks::Looks;
 use overlay::run;
 use windows::WM_WAKE;
 
@@ -283,7 +285,7 @@ pub enum Show {
     WallPick(WallShow),
     /// The wallpaper is changing: everything goes over to `to`, the look in
     /// the new picture's colours, `after` ms from now and over `ms`.
-    LookTurns { to: Arc<nightsky_theme::Theme>, after: u32, ms: u32 },
+    LookTurns { to: Box<Looks>, after: u32, ms: u32 },
     /// Project Night Sky's menu: open one, fill it in, or put it away.
     Menu(menu::MenuShow),
     /// The clipboard panel and the shortcut sheet.
@@ -376,6 +378,8 @@ pub struct Options {
     pub offset_y: i32,
     /// Hovering the top edge opens the dashboard.
     pub dashboard: bool,
+    /// Whether Start and the dashboard may ask for the weather.
+    pub weather: bool,
     pub weather_city: String,
     /// Everything moves less: `[motion] mode` is Calm, or follows Windows while
     /// its animation effects are off.
@@ -384,8 +388,8 @@ pub struct Options {
     pub glass: bool,
     /// How many times bigger the overlays are drawn, for reading from the sofa.
     pub ui: f32,
-    /// The theme everything is drawn in.
-    pub theme: Arc<nightsky_theme::Theme>,
+    /// What everything is drawn in, and the parts that have their own.
+    pub looks: Looks,
     /// Left out of screen sharing and recording.
     pub private: bool,
     /// What needs you shows over a full-screen window too.

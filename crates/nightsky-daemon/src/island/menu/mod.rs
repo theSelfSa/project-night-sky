@@ -4,13 +4,22 @@
 //!
 //! - [`model`]: the lines and the highlight, with no window in it.
 //! - [`place`]: where each card stands.
+//! - [`ring`]: the crescent for files, and where its lists stand; [`forms`],
+//!   [`machine`], [`worn`]: what each theme makes it of and wears on it.
 //! - [`view`]: the windows, the drawing, the keys, the pointer and the dial.
+//! - [`picture`]: what each style looks like, for Settings.
 //! - [`uia`]: what Narrator reads.
 
+pub(super) mod crescent;
+pub(super) mod forms;
+pub(super) mod machine;
 pub(crate) mod model;
+pub(crate) mod picture;
 pub(crate) mod place;
+pub(crate) mod ring;
 pub(super) mod uia;
-pub(super) mod view;
+pub(crate) mod view;
+pub(super) mod worn;
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU8, Ordering};
@@ -51,15 +60,44 @@ pub struct Ask {
     /// The program that does what's chosen, which may then bring up a window
     /// of its own in front (0: this one does).
     pub lets_forward: u32,
+    /// As a crescent round the place, rather than a card beside it.
+    pub round: Option<Round>,
+}
+
+/// How a crescent was opened.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Round {
+    /// The button that opened it is still down: letting go on an option
+    /// chooses it.
+    pub held: bool,
+    /// It stands in for this menu of Explorer's, which is open unseen and
+    /// keeps the keyboard ([`nightsky_win::drop_menu`]).
+    pub drop: Option<isize>,
+}
+
+/// Lines of Explorer's own menu are numbered by their place there, from one,
+/// and those behind a line by its number times this and theirs.
+pub const DROP_DEEPER: usize = 1000;
+
+/// What the hand that holds the button does, which no window hears.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hand {
+    LetGo,
+    Press,
+    /// The mouse wheel, 120 a notch, up positive.
+    Scroll(i32),
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum MenuShow {
     Open(Box<Ask>),
-    /// The lines of a submenu that were still being read.
-    Fill { id: u32, line: u32, lines: Vec<Line> },
     /// An icon that came late.
     Icon { id: u32, line: u32, art: Arc<super::Art> },
+    /// More is known of a line: this one takes its place.
+    Put { id: u32, line: Box<Line> },
+    Hand(Hand),
+    /// Explorer's own unseen menu opened another behind its highlighted line.
+    Deeper(isize),
     Close,
 }
 

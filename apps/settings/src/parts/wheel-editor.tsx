@@ -7,6 +7,7 @@ import { Icon, Seg, focusAfter } from '../components/ui'
 import { CONTEXT_ICONS, RING_MAX, mappingName, type Choice } from '../model'
 import { plain } from '../copy'
 import { place } from '../go'
+import { dressOf } from '../own'
 import { hasDial, make, model, startsWhen } from '../store'
 
 /** Wheels whose built-in order changed in this update. One you set yourself
@@ -78,7 +79,7 @@ export function WheelEditor() {
         <Seg items={tabs()} value={which()} onChange={(v) => { setWhich(v); setSelected(null) }} />
       </div>
       <div class="wheelpage">
-        <div class="wheelart">
+        <div class="wheelart" style={dressOf('wheel')}>
           <WheelArt title={view().title} items={view().items} app={!!ctx()} selected={selected()} onSelect={(i) => setSelected(i)} onAdd={() => setPicking(view().items.length)} />
         </div>
         <div>

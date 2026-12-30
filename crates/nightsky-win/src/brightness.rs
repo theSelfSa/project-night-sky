@@ -116,7 +116,8 @@ pub fn watch(tell: impl Fn(u32) + Send + 'static) -> bool {
             }
         }
     });
-    started.is_ok() && answer.recv().unwrap_or(false)
+    // The app is starting, and Windows' own service can hang: it isn't waited for long.
+    started.is_ok() && answer.recv_timeout(std::time::Duration::from_secs(2)).unwrap_or(false)
 }
 
 /// WMI's brightness events, as they come.

@@ -40,6 +40,8 @@ export type Setting = {
   place?: 'after'
   /** Drawn inside another setting's part of the page. */
   in?: string
+  /** Drawn in the picture and lines at the top of its page, not as a row there. */
+  top?: boolean
   /** Fills its box instead of a row. */
   big?: boolean
   /** Its own control, by name. */

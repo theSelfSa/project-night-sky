@@ -10,6 +10,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::w;
 
+use super::looks::{Looks, Part};
 use super::motion::GRACE_MS;
 use super::nav::{Goal, Nav};
 use super::pacer::Pacer;
@@ -27,6 +28,8 @@ const DRAG_RAISE_MS: u64 = 600;
 const RELEASE_AFTER: Duration = Duration::from_secs(120);
 /// Overdue this many times in a row isn't chance.
 const HURRIED: u32 = 1000;
+/// From then on it waits this long at least; what's heard still wakes it at once.
+const HURRIED_WAIT_MS: u32 = 250;
 /// Alt+Tab held still: enough for the live pictures in it.
 const STACK_STILL_FRAME: f64 = 1.0 / 30.0;
 /// The graphics card is let go of after this long without the stack. It's slow
@@ -128,7 +131,7 @@ struct Overlay {
     scene: scene::Scene,
     /// The cover's colour, for a theme that follows it, and the theme as drawn.
     cover: Option<u32>,
-    painted: Arc<nightsky_theme::Theme>,
+    painted: Looks,
     /// The same as the docks draw it: their own shape, glass and border.
     dock_painted: Arc<nightsky_theme::Theme>,
     place: Place,
@@ -216,20 +219,21 @@ impl Overlay {
         let mut scene = scene::Scene::new();
         scene.set_calm(options.calm);
         scene.set_switch_look(options.switcher);
-        scene.set_form(&options.theme);
+        scene.set_form(options.looks.of(Part::Island));
+        scene.set_apart(options.looks.of(Part::Wheel), options.looks.of(Part::Switcher));
         scene.set_ui(options.ui);
         scene.set_lyrics_offset(options.lyrics_offset);
         scene.set_shelf(shelf.files.clone());
         scene.set_monitor(options.monitor);
         scene.set_idle_hide(options.idle_hide);
         scene.set_loader(art::start(island.clone()));
-        let painted = options.theme.clone();
-        let painted_start = options.theme.clone();
-        let wallpick = super::wallpick::view::WallPick::new(island.clone(), painted_start.clone());
+        let painted = options.looks.clone();
+        let painted_start = painted.of(Part::Start).clone();
+        let wallpick = super::wallpick::view::WallPick::new(island.clone(), painted.all().clone());
         let menu_to = island.clone();
-        let menu = super::menu::view::Menu::new(move |said| menu_to.menu_said(said), painted_start.clone());
+        let menu = super::menu::view::Menu::new(move |said| menu_to.menu_said(said), painted.of(Part::Menu).clone());
         let board_to = island.clone();
-        let board = super::board::view::Board::new(move |said| board_to.board_said(said), painted_start.clone());
+        let board = super::board::view::Board::new(move |said| board_to.board_said(said), painted.all().clone());
         let place = placement(&options, scene.docked());
         let (hidden_at, last) = (Instant::now(), Instant::now());
         let pacer = Pacer::new();
@@ -273,7 +277,7 @@ impl Overlay {
             body_window,
             scene,
             cover: None,
-            dock_painted: Arc::new(painted.for_dock()),
+            dock_painted: Arc::new(painted.of(Part::Dock).for_dock()),
             painted,
             place,
             hidden_at,
@@ -342,8 +346,14 @@ impl Overlay {
         self.panel_turn();
         self.start_turn(now);
         self.wallpick_turn(now);
-        self.menu.turn(now);
-        self.board.turn(now);
+        {
+            let _felt = self.felt(Part::Menu);
+            self.menu.turn(now);
+        }
+        {
+            let _felt = super::motion::felt(self.painted.all().motion);
+            self.board.turn(now);
+        }
         self.morph_turn(now);
         self.leave_full_screen();
         self.show_body(now, fresh);
@@ -567,7 +577,10 @@ impl Overlay {
             // costs little this way, and is told of.
             self.hurried = if wait == 0 { self.hurried.saturating_add(1) } else { 0 };
             if self.hurried == HURRIED {
-                crate::log::warn("the island's thread has had something overdue for a while");
+                crate::log::warn("the island's thread has had something overdue for a while, and now looks four times a second until it's over");
+            }
+            if self.hurried >= HURRIED {
+                wait = HURRIED_WAIT_MS;
             }
             // SAFETY: waits on this thread's queue only.
             unsafe { MsgWaitForMultipleObjectsEx(None, wait.max(1), QS_ALLINPUT, MWMO_INPUTAVAILABLE) };
@@ -842,6 +855,7 @@ impl Overlay {
     /// Opens a panel above a dock: the main one, or another screen's. A press
     /// on the one it's open from puts it away again.
     fn open_panel(&mut self, kind: panel::PanelKind, at: f32, screen: Option<isize>) {
+        let _felt = self.felt(Part::Dock);
         if matches!(kind, panel::PanelKind::Power | panel::PanelKind::Quick) {
             self.island.dock(dock::DockCommand::WantBrightness);
         }
@@ -947,7 +961,7 @@ impl Overlay {
             }
             if let Show::LookTurns { to, after, ms } = show {
                 // What's playing lights the accent as before, when it does.
-                self.options.theme = to;
+                self.options.looks = *to;
                 let look = self.look_now();
                 self.turn_into(look, ms, now + Duration::from_millis(u64::from(after)));
                 continue;
@@ -961,10 +975,12 @@ impl Overlay {
                 self.keep_private();
             }
             if let Show::Board(b) = show {
+                let _felt = super::motion::felt(self.painted.all().motion);
                 self.board.show(b, self.options.private || self.secret);
                 continue;
             }
             if let Show::Menu(m) = show {
+                let _felt = self.felt(Part::Menu);
                 self.menu.show(m, self.options.private);
                 continue;
             }
@@ -978,6 +994,7 @@ impl Overlay {
                 continue;
             }
             if let Show::WallPick(w) = show {
+                let _felt = super::motion::felt(self.painted.all().motion);
                 if matches!(w, super::wallpick::WallShow::Open(_)) {
                     let above = [&self.dock_window, &self.body_window, &self.stage_window, &self.panel_window, &self.stack_window].into_iter().map(|s| s.hwnd).chain(self.others.iter().map(|o| o.window.hwnd)).flatten().collect();
                     self.wallpick.set_above(above);
@@ -1100,6 +1117,7 @@ impl Overlay {
                 continue;
             }
             if let Show::Dock(show) = show {
+                let _felt = self.felt(Part::Dock);
                 // A game holds every screen.
                 if matches!(show, dock::DockShow::Game(_)) {
                     for other in &mut self.others {
@@ -1151,6 +1169,11 @@ impl Overlay {
                 let resized = o.ui != self.options.ui || o.look != self.options.look || o.dock.tall() != self.options.dock.tall() || o.dock.largest_icon() != self.options.dock.largest_icon();
                 let reglazed = o.glass != self.options.glass;
                 let private = o.private != self.options.private;
+                if !o.weather || o.weather_city != self.options.weather_city {
+                    // Off, or somewhere else: what's known isn't to be shown.
+                    self.scene.forget_weather();
+                    self.weather_at = None;
+                }
                 self.options = o.clone();
                 self.panel.aims = self.options.panels.clone();
                 self.start.set_aim(self.options.start_aim);
@@ -1160,7 +1183,8 @@ impl Overlay {
                 }
                 self.scene.set_calm(self.options.calm);
                 self.scene.set_switch_look(self.options.switcher);
-                self.scene.set_form(&self.options.theme);
+                self.scene.set_form(self.options.looks.of(Part::Island));
+                self.scene.set_apart(self.options.looks.of(Part::Wheel), self.options.looks.of(Part::Switcher));
                 self.scene.set_ui(self.options.ui);
                 self.scene.set_lyrics_offset(self.options.lyrics_offset);
                 self.follow_shelf_option();
@@ -1265,7 +1289,7 @@ impl Overlay {
             if self.sampler.is_none() {
                 self.sampler = Some(LoadSampler::start(self.island.clone()));
             }
-            if weather_due(true, self.weather_at, now) {
+            if weather_due(self.options.weather, self.weather_at, now) {
                 self.weather_at = Some(now);
                 self.scene.weather_asked();
                 fetch_weather(self.island.clone(), self.options.weather_city.clone());
@@ -1369,6 +1393,7 @@ impl Overlay {
 
     /// The dock: on while it's wanted, and the pointer and clicks over it.
     fn dock_turn(&mut self) {
+        let _felt = self.felt(Part::Dock);
         // Icons come in on the island's time, and these draw when they're told.
         if self.scene.icons_want_a_frame() {
             self.dock.repaint();
@@ -1568,6 +1593,7 @@ impl Overlay {
 
     /// Each other screen's dock: on while wanted, and its pointer and clicks.
     fn others_turn(&mut self) {
+        let _felt = self.felt(Part::Dock);
         let inputs = OTHER_INPUT.with(|q| std::mem::take(&mut *q.borrow_mut()));
         let mut asks: Vec<dock::DockCommand> = Vec::new();
         // (screen, panel, where, whether it's a preview from resting there)
@@ -1682,6 +1708,7 @@ impl Overlay {
 
     /// What Start was asked to do.
     fn start_ask(&mut self, show: super::StartShow) {
+        let _felt = self.felt(Part::Start);
         use super::StartShow;
         let (screen, toggle) = match show {
             StartShow::Close => {
@@ -1701,7 +1728,7 @@ impl Overlay {
             return;
         }
         let dock = self.start_dock(screen);
-        let ask = super::start::Ask { theme: &self.painted, calm: self.options.calm, ui: self.options.ui, dock, close_after: self.options.start_close_after, lively_on_battery: self.options.start_lively_on_battery };
+        let ask = super::start::Ask { theme: self.painted.of(Part::Start), calm: self.options.calm, ui: self.options.ui, dock, close_after: self.options.start_close_after, lively_on_battery: self.options.start_lively_on_battery };
         self.start.set_island(self.body_window.hwnd);
         self.start.open(screen, ask);
         self.start_weather(Instant::now());
@@ -1727,7 +1754,7 @@ impl Overlay {
     /// the same fetch the dashboard makes (by IP unless a city is set), at
     /// most every half hour.
     fn start_weather(&mut self, now: Instant) {
-        if self.start.is_open() && weather_due(self.start.wants_weather(), self.weather_at, now) {
+        if self.start.is_open() && weather_due(self.options.weather && self.start.wants_weather(), self.weather_at, now) {
             self.weather_at = Some(now);
             fetch_weather(self.island.clone(), self.options.weather_city.clone());
         }
@@ -1769,13 +1796,14 @@ impl Overlay {
 
     /// Start's turn: what its window heard, and its graphics kept only while wanted.
     fn start_turn(&mut self, now: Instant) {
+        let _felt = self.felt(Part::Start);
         self.start.turn(now);
         // A little after the daemon starts, Start gets ready for its first open
         // on the main screen: a dial press then never takes the cold path.
         if self.start.prepare_due(now) {
             let primary = nightsky_win::window::main_screen();
             let dock = self.start_dock(primary);
-            let ask = super::start::Ask { theme: &self.painted, calm: self.options.calm, ui: self.options.ui, dock, close_after: self.options.start_close_after, lively_on_battery: self.options.start_lively_on_battery };
+            let ask = super::start::Ask { theme: self.painted.of(Part::Start), calm: self.options.calm, ui: self.options.ui, dock, close_after: self.options.start_close_after, lively_on_battery: self.options.start_lively_on_battery };
             self.start.prepare(primary, ask);
         }
         // Put away by a key, a click or being left alone: the dial goes now,
@@ -1788,21 +1816,25 @@ impl Overlay {
 
     /// The theme to draw in: as it came, with the accent of what's playing
     /// when it follows that.
-    fn look_now(&self) -> Arc<nightsky_theme::Theme> {
-        let theme = &self.options.theme;
-        match self.cover {
+    fn look_now(&self) -> Looks {
+        self.options.looks.map(|theme| match self.cover {
             Some(c) if theme.accent_from == Some(nightsky_theme::AccentSource::Cover) => Arc::new(theme.with_accent(c)),
             _ => theme.clone(),
-        }
+        })
+    }
+
+    /// `part` moves as its look does, for as long as this is kept.
+    fn felt(&self, part: Part) -> super::motion::Felt {
+        super::motion::felt(self.painted.of(part).motion)
     }
 
     /// Every part goes over to `look` from `now`, at once where nothing should move or
     /// nobody sees it.
-    fn turn_into(&mut self, look: Arc<nightsky_theme::Theme>, ms: u32, now: Instant) {
+    fn turn_into(&mut self, look: Looks, ms: u32, now: Instant) {
         if self.morph.as_ref().is_some_and(|m| *m.to() == look) {
             return;
         }
-        if self.options.calm || self.covered || *self.painted == *look {
+        if self.options.calm || self.covered || self.painted == look {
             self.morph = None;
             self.paint_theme(look);
         } else {
@@ -1811,25 +1843,35 @@ impl Overlay {
         }
     }
 
-    /// Every part draws in `look`.
-    fn paint_theme(&mut self, look: Arc<nightsky_theme::Theme>) {
+    /// Every part draws in its look. What stays as it is isn't drawn again.
+    fn paint_theme(&mut self, look: Looks) {
+        let dock = !Arc::ptr_eq(self.painted.of(Part::Dock), look.of(Part::Dock));
         self.painted = look;
-        self.dock_painted = Arc::new(self.painted.for_dock());
-        for surface in [&mut self.body_window, &mut self.stage_window, &mut self.panel_window, &mut self.stack_window] {
-            surface.set_theme(&self.painted);
+        self.body_window.set_theme(self.painted.of(Part::Island));
+        self.stack_window.set_theme(self.painted.of(Part::Switcher));
+        self.paint_stage();
+        if dock {
+            self.panel_window.set_theme(self.painted.of(Part::Dock));
+            self.dock_painted = Arc::new(self.painted.of(Part::Dock).for_dock());
+            self.dock_window.set_theme(&self.dock_painted);
+            for other in &mut self.others {
+                other.window.set_theme(&self.dock_painted);
+                other.dock.repaint();
+            }
+            self.dock.repaint();
+            self.panel.repaint();
         }
-        self.dock_window.set_theme(&self.dock_painted);
-        for other in &mut self.others {
-            other.window.set_theme(&self.dock_painted);
-            other.dock.repaint();
-        }
-        self.start.set_theme(&self.painted, self.options.calm);
-        self.wallpick.set_theme(&self.painted);
-        self.menu.set_theme(&self.painted);
-        self.board.set_theme(&self.painted);
-        self.dock.repaint();
-        self.panel.repaint();
+        self.start.set_theme(self.painted.of(Part::Start), self.options.calm);
+        self.wallpick.set_theme(self.painted.all());
+        self.menu.set_theme(self.painted.of(Part::Menu));
+        self.board.set_theme(self.painted.all());
         self.pending = true;
+    }
+
+    /// The wheel's window is Alt+Tab's too, each in its own look.
+    fn paint_stage(&mut self) {
+        let part = if self.scene.switcher.active() { Part::Switcher } else { Part::Wheel };
+        self.stage_window.set_theme(self.painted.of(part));
     }
 
     /// A step of one look turning into another.
@@ -1844,6 +1886,7 @@ impl Overlay {
     }
 
     fn wallpick_turn(&mut self, now: Instant) {
+        let _felt = super::motion::felt(self.painted.all().motion);
         self.wallpick.turn(now);
         self.wallpick_says();
     }
@@ -1903,13 +1946,14 @@ impl Overlay {
 
     /// The open panel: its window, its pointer, and a click outside closing it.
     fn panel_turn(&mut self) {
+        let _felt = self.felt(Part::Dock);
         if self.panel.kind.is_some() {
             let p = self.panel_place();
             let screen_w = p.w as f32 / p.scale;
             self.panel.set_room(p.tall - dock::bar() - 22.0);
             if !self.panel_window.shown && self.panel_window.hwnd.is_some() {
                 let (w, h) = panel::Panel::canvas(p.scale);
-                self.panel_window.open(w, h, p.scale, Some(&self.painted));
+                self.panel_window.open(w, h, p.scale, Some(self.painted.of(Part::Dock)));
                 self.panel_window.shown = self.panel_window.fit(w, h, p.scale);
                 self.panel_window.area = None;
                 self.panel_at = None;
@@ -2090,7 +2134,7 @@ impl Overlay {
                 return;
             }
             self.place = placement(&self.options, self.scene.docked());
-            self.body_window.open(self.place.w, self.place.h, self.place.scale, Some(&self.painted));
+            self.body_window.open(self.place.w, self.place.h, self.place.scale, Some(self.painted.of(Part::Island)));
             if !self.body_window.fit(self.place.w, self.place.h, self.place.scale) {
                 self.not_up("island");
                 return;
@@ -2106,9 +2150,10 @@ impl Overlay {
     fn show_stage(&mut self, now: Instant, fresh: bool) {
         // The clear window under the wheel's is only for the switcher's pictures.
         self.stage_window.use_under(self.scene.switcher.active());
+        self.paint_stage();
         if !self.stage_window.shown && fresh && self.scene.wheel_wanted() && !crate::fullscreen::busy() && self.stage_window.hwnd.is_some() {
             let p = screen_place(self.options.ui);
-            self.stage_window.open(p.w, p.h, p.scale, Some(&self.painted));
+            self.stage_window.open(p.w, p.h, p.scale, Some(self.painted.of(Part::Wheel)));
             if self.stage_window.fit(p.w, p.h, p.scale) {
                 self.stage_at = (p.x, p.y);
                 self.stage_window.show_at(p.x, p.y, p.w as i32, p.h as i32);
@@ -2155,6 +2200,7 @@ impl Overlay {
     /// waits for the pointer to move: one resting where the switcher came up
     /// marks nothing.
     fn switch_turn(&mut self) {
+        let _felt = self.felt(Part::Switcher);
         let up = self.scene.switching() && self.options.switcher.mouse;
         // All windows at once is for the pointer whatever Alt+Tab is.
         self.stack_window.take_pointer(up || self.scene.switcher.over.listening());
@@ -2290,7 +2336,7 @@ impl Overlay {
     /// The stack's graphics, ready at this size.
     fn stack_up(&mut self, p: &Place) -> bool {
         self.stack_window.open(p.w, p.h, p.scale, None);
-        self.stack_window.set_theme(&self.painted);
+        self.stack_window.set_theme(self.painted.of(Part::Switcher));
         self.stack_window.resize(p.w, p.h, p.scale)
     }
 
@@ -2373,8 +2419,10 @@ impl Overlay {
             // The stack is on the graphics card and takes every refresh; the
             // rest is drawn in software, where 120 a second is plenty, and a
             // wheel left alone only has a trace and a blink to keep up.
-            let idling = self.scene.idling(now) && !self.dock.moving() && !self.panel.moving();
-            let every = if self.scene.stack.still() {
+            // None of that slows down what's open over it.
+            let open = self.start.moving() || self.wallpick.moving() || self.menu.moving() || self.board.moving();
+            let idling = self.scene.idling(now) && !self.dock.moving() && !self.panel.moving() && !open;
+            let every = if self.scene.stack.still() && !open {
                 STACK_STILL_FRAME
             } else if self.scene.stack.active() {
                 1.0 / 240.0
@@ -2388,10 +2436,19 @@ impl Overlay {
             self.last = now;
             self.draw_dock(dt);
             self.draw_panel(dt);
-            self.start.step(dt);
-            self.wallpick.step(dt);
-            self.menu.step(dt);
-            self.board.step(dt);
+            {
+                let _felt = self.felt(Part::Start);
+                self.start.step(dt);
+            }
+            {
+                let _felt = self.felt(Part::Menu);
+                self.menu.step(dt);
+            }
+            {
+                let _felt = super::motion::felt(self.painted.all().motion);
+                self.wallpick.step(dt);
+                self.board.step(dt);
+            }
             self.wallpick_says();
             self.scene.step(dt, now);
             self.draw_stack();
@@ -2437,6 +2494,7 @@ impl Overlay {
     }
 
     fn draw_dock(&mut self, dt: f32) {
+        let _felt = self.felt(Part::Dock);
         if self.dock_window.shown && self.dock.moving() {
             self.dock.step(dt);
             let p = &self.dock_place_now;
@@ -2468,6 +2526,7 @@ impl Overlay {
     }
 
     fn draw_panel(&mut self, dt: f32) {
+        let _felt = self.felt(Part::Dock);
         if self.panel.moving() {
             self.panel.step(dt);
             let p = &self.panel_place();
@@ -2506,6 +2565,7 @@ impl Overlay {
     }
 
     fn draw_stack(&mut self) {
+        let _felt = self.felt(Part::Switcher);
         if self.stack_window.shown {
             if self.scene.stack.active() {
                 let found = |key: &str| self.scene.art_of(key);

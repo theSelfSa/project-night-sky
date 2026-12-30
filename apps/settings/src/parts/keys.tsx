@@ -32,7 +32,7 @@ export function OpenKey(props: PartProps) {
 }
 
 /** The key that opens something now, and where to change it. */
-const DOES: Record<string, string> = { 'clipboard.key': 'nightsky:clipboard', 'sheet.key': 'nightsky:keys', 'awake.key': 'awake:toggle' }
+const DOES: Record<string, string> = { 'clipboard.key': 'nightsky:clipboard', 'sheet.key': 'nightsky:keys', 'awake.key': 'awake:toggle', 'menu.key': 'menu:context' }
 export function ItsKey(props: PartProps) {
   const key = () => {
     const map = { ...model().controls.builtin, ...model().controls.mine }

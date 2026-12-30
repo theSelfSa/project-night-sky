@@ -1,5 +1,5 @@
-//! The wallpaper switcher's vocabulary: the transitions and picker styles a
-//! theme can bring. Kept in one place so the theme format can move them.
+//! The wallpaper switcher's vocabulary and the right-click menu's: the
+//! transitions, picker styles and forms a theme can bring. Kept in one place so the theme format can move them.
 //! What each one draws is the daemon's business; every transition named
 //! here has its own shader there (a name it doesn't know is a theme error).
 
@@ -125,6 +125,21 @@ names! {
         "spiral" => Orbit;
         "liquid" => Slant;
         "hive" => Hexagons;
+    }
+}
+
+names! {
+    /// What the right-click menu's crescent is made of. Every option keeps its
+    /// place in all of them.
+    MenuForm {
+        Blades = "blades", "Blades";
+        Ink = "ink", "Ink";
+        Wings = "wings", "Wings";
+        Trails = "trails", "Trails";
+        Field = "field", "Field";
+        Reactor = "reactor", "Reactor";
+        Scope = "scope", "Scope";
+        Console = "console", "Console";
     }
 }
 

@@ -8,6 +8,7 @@ const PATHS: Record<string, string> = {
   dock: 'M3 5h18v14H3zM7 15.5h10',
   island: 'M3 5h18v14H3zM9 8h6',
   start: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13ZM15.5 15.5 20 20',
+  menu: 'M10.5 3.200A9 9 0 1 1 5 17.600M11.200 8.100a4 4 0 1 1-2.400 6.300M10.500 3.200l.7 4.900M20.900 10.500l-4.900.9M16.800 19.700l-2.500-4.200M5 17.600l3.800-3.200',
   widgets: 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z',
   windows: 'M3 4h13v11H3zM8 15v5h13V9h-5',
   keys: 'M3 6h18v12H3zM7 10h.1M11 10h.1M15 10h.1M8 14h8',

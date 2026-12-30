@@ -80,7 +80,7 @@ Off until you turn on Mouse buttons under Keys and mouse, or choose them in the 
 
 A quick click on a side button is still Back or Forward. Without side buttons, use the middle one the
 same way. The left button can't be used, and the right button only opens the
-[right-button menu](DESKTOP.md#the-right-button-menu). Mouse buttons stand aside in games, and Windows
+[right-click menu](DESKTOP.md#the-right-click-menu). Mouse buttons stand aside in games, and Windows
 hides them from Project Night Sky over administrator windows.
 
 ## The shortcut sheet

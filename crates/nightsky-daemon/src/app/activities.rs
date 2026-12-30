@@ -194,6 +194,25 @@ pub(super) struct Activities {
     sounded: Option<Instant>,
 }
 
+/// So many seconds from now, as a script says: any number, however large.
+fn ahead(seconds: f64) -> Instant {
+    let now = Instant::now();
+    Duration::try_from_secs_f64(seconds.max(0.0)).ok().and_then(|d| now.checked_add(d)).unwrap_or(now)
+}
+
+/// So many seconds ago. Longer than the PC has been on, it's when it came on.
+fn ago(seconds: f64) -> Instant {
+    let now = Instant::now();
+    let mut past = Duration::try_from_secs_f64(seconds.max(0.0)).unwrap_or_default();
+    while !past.is_zero() {
+        if let Some(at) = now.checked_sub(past) {
+            return at;
+        }
+        past /= 2;
+    }
+    now
+}
+
 impl Activities {
     /// The list in the order it shows.
     fn ordered(&self) -> Vec<&Activity> {
@@ -504,7 +523,7 @@ impl App {
                 // "/select,<path>" shows a file in its folder.
                 match target.strip_prefix("/select,") {
                     Some(path) => {
-                        let _ = std::process::Command::new("explorer.exe").arg(format!("/select,{path}")).spawn();
+                        nightsky_win::shell::show_in_folder(path);
                     }
                     None => {
                         nightsky_win::shell::open(&target);
@@ -652,10 +671,10 @@ impl App {
                     a.progress = Some((p / 100.0).clamp(0.0, 1.0) as f32);
                 }
                 if let Some(secs) = message.get("seconds_left").and_then(Value::as_f64) {
-                    a.clock = Some(Clock::Until(Instant::now() + Duration::from_secs_f64(secs.max(0.0))));
+                    a.clock = Some(Clock::Until(ahead(secs)));
                 }
                 if let Some(secs) = message.get("seconds_in").and_then(Value::as_f64) {
-                    a.clock = Some(Clock::Since(Instant::now() - Duration::from_secs_f64(secs.max(0.0))));
+                    a.clock = Some(Clock::Since(ago(secs)));
                 }
                 a.phase = match text("phase").as_str() {
                     "paused" => Phase::Paused,

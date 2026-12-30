@@ -185,6 +185,13 @@ impl Scene {
         self.load = load.or(self.load);
     }
 
+    /// The weather is off, or of another place: its pane goes until there's news.
+    pub fn forget_weather(&mut self) {
+        if self.weather.take().is_some() | self.weather_news.take().is_some() {
+            self.keep_page();
+        }
+    }
+
     /// The weather is on its way, for the pane that's waiting for it.
     pub fn weather_asked(&mut self) {
         if self.weather.is_none() {
@@ -325,7 +332,7 @@ impl Scene {
         }
         if more {
             let ry = y + 3.0 + shown as f32 * row;
-            let words = format!("+{} more · Tools › Activities on the dial", self.activities.len() - shown);
+            let words = format!("+{} more · Tools › Activities", self.activities.len() - shown);
             g.left(&words, &g.fonts.tiny, rect(tx, ry, right - tx, row), tk.soft, a);
         }
     }

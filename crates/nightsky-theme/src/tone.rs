@@ -103,6 +103,7 @@ mod tests {
         for pack in builtins() {
             for from in &pack.modes {
                 let base = resolve(&pack.id, &[], *from).0;
+                assert_eq!(base.mode(), *from, "{}: its own stays as it was drawn", pack.id);
                 for to in [Mode::Dark, Mode::Light] {
                     let turned = base.turned(to);
                     assert_eq!(turned.mode(), to, "{} {to:?}", pack.id);

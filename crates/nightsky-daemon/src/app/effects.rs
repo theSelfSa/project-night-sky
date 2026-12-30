@@ -33,7 +33,6 @@ impl App {
         let mut did: Option<(String, String)> = None;
         // A wheel that closed by choosing fires its item at the island; a cancel just shuts.
         let chose = effects.contains(&Effect::WheelChose);
-        let wheel_closed = super::context::touches_wheel(&effects);
         let tracing = self.listened_to("trace");
         for effect in effects {
             if tracing {
@@ -99,7 +98,6 @@ impl App {
                     self.island.show(Show::WheelEnd { chosen: chose });
                 }
                 Effect::WheelChose => {}
-                Effect::Placed(place) => self.context_placed(place),
                 Effect::ListWanted { name, title } => {
                     if !locked() {
                         self.open_list(&name, &title);
@@ -173,9 +171,6 @@ impl App {
             if let Err(e) = paths::save_typing(&memory) {
                 log::warn(format!("typing: {e}"));
             }
-        }
-        if wheel_closed {
-            self.context_tidy();
         }
         self.sync_feel();
         self.sync_aim();

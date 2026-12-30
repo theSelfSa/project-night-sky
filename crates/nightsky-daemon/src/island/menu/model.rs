@@ -35,6 +35,14 @@ pub struct Line {
     pub mark: Mark,
     /// It can't be chosen now.
     pub off: bool,
+    /// Why not, said in its place.
+    pub why: &'static str,
+    /// How many there are behind it, when that says something.
+    pub count: u32,
+    /// It takes something away.
+    pub care: bool,
+    /// What happens if nothing else is chosen.
+    pub main: bool,
     /// The lines behind it; none yet while they're still being read.
     pub sub: Option<Vec<Line>>,
 }
@@ -81,6 +89,27 @@ impl Line {
 
     pub fn off(mut self, off: bool) -> Self {
         self.off = off;
+        self
+    }
+
+    /// It can't be chosen now, and why.
+    pub fn not_now(mut self, why: &'static str) -> Self {
+        (self.off, self.why) = (true, why);
+        self
+    }
+
+    pub fn count(mut self, n: usize) -> Self {
+        self.count = n as u32;
+        self
+    }
+
+    pub fn careful(mut self) -> Self {
+        self.care = true;
+        self
+    }
+
+    pub fn main(mut self, main: bool) -> Self {
+        self.main = main;
         self
     }
 
@@ -246,6 +275,12 @@ impl Model {
         if shut { Did::Shut } else { Did::Moved }
     }
 
+    /// The pointer is on nothing: the highlight on the last card goes.
+    pub(crate) fn unpoint(&mut self) -> Did {
+        let card = self.last();
+        if self.at[card].take().is_some() { Did::Moved } else { Did::Nothing }
+    }
+
     /// Opens what's behind the highlighted line; `first` puts the highlight on
     /// the first line there (the keys and the dial, not the pointer).
     pub(crate) fn open(&mut self, card: usize, first: bool) -> Did {
@@ -321,38 +356,50 @@ impl Model {
         !self.typed.is_empty() && self.typed_at.is_some_and(|at| now.saturating_duration_since(at) <= TYPING)
     }
 
-    /// The lines behind `line` have been read. Returns whether they're on show.
-    pub(crate) fn fill(&mut self, line: u32, mut lines: Vec<Line>) -> bool {
-        tidy(&mut lines);
-        let Some(found) = find(&mut self.root, line) else { return false };
-        found.sub = Some(lines);
-        let open = (1..self.at.len()).any(|card| self.highlight(card - 1).and_then(|i| self.lines(card - 1).get(i)).is_some_and(|l| l.id == line));
-        // Opened by a key before its lines were there: the highlight goes in.
+    /// Lines changed under the highlight: one that's on nothing any more goes,
+    /// and so does a list that turned out not to be there.
+    fn settle(&mut self) {
+        if let Some(card) = (1..self.at.len()).find(|&card| self.highlight(card - 1).and_then(|i| self.lines(card - 1).get(i)).is_none_or(|l| l.sub.is_none())) {
+            self.at.truncate(card);
+        }
         if let Some(card) = (1..self.at.len()).find(|&card| self.at[card].is_some_and(|i| i >= self.lines(card).len())) {
             self.at.truncate(card + 1);
             self.at[card] = None;
         }
-        open
+    }
+
+    /// More is known of a line: the new one takes its place, with the picture
+    /// it had if it brings none.
+    pub(crate) fn put_line(&mut self, mut line: Line) {
+        if let Some(sub) = &mut line.sub {
+            tidy(sub);
+        }
+        each(&mut self.root, line.id, &mut |l| {
+            let icon = l.icon.take();
+            *l = line.clone();
+            l.icon = l.icon.take().or(icon);
+        });
+        self.settle();
     }
 
     pub(crate) fn set_icon(&mut self, line: u32, art: Arc<Art>) -> bool {
-        find(&mut self.root, line).map(|l| l.icon = Some(Icon::Art(art))).is_some()
+        each(&mut self.root, line, &mut |l| l.icon = Some(Icon::Art(art.clone())))
     }
 }
 
-fn find(lines: &mut [Line], id: u32) -> Option<&mut Line> {
-    if id == 0 {
-        return None;
-    }
-    for l in lines {
+/// Every line with this number: the same one may be on two lists. False if
+/// there's none.
+fn each(lines: &mut [Line], id: u32, f: &mut impl FnMut(&mut Line)) -> bool {
+    let mut any = false;
+    for l in lines.iter_mut().filter(|_| id != 0) {
         if l.id == id {
-            return Some(l);
-        }
-        if let Some(found) = l.sub.as_mut().and_then(|s| find(s, id)) {
-            return Some(found);
+            f(l);
+            any = true;
+        } else if let Some(sub) = &mut l.sub {
+            any |= each(sub, id, f);
         }
     }
-    None
+    any
 }
 
 #[cfg(test)]
@@ -480,7 +527,8 @@ mod tests {
         m.point(0, 0);
         assert_eq!(m.open(0, true), Did::Opened);
         assert!(m.lines(1).is_empty() && m.highlight(1).is_none());
-        assert!(m.fill(1, vec![Line::separator(), Line::new(11, "Desktop"), Line::new(12, "Mail")]));
+        let to = |lines| Line::new(1, "Send to").behind(lines);
+        m.put_line(to(vec![Line::separator(), Line::new(11, "Desktop"), Line::new(12, "Mail")]));
         assert_eq!(m.lines(1).len(), 2);
         m.step(true, false);
         assert_eq!(m.choose(), Did::Chose(11));
@@ -489,9 +537,24 @@ mod tests {
         assert!(!m.set_icon(99, art.clone()) && !m.set_icon(0, art));
         // Filled again with fewer lines: the highlight doesn't hang past the end.
         m.step(true, false);
-        assert!(m.fill(1, vec![Line::new(13, "Only")]));
-        assert_eq!(m.highlight(1), None);
-        assert!(!m.fill(77, Vec::new()));
+        m.put_line(to(vec![Line::new(13, "Only")]));
+        assert_eq!((m.depth(), m.highlight(1)), (2, None));
+        m.put_line(Line::new(77, "Nowhere"));
+        // There was nothing to list after all: it closes.
+        m.put_line(Line::new(1, "Send to").not_now("Nowhere to"));
+        assert_eq!((m.depth(), m.highlight(0)), (1, Some(0)));
+    }
+
+    #[test]
+    fn a_line_on_two_lists_gets_its_picture_on_both() {
+        let zip = || Line::new(9, "Zip");
+        let mut m = Model::new(vec![Line::new(1, "Apps").behind(vec![zip()]), Line::new(2, "More").behind(vec![zip()])]);
+        assert!(m.set_icon(9, Arc::new(Art { pixels: vec![0; 4], width: 1, height: 1 })));
+        assert!((0..2).all(|i| m.lines(0)[i].sub.as_ref().unwrap()[0].icon.is_some()));
+        // And an option keeps its own through a change that brings none.
+        m.set_icon(1, Arc::new(Art { pixels: vec![0; 4], width: 1, height: 1 }));
+        m.put_line(Line::new(1, "Apps").count(3));
+        assert!(m.lines(0)[0].icon.is_some() && m.lines(0)[0].count == 3);
     }
 
     #[test]

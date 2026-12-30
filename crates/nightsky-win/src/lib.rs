@@ -23,6 +23,7 @@ pub mod desktops;
 pub mod dock;
 pub mod drag_out;
 pub mod drop;
+pub mod drop_menu;
 pub mod effects;
 pub mod brightness;
 pub mod corner;

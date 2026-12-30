@@ -14,6 +14,7 @@ fn kind_name(kind: Kind) -> &'static str {
         Kind::Form => "form",
         Kind::Switch => "switcher style",
         Kind::Start => "start style",
+        Kind::Menu => "menu form",
         Kind::Pointer => "pointer design",
         Kind::Motion => "motion",
         Kind::Atmosphere => "atmosphere",

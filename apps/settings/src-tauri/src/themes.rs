@@ -67,6 +67,7 @@ fn entry(pack: &Pack, all: &[Pack], mode: Mode, builtin: bool, json_text: Option
         "modes": pack.modes.iter().map(|m| mode_name(*m)).collect::<Vec<_>>(),
         "accent": accent,
         "values": drawn(&theme),
+        "both": if pack.modes.len() > 1 { json!({ "light": drawn(&resolve(&pack.id, all, Mode::Light).0), "dark": drawn(&resolve(&pack.id, all, Mode::Dark).0) }) } else { Value::Null },
         "json": json_text,
         "problems": problems_json(&[problems, &more].concat()),
         "unread": readability(&theme).iter().filter(|r| !r.passes()).count(),

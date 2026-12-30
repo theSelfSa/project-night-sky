@@ -13,8 +13,7 @@ pub(super) fn fetch_weather(island: Island, city: String) {
 }
 
 fn weather(city: &str) -> Option<Weather> {
-    let path = format!("/{}?format=j1", city.replace(' ', "+"));
-    let body = nightsky_win::http::get("wttr.in", &path)?;
+    let body = nightsky_win::http::get("wttr.in", &crate::desk::sky::path_for(city))?;
     let v = serde_json::from_slice::<serde_json::Value>(&body).ok()?;
     let now = &v["current_condition"][0];
     let num = |x: &serde_json::Value| x.as_str().and_then(|s| s.parse::<i32>().ok());

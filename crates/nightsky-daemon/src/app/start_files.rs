@@ -50,8 +50,29 @@ pub(super) struct OnDisk {
 
 /// What came back, with the number of the question.
 pub(super) enum Came {
-    Files(u64, Vec<OnDisk>),
+    /// The last: no files are known yet, and what for.
+    Files(u64, Vec<OnDisk>, Option<Waits>),
     Folder(u64, Vec<Hit>),
+}
+
+/// Why there are no files to find yet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Waits {
+    /// The drives are being gone through for the first time.
+    First,
+    /// They aren't while the battery is being saved.
+    Battery,
+}
+
+impl Waits {
+    /// Its row, last before the web: file search isn't broken, only early.
+    fn row(self) -> Hit {
+        let says = match self {
+            Self::First => "They show here in a few minutes",
+            Self::Battery => "It goes on once energy saver is off",
+        };
+        Hit { kind: Kind::Action, title: "Still learning your files".into(), subtitle: says.into(), target: format!("{}nightsky:settings", super::start_sources::ACTION), quality: None, act: Act::Entry(usize::MAX) }
+    }
 }
 
 enum Ask {
@@ -243,7 +264,12 @@ fn heard(line: &str) -> Option<Came> {
     match v["said"].as_str()? {
         "found" => {
             let list = v["list"].as_array()?.iter().filter_map(|f| Some(OnDisk { path: f[0].as_str()?.into(), folder: f[1].as_bool()?, score: f[2].as_u64()? as u32 })).collect();
-            Some(Came::Files(v["id"].as_u64()?, list))
+            let waits = match v["waits"].as_str() {
+                Some("battery") => Some(Waits::Battery),
+                Some(_) => Some(Waits::First),
+                None => None,
+            };
+            Some(Came::Files(v["id"].as_u64()?, list, waits))
         }
         "ready" => {
             if let Some(n) = v["count"].as_u64() {
@@ -341,7 +367,7 @@ impl App {
     /// The finder answered, or a folder was listed.
     pub(super) fn on_files(&mut self, came: Came) {
         let p = &mut self.start_page;
-        let (Came::Files(id, _) | Came::Folder(id, _)) = &came;
+        let (Came::Files(id, ..) | Came::Folder(id, _)) = &came;
         // Something else has been typed since.
         if *id != p.files.id || !p.open {
             return;
@@ -349,8 +375,11 @@ impl App {
         let line = p.files.line.clone();
         let all = match came {
             Came::Folder(_, hits) => hits,
-            Came::Files(_, found) => {
-                let found = hits(found, p.uses.get_or_insert_default(), crate::now::unix(), &home());
+            Came::Files(_, found, waits) => {
+                let mut found = hits(found, p.uses.get_or_insert_default(), crate::now::unix(), &home());
+                if let Some(waits) = waits.filter(|_| found.is_empty()) {
+                    found.push(waits.row());
+                }
                 // The same as shown: nothing to draw again.
                 if p.files.shown == found {
                     return;

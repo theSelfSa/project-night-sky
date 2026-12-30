@@ -214,7 +214,7 @@ pub fn forget_in(dir: &Path, key: &str) -> std::io::Result<bool> {
 }
 
 /// Premultiplied BGRA to straight.
-fn straight(px: &[u8]) -> Vec<u8> {
+pub(crate) fn straight(px: &[u8]) -> Vec<u8> {
     let mut out = px.to_vec();
     for p in out.chunks_exact_mut(4) {
         let a = u16::from(p[3]);

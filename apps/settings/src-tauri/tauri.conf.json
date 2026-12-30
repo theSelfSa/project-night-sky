@@ -17,8 +17,9 @@
         "title": "Project Night Sky",
         "width": 1200,
         "height": 780,
-        "minWidth": 1000,
-        "minHeight": 660,
+        "minWidth": 860,
+        "minHeight": 480,
+        "preventOverflow": true,
         "center": true,
         "decorations": false,
         "visible": false,
@@ -92,6 +93,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEFBMUY1N0YxRTU3QjZGNUUKUldSZWIzdmw4VmNmcWdpVjJrRW92ajg1K3RJTnh5TUxudDRtU0pSMXhvRXZ5USsrMlUwUzcrVEkK",
       "endpoints": ["https://github.com/theSelfSa/project-night-sky/releases/latest/download/latest.json"],
+      "requireSignedVersion": true,
       "windows": { "installMode": "passive" }
     }
   }

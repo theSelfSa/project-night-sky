@@ -67,6 +67,9 @@ fn folders(launch: &LaunchSettings) -> Vec<PathBuf> {
         .and_then(|c| Path::new(&c).parent().map(Path::to_path_buf))
         // A Wallpaper Engine item (`we:<id>`) is in no folder.
         .filter(|f| !f.as_os_str().is_empty())
+        // One picture chosen from Downloads doesn't make all that's there, private
+        // ones too, wallpapers.
+        .filter(|f| !nightsky_win::shell::is_catch_all(f))
         // Nor is Windows' own wallpapers' folder one of yours.
         .filter(|f| !crate::everyday::folder::is_windows_own(f))
         // Windows' own cached copy lives in its theme folder; that is no folder of yours.
@@ -80,6 +83,11 @@ fn folders(launch: &LaunchSettings) -> Vec<PathBuf> {
 pub fn wallpaper_folders(launch: &LaunchSettings) -> Vec<PathBuf> {
     let own = crate::paths::local_dir().to_string_lossy().to_lowercase();
     folders(launch).into_iter().filter(|f| !f.to_string_lossy().to_lowercase().starts_with(&own)).collect()
+}
+
+/// Whether any wallpaper folder was chosen.
+pub fn wallpapers_chosen(launch: &LaunchSettings, sources: &nightsky_engine::wall_config::WallpaperSources) -> bool {
+    !launch.wallpapers.is_empty() || !sources.folders.is_empty()
 }
 
 /// Every wallpaper folder, in the order rotation reads them, with whether

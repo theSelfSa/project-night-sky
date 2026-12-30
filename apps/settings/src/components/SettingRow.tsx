@@ -5,11 +5,12 @@ import { Dynamic } from 'solid-js/web'
 import { For, Match, Show, Switch, createMemo, createSignal, createUniqueId, type JSX } from 'solid-js'
 import { saidOf } from '../history'
 import { nameOf, pageOf, round, setting, valueWords, type Setting } from '../list'
-import { tryLook } from '../look'
+import { saveLook } from '../look'
+import { nameOfTheme, ownOf, partOfStyle, themeOf } from '../own'
 import { partOf } from '../parts'
 import { change, get, hasDial, heldBy, isChanged, keysOf, model, offWith, putBack, setBuiltin, takeModel, usual, waiting, type Waiting } from '../store'
 import { AimField, AppsField, Caps, Choice, ColourField, FoldersField, NumberField, SecretBox, Slider } from './fields'
-import { RowWords, TextBox, Toggle } from './ui'
+import { RowWords, TextBox, Toggle, say } from './ui'
 
 /** The theme's name, for what comes from it. */
 export const themeName = () => {
@@ -40,7 +41,7 @@ export function Control(props: { s: Setting }): JSX.Element {
   const set = (v: unknown) => {
     if (s.look) {
       const key = s.id.split('.').pop()!
-      void tryLook(saidOf(s, v), { [key]: v === '' ? null : v } as any, takeModel)
+      void saveLook(saidOf(s, v), { [key]: v === '' ? null : v } as any, takeModel).catch((e) => say(String(e), true))
     } else void change(s.id, v)
   }
   const scale = s.scale ?? 1
@@ -90,6 +91,7 @@ export function SettingRow(props: { s: Setting; alone?: boolean; children?: JSX.
   // One of Windows' own keys, left to Windows, says what it does there.
   const help = () => (s.windows && !get(s.id) ? s.windows : s.about)
   const mine = () => s.theme && !!get(s.id)
+  const part = partOfStyle(s.id)
   const Body = () => (
     <RowWords.Provider value={words}>
       <fieldset class="ctl-box" disabled={!!why()}>{props.children ?? <Control s={s} />}</fieldset>
@@ -107,7 +109,7 @@ export function SettingRow(props: { s: Setting; alone?: boolean; children?: JSX.
           </div>
         </Show>
       </div>
-      <Show when={s.theme}><span class="from">{mine() ? 'Your choice' : `From ${themeName()}`}</span></Show>
+      <Show when={s.theme}><span class="from">{mine() ? 'Your choice' : `From ${part && ownOf(part) ? nameOfTheme(themeOf(part)) : themeName()}`}</span></Show>
       <Show when={s.caps && s.ui !== 'BuiltIn'}><Caps keys={s.caps!} /></Show>
       <Body />
     </div>

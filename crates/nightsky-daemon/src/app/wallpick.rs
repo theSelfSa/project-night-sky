@@ -148,9 +148,9 @@ fn first_list(files: &[WallItem], library: Option<&[WallItem]>, stand_in: Option
     out
 }
 
-/// Lively's library, as items `lively:<id>`, when Lively is installed.
+/// Lively's library, as items `lively:<id>`, while Lively runs: it shows them.
 fn lively_items() -> Vec<WallItem> {
-    if crate::wallpaper::lively::find_exe().is_none() {
+    if crate::wallpaper::lively::find_exe().is_none() || !crate::wallpaper::lively::running() {
         return Vec::new();
     }
     crate::wallpaper::lively::library()
@@ -245,6 +245,7 @@ impl App {
         let opening = WallOpening { screen, current, style, transitions, moving, close_after: config.wallpaper.close_after_choosing, hold };
         self.island.show(Show::WallPick(WallShow::Open(Box::new(opening))));
         let (folders, island) = (crate::launch::every_wallpaper_folder(&config.launch, &config.wallpaper_sources), self.island.clone());
+        let chosen = crate::launch::wallpapers_chosen(&config.launch, &config.wallpaper_sources);
         // Wallpaper Engine's items are there to choose while it runs.
         let asker = self.wall_sources.service.as_ref().filter(|_| engine_on).map(crate::wallpaper::Service::asker);
         let everyday = self.everyday.service.as_ref().map(crate::everyday::Service::asker);
@@ -280,8 +281,8 @@ impl App {
             }
             items.extend(online());
             // No folder of yours and no Wallpaper Engine: pictures there are anyway.
-            if items.is_empty() && library.is_none() {
-                items.extend(crate::everyday::folder::spare().iter().map(|p| item(p, WallSource::Folders)));
+            if library.is_none() {
+                fill(&mut items, chosen);
             }
             // The answers are normally there by now: the first list is then
             // the whole one, with nothing hidden flashing past.
@@ -293,6 +294,10 @@ impl App {
                 island.show(Show::WallPick(picker_sets(v)));
             }
             let known = library.as_ref().and_then(|(v, _)| v.as_ref()).map(engine_items);
+            // It runs, with nothing in it yet.
+            if known.as_ref().is_some_and(Vec::is_empty) {
+                fill(&mut items, chosen);
+            }
             // Wallpaper Engine's late: its item in use has its card already.
             let stand_in = if known.is_none() && library.is_some() { in_use.as_deref().and_then(|c| stand_in(c, &engine_settings)) } else { None };
             island.show(Show::WallPick(WallShow::Items(first_list(&items, known.as_deref(), stand_in.clone()))));
@@ -314,6 +319,9 @@ impl App {
             let mut changed = !lively.is_empty() || (late && engine.as_ref().is_some_and(|e| !e.is_empty() || stand_in.is_some()));
             // Never answered: the one in use keeps its card.
             let engine = engine.unwrap_or_else(|| stand_in.into_iter().collect());
+            if late && engine.is_empty() {
+                changed |= fill(&mut items, chosen);
+            }
             if late {
                 pose(&engine, in_use.as_deref(), &island);
             }
@@ -447,6 +455,17 @@ impl App {
         }
     }
 
+    /// Lively's wallpaper on the screens changing goes under the change: at
+    /// rest it would lie over the one just chosen.
+    fn lively_goes(&self, shown: &[crate::wall::Shown]) {
+        let Some(service) = self.wall_sources.service.as_ref().filter(|_| !shown.is_empty() && crate::wallpaper::lively::find_exe().is_some()) else { return };
+        let all = shown.len() >= nightsky_win::wallpaper::monitors().len();
+        let screens = if all { vec![None] } else { shown.iter().map(|s| Some(s.screen.clone())).collect() };
+        for screen in screens {
+            service.ask(Ask::LivelyClose { screen, reply: Box::new(|_| {}) });
+        }
+    }
+
     /// A change everyday use decided on, to Wallpaper Engine or Lively: it
     /// goes the way the picker's own does.
     pub(super) fn wall_pick_live_from_everyday(&mut self, path: &str, screens: Option<Vec<String>>) {
@@ -457,6 +476,7 @@ impl App {
     pub(super) fn on_wall(&mut self, says: crate::wall::Says) {
         match says {
             crate::wall::Says::Started { seconds, main, path, shown, .. } => {
+                self.lively_goes(&shown);
                 self.island.show(Show::WallPick(WallShow::Changing { seconds }));
                 // The widgets ride the change, reading the new picture now.
                 self.desk.started(seconds, path, shown);
@@ -465,7 +485,7 @@ impl App {
                 let look = crate::vibe::look(self.engine.config());
                 if main && look.follows_wallpaper() {
                     let after = (seconds * 1000.0 - LOOK_BEFORE_MS).clamp(0.0, 10_000.0) as u32;
-                    self.island.show(Show::LookTurns { to: crate::paths::theme(self.engine.config()), after, ms: LOOK_MS });
+                    self.island.show(Show::LookTurns { to: Box::new(crate::paths::looks(self.engine.config())), after, ms: LOOK_MS });
                 }
             }
             crate::wall::Says::Landed { id, path } => {
@@ -494,6 +514,19 @@ impl App {
             }
         }
     }
+}
+
+/// Adds the pictures there are on this PC anyway, when `items` leaves nothing to
+/// choose between ([`crate::everyday::folder::wants_spare`]). True when it did.
+fn fill(items: &mut Vec<WallItem>, chosen: bool) -> bool {
+    if !crate::everyday::folder::wants_spare(items.len(), chosen) {
+        return false;
+    }
+    let had = items.first().map(|i| i.path.clone());
+    let more = crate::everyday::folder::spare();
+    let before = items.len();
+    items.extend(more.iter().map(|p| item(p, WallSource::Folders)).filter(|i| had.as_deref().is_none_or(|h| !crate::everyday::library::same(h, &i.path))));
+    items.len() > before
 }
 
 #[cfg(test)]

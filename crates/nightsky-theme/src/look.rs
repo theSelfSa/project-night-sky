@@ -69,7 +69,7 @@ pub struct Look<'a> {
     /// Every colour follows the source, not only the accent.
     pub all: bool,
     /// Any theme goes as light or dark as asked, even one that comes only the
-    /// other way: for a look that goes light and dark with the wallpaper.
+    /// other way: for Dark, Light, and light and dark with the wallpaper.
     pub turn: bool,
 }
 
@@ -117,6 +117,16 @@ pub fn draw(look: Look, mine: &[Pack], mode: Mode, colour: impl Fn(Source) -> Op
         theme = theme.settled();
     }
     (theme, problems)
+}
+
+impl Theme {
+    /// The same in another font: its words and its titles. Numbers and kanji
+    /// keep the ones they line up in.
+    pub fn lettered(mut self, font: &str) -> Self {
+        self.font_ui = font.into();
+        self.font_display = font.into();
+        self
+    }
 }
 
 #[cfg(test)]

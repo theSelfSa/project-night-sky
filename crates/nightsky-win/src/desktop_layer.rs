@@ -136,6 +136,10 @@ pub enum Note {
 pub const STALL_MS: u64 = 250;
 /// How often the watch thread pings while windows exist.
 const PING_MS: u64 = 100;
+/// The same once nothing has been asked of the desktop for `SETTLED`: a still
+/// desktop has nothing to get stuck on, and ten looks a second add up.
+const REST_PING_MS: u64 = 1000;
+const SETTLED: Duration = Duration::from_secs(5);
 /// How often the window thread looks for a desktop after losing it.
 const SEARCH_MS: u32 = 50;
 /// How long it looks before giving up until `TaskbarCreated`.
@@ -912,6 +916,7 @@ fn under_widgets(parent: HWND, defview: HWND) -> HWND {
 fn watch_thread(shared: Arc<Shared>, rx: Receiver<Job>) {
     let mut seq: u64 = 0;
     let mut sent_at: Option<Instant> = None;
+    let mut asked = Instant::now();
     loop {
         if shared.quit.load(Ordering::Acquire) {
             return;
@@ -919,7 +924,8 @@ fn watch_thread(shared: Arc<Shared>, rx: Receiver<Job>) {
         // Pings only while windows exist: nothing ticks at rest.
         let live = shared.live.load(Ordering::Acquire) > 0;
         let job = if live {
-            match rx.recv_timeout(Duration::from_millis(PING_MS)) {
+            let quick = asked.elapsed() < SETTLED || shared.stalled.load(Ordering::Acquire);
+            match rx.recv_timeout(Duration::from_millis(if quick { PING_MS } else { REST_PING_MS })) {
                 Ok(j) => Some(j),
                 Err(RecvTimeoutError::Timeout) => None,
                 Err(RecvTimeoutError::Disconnected) => return,
@@ -931,6 +937,9 @@ fn watch_thread(shared: Arc<Shared>, rx: Receiver<Job>) {
                 Err(_) => return,
             }
         };
+        if job.is_some() {
+            asked = Instant::now();
+        }
         match job {
             Some(Job::Prepare(progman)) => {
                 let mut result = 0usize;

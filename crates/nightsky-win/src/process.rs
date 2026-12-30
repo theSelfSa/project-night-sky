@@ -230,6 +230,26 @@ pub fn user() -> Option<String> {
     Some(String::from_utf16_lossy(&name[..len as usize]))
 }
 
+/// Whether your account is one of this PC's administrators, held back or not:
+/// only those can run something as administrator that is still theirs.
+pub fn administrator() -> bool {
+    use windows::Win32::Foundation::HANDLE;
+    use windows::Win32::Security::{GetTokenInformation, TOKEN_ELEVATION_TYPE, TOKEN_QUERY, TokenElevationType, TokenElevationTypeDefault};
+    use windows::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+    let (mut kind, mut size, mut token) = (TOKEN_ELEVATION_TYPE::default(), 0u32, HANDLE::default());
+    // SAFETY: our own token, closed here; the buffer and its size go together.
+    unsafe {
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token).is_err() {
+            return true;
+        }
+        let read = GetTokenInformation(token, TokenElevationType, Some((&mut kind as *mut TOKEN_ELEVATION_TYPE).cast()), size_of::<TOKEN_ELEVATION_TYPE>() as u32, &mut size);
+        let _ = CloseHandle(token);
+        // A split token is an administrator's. With one token only, it has the
+        // rights already or the account never will.
+        read.is_err() || kind != TokenElevationTypeDefault || windows::Win32::UI::Shell::IsUserAnAdmin().as_bool()
+    }
+}
+
 /// Your account's SID as text, `S-1-5-21-…`, from this process's own token.
 pub fn user_sid() -> Option<String> {
     use windows::Win32::Foundation::{HANDLE, HLOCAL, LocalFree};

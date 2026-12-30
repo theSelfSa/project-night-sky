@@ -136,6 +136,40 @@ pub fn pictures() -> Option<std::path::PathBuf> {
     known_folder(&windows::Win32::UI::Shell::FOLDERID_Pictures)
 }
 
+/// Shows a file in its folder, picked out. Asked of Windows itself: a path with
+/// a space or a comma in it, given to `explorer.exe /select,`, opens Documents.
+pub fn show_in_folder(path: &str) {
+    use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoTaskMemFree, CoUninitialize};
+    use windows::Win32::UI::Shell::{Common::ITEMIDLIST, SHOpenFolderAndSelectItems, SHParseDisplayName};
+    let path = path.replace('/', "\\");
+    let aside = std::thread::Builder::new().name("nightsky-folder".into()).spawn(move || {
+        let mut item: *mut ITEMIDLIST = std::ptr::null_mut();
+        // SAFETY: COM for this short thread; the item is Windows' own, freed once shown.
+        unsafe {
+            let com = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
+            if SHParseDisplayName(&windows::core::HSTRING::from(path.as_str()), None, &mut item, 0, None).is_ok() {
+                let _ = SHOpenFolderAndSelectItems(item, None, 0);
+                CoTaskMemFree(Some(item.cast()));
+            }
+            if com {
+                CoUninitialize();
+            }
+        }
+    });
+    drop(aside);
+}
+
+/// Whether files of every kind gather in `folder`: your user folder, Desktop,
+/// Downloads, Documents, Pictures itself, screenshots, the camera's, the
+/// temporary folder, or a drive's root. Wherever you moved them.
+pub fn is_catch_all(folder: &std::path::Path) -> bool {
+    use windows::Win32::UI::Shell as s;
+    let key = |p: &std::path::Path| p.to_string_lossy().replace('/', "\\").trim_end_matches('\\').to_lowercase();
+    let known = [s::FOLDERID_Profile, s::FOLDERID_Desktop, s::FOLDERID_Downloads, s::FOLDERID_Documents, s::FOLDERID_Pictures, s::FOLDERID_Screenshots, s::FOLDERID_CameraRoll];
+    let this = key(folder);
+    folder.parent().is_none() || known.iter().filter_map(known_folder).chain([std::env::temp_dir()]).any(|k| key(&k) == this)
+}
+
 /// Opens `target`, passing `args` (e.g. `notepad.exe` with a file path).
 pub fn open_with(target: &str, args: Option<&str>) -> bool {
     let file = HSTRING::from(target);
@@ -174,5 +208,20 @@ impl Wide for std::ffi::OsStr {
     fn encode_wide_lossy(&self) -> Vec<u16> {
         use std::os::windows::ffi::OsStrExt;
         self.encode_wide().collect()
+    }
+}
+
+#[cfg(test)]
+mod folder_tests {
+    use super::*;
+
+    /// Wherever they are on this PC: a picture lying there says nothing of the rest.
+    #[test]
+    fn downloads_and_the_like_are_catch_alls_and_a_folder_in_them_is_not() {
+        let downloads = downloads_folder().unwrap();
+        assert!(is_catch_all(&downloads) && !is_catch_all(&downloads.join("Wallpapers")));
+        assert!(is_catch_all(std::path::Path::new(&(downloads.display().to_string().to_uppercase() + "\\"))), "however it's written");
+        assert!(is_catch_all(&pictures().unwrap()) && is_catch_all(std::path::Path::new("D:\\")));
+        assert!(!is_catch_all(std::path::Path::new("D:\\Wallpapers")));
     }
 }

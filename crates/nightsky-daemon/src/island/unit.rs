@@ -915,7 +915,7 @@ impl Unit {
 
     /// A reference number in the bezel beside each control, as a console has.
     fn codes(&self, d: &Draw, a: f32) {
-        for (i, item) in self.items().enumerate().filter(|(_, item)| !item.empty) {
+        for (i, item) in self.items().enumerate() {
             let number = item.label.bytes().fold(i as u32 * 131 + 47, |n, b| (n * 31 + u32::from(b)) % 9973);
             let deg = slot_angle(i, self.slots());
             let (x, y) = at((BEZEL_IN + BEZEL_OUT) / 2.0 + 1.0, deg);
@@ -1033,7 +1033,7 @@ impl Unit {
         // The press: the plate rams out as a Detent, flashing and burning as light.
         let since = real_ms(t);
         // A place with nothing in it is a gap: the others stay where they are.
-        for (i, item) in self.items().enumerate().filter(|(_, item)| !item.empty) {
+        for (i, item) in self.items().enumerate() {
             let (slide, pa) = self.arrival(i, slots, t, a);
             if pa <= 0.01 {
                 continue;
@@ -1914,43 +1914,6 @@ mod tests {
             s.apply(Show::WheelEnd { chosen: false }, t6);
             let frames = run_in(&mut stage, &mut s, t6, 240, &close_mark, iris_area);
             strips::save(&dir, &format!("wheel-{id}-close-iris-every8ms-x3.png"), &frames, (eye, eye), 8, 240.0, 3, bright);
-        }
-    }
-
-    /// The wheel for files with a place empty, and one with the rest of its pictures.
-    #[test]
-    #[ignore = "draws to pictures for a look (needs NIGHTSKY_SHOTS)"]
-    fn the_files_wheel_for_a_look() {
-        use crate::island::Show;
-        use crate::island::gfx::{Offscreen, in_our_fonts};
-        use crate::island::scene::Scene;
-        let Ok(dir) = std::env::var("NIGHTSKY_SHOTS") else { return };
-        std::mem::forget(crate::island::gfx::dispatcher_queue());
-        let dir = std::path::PathBuf::from(dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let (w, h) = (1400u32, 900u32);
-        let item = |(label, icon): &(&str, &str)| WheelItem { label: (*label).into(), icon: (*icon).into(), enabled: *label != "Paste", empty: label.is_empty(), ..Default::default() };
-        let files = [("Open", "open"), ("Copy", "copy"), ("Paste", "paste"), ("More", "more"), ("Delete", "bin"), ("Cut", "cut"), ("Rename", "rename")];
-        let space = [("New", "add"), ("Paste", "paste"), ("View", "view"), ("More", "more"), ("Sort by", "sort"), ("Terminal", "terminal"), ("Copy path", "link")];
-        let drive = [("Open", "open"), ("Eject", "eject"), ("Properties", "info"), ("More", "more"), ("Disk cleanup", "cleanup"), ("Copy path", "link"), ("", "")];
-        for (id, mode) in [("graphite", nightsky_theme::Mode::Dark), ("washi", nightsky_theme::Mode::Light)] {
-            let theme = Arc::new(in_our_fonts(nightsky_theme::resolve_for(id, &[], mode).0));
-            for (name, items, at) in [("files", &files, 1), ("space", &space, 0), ("drive", &drive, 1)] {
-                let mut stage = Offscreen::new(w, h, 1.0).unwrap();
-                stage.set_theme(theme.clone());
-                let mut s = Scene::new();
-                s.set_form(&theme);
-                s.draw_whole();
-                let t0 = Instant::now();
-                s.apply(Show::Wheel(WheelView { title: "1 file".into(), items: items.iter().map(item).collect(), index: Some(at), sticky: true, ..Default::default() }), t0);
-                let mut t = t0;
-                for _ in 0..250 {
-                    t += Duration::from_millis(8);
-                    s.step(0.008, t);
-                }
-                let px = stage.render(|g| s.draw_wheel(g, t, 1.0, (0, 0))).unwrap();
-                nightsky_win::image::save_png(&dir.join(format!("files-wheel-{name}-{id}.png")), &px, w, h).unwrap();
-            }
         }
     }
 

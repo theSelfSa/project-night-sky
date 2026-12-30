@@ -87,8 +87,17 @@ pub fn install(exe: &Path, at_logon: bool) -> Result<(), String> {
     made.map(|_| ())
 }
 
+/// Whether you have the task. Its name is the whole PC's: one another account
+/// made isn't yours to start or change.
 pub fn exists() -> bool {
-    schtasks(&["/Query", "/TN", NAME]).is_ok()
+    schtasks(&["/Query", "/TN", NAME, "/XML"]).is_ok_and(|xml| crate::process::user_sid().is_none_or(|me| !someone_elses(&xml, &me)))
+}
+
+/// Whether the task runs as an account other than `me`. Windows gives accounts
+/// back as SIDs; one it left as a name is taken as yours.
+fn someone_elses(xml: &str, me: &str) -> bool {
+    let who = xml.split_once("<Principal ").and_then(|(_, rest)| rest.split_once("<UserId>")).and_then(|(_, rest)| rest.split_once("</UserId>")).map(|(who, _)| who.trim());
+    who.is_some_and(|who| who.starts_with("S-1-") && !who.eq_ignore_ascii_case(me))
 }
 
 /// True if the task starts Project Night Sky when you sign in.
@@ -158,6 +167,16 @@ mod tests {
         let text = xml("u", Path::new(r"C:\A&B\nightskyd.exe"), false);
         assert_eq!(command_in(&text), Some(PathBuf::from(r"C:\A&B\nightskyd.exe")));
         assert_eq!(command_in("<Task></Task>"), None);
+    }
+
+    #[test]
+    fn a_task_another_account_made_isnt_yours() {
+        let of = |who: &str| xml(who, Path::new("c"), true);
+        let me = "S-1-5-21-1-2-3-1001";
+        assert!(!someone_elses(&of(me), me));
+        assert!(someone_elses(&of("S-1-5-21-1-2-3-1002"), me));
+        assert!(!someone_elses(&of("PC\\robin"), me), "a name is taken as yours");
+        assert!(!someone_elses("", me));
     }
 
     #[test]

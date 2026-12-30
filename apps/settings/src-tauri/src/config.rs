@@ -98,6 +98,17 @@ fn last_good(previous: &Path, backups: &Path) -> Option<String> {
     copies.filter_map(|f| fs::read_to_string(f).ok()).find(|text| Config::parse(text).is_ok())
 }
 
+/// Settings as they came. Whether there's a dial isn't a matter of taste: it
+/// stays as it was in `before`.
+pub fn fresh(before: &str) -> DocumentMut {
+    let mut doc = DocumentMut::new();
+    if let Some(dial) = before.parse::<DocumentMut>().ok().and_then(|d| d.get("controls")?.get("dial")?.as_bool()) {
+        doc["controls"] = toml_edit::table();
+        doc["controls"]["dial"] = toml_edit::value(dial);
+    }
+    doc
+}
+
 /// Puts back the last good copy; what's there now is kept first.
 pub fn restore() -> Result<DocumentMut, String> {
     let target = path();
@@ -696,6 +707,7 @@ fn controls_json(doc: &DocumentMut, config: &Config, defaults: &DocumentMut) -> 
         "keyboard": config.controls.keyboard,
         "mouse": config.controls.mouse,
         "hold_menu": config.controls.hold_menu,
+        "menu_by_holding": config.controls.menu_by_holding,
         "mine": read(doc, &["controls", "map"]),
         "builtin": read(defaults, &["controls", "map"]),
         "scoped": scoped,
@@ -1029,6 +1041,14 @@ pub fn take_obs_password(doc: &mut DocumentMut) -> Option<String> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn as_it_came_still_knows_whether_there_is_a_dial() {
+        let kept = |before: &str| fresh(before).to_string();
+        assert_eq!(fresh("[controls]\ndial = false\n[island]\ndock = false\n").to_string().trim(), "[controls]\ndial = false");
+        assert!(Config::parse(&kept("[controls]\ndial = true\n")).unwrap().controls.dial);
+        assert_eq!((kept("[island]\ndock = false\n"), kept("not a file [")), (String::new(), String::new()));
+    }
+
     fn mapping_doc() -> DocumentMut {
         "[[app]]\nname = \"Notes\"\nmatch = { exe = \"notes.exe\" }\n".parse().unwrap()
     }
@@ -1234,7 +1254,11 @@ mod tests {
         for t in themes["themes"].as_array_mut().unwrap() {
             let id = t["id"].as_str().unwrap().to_string();
             for (name, mode) in [("dark", nightsky_theme::Mode::Dark), ("light", nightsky_theme::Mode::Light)] {
-                t["in"][name] = json!(nightsky_theme::resolve_for(&id, &[], mode).0.values().into_iter().collect::<std::collections::BTreeMap<_, _>>());
+                let values = |t: nightsky_theme::Theme| json!(t.values().into_iter().collect::<std::collections::BTreeMap<_, _>>());
+                let drawn = nightsky_theme::resolve_for(&id, &[], mode).0.turned(mode);
+                // And in the colours of a made-up wallpaper.
+                t["wall"][name] = values(drawn.with_palette(0x4F7F5B));
+                t["in"][name] = values(drawn);
             }
         }
         std::fs::write(out.join("themes.json"), themes.to_string()).unwrap();

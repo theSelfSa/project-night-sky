@@ -9,11 +9,11 @@ import { Caps } from '../components/fields'
 import { Toggle, say } from '../components/ui'
 import { pressed, setPressed } from '../hands'
 import { setting } from '../list'
-import { saveLook } from '../look'
+import { wear } from '../own'
 import { mappingName } from '../model'
 import { MiniDesk } from '../heroes/scene'
 import { Thumb } from '../parts/pictures'
-import { change, get, hasDial, model, save, takeModel } from '../store'
+import { change, get, hasDial, model, save, takeModel, waiting } from '../store'
 import { chooseWallpaper, nextWallpaper, readWallpaper, shown } from '../wallnow'
 import { setWelcoming } from '../welcome'
 
@@ -24,7 +24,9 @@ const PIECES: [string, string, string][] = [
   ['island.enabled', 'Island', 'A small pill at the top: music, calls, timers and what you just changed.'],
   ['desk.on', 'Widgets', 'Clocks, weather, music and more, on your wallpaper.'],
   ['start.win_key', "Project Night Sky's Start", 'The Windows key opens a search for apps, files and settings.'],
+  ['controls.hold_menu', 'Right-click menu', "What you can do with a file, round the pointer. Hold Shift for the one Windows has."],
   ['island.switcher', 'Alt+Tab', 'Your windows as pictures, in place of the one Windows has.'],
+  ['island.weather', 'Weather', 'In Start and at the top of the screen. It asks wttr.in, which sees your internet address. Off, only a weather widget you add asks it.'],
 ]
 
 export default function Welcome() {
@@ -32,7 +34,6 @@ export default function Welcome() {
   const [list] = createResource(() => api.themeList().then((l) => l?.themes.filter((t) => !t.broken) ?? []).catch(() => []))
   void readWallpaper()
   const close = () => setWelcoming(false)
-  const look = (id: string, name: string) => saveLook(`Theme: ${name}`, { theme: id }, takeModel).catch((e) => say(String(e), true))
   const middleButton = async () => {
     try {
       takeModel(await api.setMapping('', [['mouse3', 'side_left_lower']], `Middle button: ${mappingName('side_left_lower')}`))
@@ -62,7 +63,7 @@ export default function Welcome() {
                 {(t) => {
                   const on = () => (model().appearance?.theme || 'graphite') === t.id
                   return (
-                    <button class="card" classList={{ on: on() }} aria-pressed={on()} onClick={() => !on() && look(t.id, t.name)}>
+                    <button class="card" classList={{ on: on() }} aria-pressed={on()} onClick={() => !on() && wear('all', t)}>
                       <span class="shot"><MiniDesk values={t.values} /><Show when={on()}><span class="ticked"><Mark name="tick" size={14} weight={2.6} /></span></Show></span>
                       <span class="called">{t.name}</span>
                     </button>
@@ -86,9 +87,13 @@ export default function Welcome() {
           <Match when={at() === 2}>
             <div class="box">
               <For each={PIECES}>
-                {([id, name, about]) => (
-                  <div class="set"><div class="says"><div class="name">{name}</div><div class="help">{about}</div></div><Toggle label={name} on={!!get(id)} onChange={(v) => void change(id, v)} /></div>
-                )}
+                {([id, name, about]) => {
+                  // One that another piece holds up says so, and isn't shown as on.
+                  const held = () => { const s = setting(id); return s ? waiting(s) : null }
+                  return (
+                    <div class="set"><div class="says"><div class="name">{name}</div><div class="help">{held()?.why ?? about}</div></div><Toggle label={name} on={!!get(id) && !held()} busy={!!held()} onChange={(v) => void change(id, v)} /></div>
+                  )
+                }}
               </For>
             </div>
           </Match>
@@ -103,7 +108,7 @@ export default function Welcome() {
                 <button class="btn quiet" onClick={middleButton}>I have no side buttons</button>
                 <Toggle label="Mouse buttons" on={!!get('controls.mouse')} onChange={(v) => void change('controls.mouse', v)} />
               </div>
-              <Show when={get('start.win_key')}><div class="set"><div class="says"><div class="name">Find anything</div><div class="help">Type an app, a file, a setting or a sum.</div></div><Caps keys="win" /></div></Show>
+              <Show when={get('start.win_key') && get('island.enabled')}><div class="set"><div class="says"><div class="name">Find anything</div><div class="help">Type an app, a file, a setting or a sum.</div></div><Caps keys="win" /></div></Show>
               <Show when={get('wallpaper.win_w')}><div class="set"><div class="says"><div class="name">Next wallpaper</div><div class="help">Hold it to look through all of them.</div></div><Caps keys="win+w" /></div></Show>
               <Show
                 when={hasDial()}

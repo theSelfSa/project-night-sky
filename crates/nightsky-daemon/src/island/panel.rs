@@ -199,6 +199,7 @@ fn quick_tiles(s: &DockStatus, asked: &[(nightsky_win::quick::Toggle, bool)], wi
         let on = wifi_asked.unwrap_or(truth);
         let detail = match (&s.network, on) {
             (Some((ssid, _)), true) => ssid.clone(),
+            (None, true) if s.location_off => "On".into(),
             (None, true) => "Not connected".into(),
             _ => "Off".into(),
         };
@@ -1979,6 +1980,8 @@ impl Panel {
                 if let Some(since) = self.searching {
                     spinner(g, tk, r.left + 17.0, (r.top + r.bottom) / 2.0, since, a);
                     status_line(g, Line::Empty, "Looking for networks", rect(r.left + 32.0, r.top, w - 32.0, LINE), a);
+                } else if s.location_off {
+                    self.row(g, tk, r, "wifi0", "Windows' Location is off", "Turn on to list", Hit::Do(DockCommand::LocationPage), a);
                 } else {
                     self.row(g, tk, r, "refresh", "No networks found", "Look again", Hit::Do(DockCommand::Refresh(true)), a);
                 }

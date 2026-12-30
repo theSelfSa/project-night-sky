@@ -123,6 +123,8 @@ fn main() {
                 leave_off.store(false, Ordering::Release);
                 let asks = everything::running();
                 let by_everything = theirs.as_mut().filter(|_| asks).and_then(|e| e.find(&text, MOST, &Rules::here(&off)));
+                // No list yet, and why there isn't.
+                let waits = (by_everything.is_none() && index.len().is_none()).then(|| if quiet::saving() { "battery" } else { "first" });
                 let no = asks && by_everything.is_none();
                 if refused.swap(no, Ordering::AcqRel) != no && no {
                     freshen();
@@ -133,7 +135,7 @@ fn main() {
                     continue;
                 }
                 let list: Vec<Value> = found.into_iter().map(|f| json!([f.path, f.folder, f.score])).collect();
-                if !say(&json!({ "said": "found", "id": id, "list": list })) {
+                if !say(&json!({ "said": "found", "id": id, "list": list, "waits": waits })) {
                     break;
                 }
             }

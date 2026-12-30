@@ -13,6 +13,7 @@
     "pointer": "wire",
     "island-form": "shutter",
     "switcher-style": "tunnel",
+    "menu-form": "blades",
     "start-style": "deck",
     "digits": "nixie",
     "kanji": false,

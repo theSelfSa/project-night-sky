@@ -164,7 +164,9 @@ export function Seg<T extends string>(props: { items: { value: T; label: string;
   )
 }
 
-type Toasted = { text: string; bad?: boolean; action?: { label: string; run: () => void } }
+/** Something to do about what was just said. */
+export type Act = { label: string; run: () => void }
+type Toasted = { text: string; bad?: boolean; action?: Act; more?: Act[] }
 
 const [toast, setToast] = createSignal<Toasted | null>(null)
 let toastTimer: number | undefined
@@ -174,7 +176,7 @@ const holdToast = () => clearTimeout(toastTimer)
 const leaveToast = () => {
   holdToast()
   const t = toast()
-  if (t) toastTimer = window.setTimeout(() => setToast(null), t.action ? 9000 : t.bad ? 6000 : 2000)
+  if (t) toastTimer = window.setTimeout(() => setToast(null), t.more?.length ? 15000 : t.action ? 9000 : t.bad ? 6000 : 2000)
 }
 function show(t: Toasted) {
   setToast(t)
@@ -202,10 +204,12 @@ export function sayPath(text: string, path: string) {
   show({ text, action: { label: 'Copy path', run: () => copy(path, 'Path copied') } })
 }
 
-/** The one way something gets removed: say it's gone, and offer it back. What `undo` answers is said after. */
-export function undoable(text: string, undo: () => unknown) {
+/** The one way something gets removed: say it's gone, and offer it back. What
+ * `undo` answers is said after. `more`: what else can be done about it. */
+export function undoable(text: string, undo: () => unknown, more?: Act[]) {
   show({
     text,
+    more,
     action: {
       label: 'Undo',
       run: async () => {
@@ -237,6 +241,7 @@ export function Toast() {
         {(t) => (
           <div class={`toast${t.bad ? ' bad' : ''}`} onMouseEnter={holdToast} onMouseLeave={leaveToast} onFocusIn={holdToast} onFocusOut={leaveToast}>
             <span class="can-copy">{t.text}</span>
+            <For each={t.more}>{(a) => <button class="btn small" onClick={() => { setToast(null); a.run() }}>{a.label}</button>}</For>
             <Show when={t.action}>
               <button class="link" title={t.action!.label === 'Undo' ? 'Ctrl+Z' : undefined} onClick={() => { setToast(null); t.action!.run() }}>{t.action!.label}</button>
             </Show>

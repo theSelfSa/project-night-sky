@@ -15,6 +15,7 @@
     "motion": "heavy",
     "pointer": "fin",
     "switcher-style": "cascade",
+    "menu-form": "wings",
     "start-style": "schematic",
     "island-form": "vee",
     "island-doors": true,

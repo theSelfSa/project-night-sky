@@ -38,6 +38,7 @@ An unknown `op` is written to the log and otherwise ignored. Only these get a re
 | `{"op":"cutout","do":"choose","path":"C:\\…\\subject.png"}` | Your own cutout of the wallpaper's subject: a transparent PNG in the wallpaper's shape, kept (scaled to the picture) for the picture on every screen, on one (`"screen":"<id>"`, as `status.cutout` names them) or for one picture (`"picture":"<path or we:id>"`). `"do":"forget"` forgets it the same way. Ink bleed and Dust gather round it, and the desk clock may sit a little behind it. It's done in the background: `status.cutout` says how it went. |
 | `{"op":"wallpaper","do":"status"}` | Wallpapers, below. |
 | `{"op":"lock","do":"status"}` | Project Night Sky's lock screen: `status`, `try` (plays the design named in `design`, or the next one, without locking) or `look` (look again whether it's set up). Replies with one `lock` message, its `answer` inside. |
+| `{"op":"menu","do":"pictures","styles":["blades"],"width":564,"height":600}` | The right-click menu: `pictures` (each style named, as a PNG in base64, in the look that's on; with `look`, `{"theme":…,"ink":…}`, only if that's the one, or else `other`) or `try` (opens one that does nothing). Replies with one `menu` message, its `answer` inside. |
 | `{"op":"timer","minutes":25}` | Starts the focus timer, up to 240 minutes (a live activity with +5 min and Stop). `0` stops it. |
 | `{"op":"switcher","do":"open"}` | The window switcher: `open`, `next`, `previous`, `pick` or `cancel`. |
 | `{"op":"theme_try","json":"<theme.json as text>"}` | Shows a theme that isn't saved, from the Studio. It goes away 10 s after the last change. |
@@ -137,10 +138,12 @@ In `status`:
 - `battery` is a percentage, or `null` until the dial has said.
 - `clients` lists the kinds connected now.
 - `scripts` is the folder scripts live in.
-- `memory_kb` is memory only Project Night Sky uses, and `null` if Windows didn't say.
+- `memory_kb` is memory only Project Night Sky uses, and `null` if Windows didn't say. `heap_kb` is what
+  its heap has in use, then what it keeps for later.
 - `shortcuts_taken` lists keys another app has, and `shortcuts_typing` keys left to your keyboard layout.
 - `win_key` says how Start is taken from Windows (`path` is `shell` or `hook`), whether the administrator
-  `helper` runs, and whether Win+A and Win+W are taken now.
+  `helper` runs, whether Win+A and Win+W are taken now, and whether a `screen_reader` runs, which leaves
+  Start and Win+A to Windows.
 - `wallpaper`, `wallpapers`, `look`, `switcher`, `dock`, `island` and `windhawk` say how those stand; the
   last four name Windhawk's mods that hold a part of Project Night Sky off.
 - `window_effects` says what other apps' windows do: the style of `minimize` and

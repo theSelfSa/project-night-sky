@@ -1,7 +1,9 @@
-//! The menu for what's selected in File Explorer or on the desktop. Holding
-//! the right button there (or `menu:context` on a key) opens a wheel of six
-//! places that are always in the same direction, with the whole menu, Project Night Sky's
-//! own lines and Windows', behind More.
+//! The menu for what's selected in File Explorer or on the desktop, as a
+//! crescent round the pointer. The right button there opens it (or holding it,
+//! or `menu:context` on a key). Its options are always the same ones in the
+//! same places for a kind of thing; what depends on the programs installed is
+//! on the lists behind them, and everything Windows' own menu has is behind
+//! More.
 //!
 //! Whatever goes wrong ends in Windows' own menu: the press that was held back
 //! goes out after all. What the menu says is the user's own, and is never logged.
@@ -10,7 +12,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::time::Duration;
 
-use nightsky_engine::{Action, Effect, Hand, Place as OnWheel};
+use nightsky_engine::Action;
 use nightsky_ipc::menu::{self as ipc, Ask, Column, Kind, Out, Place, Say, Verb, View};
 use nightsky_win::hold;
 use windows::Win32::UI::WindowsAndMessaging::{KillTimer, WM_APP};
@@ -19,7 +21,7 @@ use super::menus::About;
 use super::work::{Job, Said};
 use super::actions::Ran;
 use super::{App, TIMER_CONTEXT, channel, locked};
-use crate::island::menu::{Line, MenuShow};
+use crate::island::menu::{Hand, Line, MenuShow, Round};
 use crate::island::{Art, Show};
 use crate::log;
 use crate::menu_helper::{Heard, Helper};
@@ -30,7 +32,8 @@ pub(super) const WM_APP_HOLD: u32 = WM_APP + 40;
 const LOOK_MS: u32 = 300;
 /// The same for a key, which may have had to start the helper first.
 const KEY_LOOK_MS: u32 = 4000;
-/// How long it has for the lines of Windows' own menu.
+/// How long it has for the lines of Windows' own menu, once one was chosen
+/// before they had come.
 const LINES_MS: u32 = 1500;
 /// Project Night Sky's start has better things to do than this for so long.
 const WARM_AFTER: Duration = Duration::from_secs(12);
@@ -38,24 +41,7 @@ const WARM_AFTER: Duration = Duration::from_secs(12);
 /// Project Night Sky's own lines are numbered from here, past all of Windows'.
 const OWN: u32 = 0x2_0000;
 
-/// What a place on the wheel does.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Does {
-    Verb(Verb),
-    Own(Own),
-    /// Opens a list at the press.
-    List(Part),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Part {
-    All,
-    New,
-    View,
-    Sort,
-}
-
-/// Project Night Sky's own lines.
+/// Project Night Sky's own options and lines.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Own {
     CopyPath,
@@ -69,11 +55,25 @@ enum Own {
     Refresh,
     ViewList,
     SortList,
+    /// Windows' own menu, drawn by Windows.
+    Windows,
+    Open,
+    OpenWith,
+    Admin,
+    Cut,
+    Copy,
+    Rename,
+    Delete,
+    Eject,
+    Properties,
+    New,
+    Apps,
+    More,
+    /// The settings page for what the menu looks like.
+    Style,
     View(View),
     SortBy(Column),
     SortDown(bool),
-    /// Windows' own menu, drawn by Windows.
-    Windows,
 }
 
 const VIEWS: [(View, &str); 8] = [
@@ -89,7 +89,10 @@ const VIEWS: [(View, &str); 8] = [
 const COLUMNS: [(Column, &str); 4] = [(Column::Name, "Name"), (Column::Date, "Date modified"), (Column::Type, "Type"), (Column::Size, "Size")];
 
 impl Own {
-    const PLAIN: [Own; 12] = [Own::CopyPath, Own::Terminal, Own::PinDock, Own::PinStart, Own::Shelf, Own::Wallpaper, Own::Cleanup, Own::Paste, Own::Refresh, Own::ViewList, Own::SortList, Own::Windows];
+    const PLAIN: [Own; 25] = [
+        Own::CopyPath, Own::Terminal, Own::PinDock, Own::PinStart, Own::Shelf, Own::Wallpaper, Own::Cleanup, Own::Paste, Own::Refresh, Own::ViewList, Own::SortList, Own::Windows,
+        Own::Open, Own::OpenWith, Own::Admin, Own::Cut, Own::Copy, Own::Rename, Own::Delete, Own::Eject, Own::Properties, Own::New, Own::Apps, Own::More, Own::Style,
+    ];
 
     fn id(self) -> u32 {
         OWN + match self {
@@ -125,37 +128,7 @@ fn comes_out(path: &str) -> bool {
     drive_root(path) && matches!(unsafe { GetDriveTypeW(&windows::core::HSTRING::from(path)) }, REMOVABLE | DISC)
 }
 
-/// The wheel's seven places clockwise from Cancel, More always at the bottom.
-/// One that can't be had for this kind of thing stays empty; one that's only
-/// not possible now is greyed, with why.
-fn places(p: &Place, comes_out: bool) -> [Option<(Does, OnWheel)>; 7] {
-    let place = |does: Does, label: &str, icon: &str| Some((does, OnWheel { label: label.into(), icon: icon.into(), ..OnWheel::default() }));
-    let when = |can: bool, it: Option<(Does, OnWheel)>| it.filter(|_| can);
-    let unless = |why: Option<&str>, it: Option<(Does, OnWheel)>| it.map(|(does, w)| (does, OnWheel { why_not: why.map(str::to_string), ..w }));
-    let open = place(Does::Verb(Verb::Open), "Open", "open");
-    let copy = when(p.can.copy, place(Does::Verb(Verb::Copy), "Copy", "copy"));
-    let cut = when(p.can.cut, place(Does::Verb(Verb::Cut), "Cut", "cut"));
-    let delete = when(p.can.delete, place(Does::Verb(Verb::Delete), "Delete", "bin")).map(|(does, w)| (does, OnWheel { careful: true, ..w }));
-    let paste = when(!p.folder.is_empty(), unless((!p.can.paste).then_some("No files copied"), place(Does::Verb(Verb::Paste), "Paste", "paste")));
-    let more = place(Does::List(Part::All), "More", "more");
-    let path = place(Does::Own(Own::CopyPath), "Copy path", "link");
-    let terminal = place(Does::Own(Own::Terminal), "Terminal", "terminal");
-    match p.kind {
-        Kind::Files => {
-            let rename = place(Does::Verb(Verb::Rename), "Rename", "rename");
-            let rename = if p.count > 1 { unless(Some("One at a time"), rename) } else { when(p.can.rename, rename) };
-            [open, copy, paste, more, delete, cut, rename]
-        }
-        Kind::Folder => [open, copy, terminal, more, delete, cut, path],
-        Kind::Background => [place(Does::List(Part::New), "New", "add"), paste, place(Does::List(Part::View), "View", "view"), more, place(Does::List(Part::Sort), "Sort by", "sort"), terminal, path],
-        Kind::Drive => {
-            let eject = when(comes_out, place(Does::Verb(Verb::Eject), "Eject", "eject"));
-            [open, eject, place(Does::Verb(Verb::Properties), "Properties", "info"), more, place(Does::Own(Own::Cleanup), "Disk cleanup", "cleanup"), path, None]
-        }
-    }
-}
-
-/// What the wheel is called: what's selected, and never its name.
+/// What the middle says at rest: what's selected, and never its name.
 fn title(p: &Place) -> String {
     match p.kind {
         Kind::Files if p.count > 1 => format!("{} items", p.count),
@@ -171,7 +144,7 @@ fn has_ending(path: &str, endings: &[&str]) -> bool {
     std::path::Path::new(path).extension().and_then(|e| e.to_str()).is_some_and(|e| endings.iter().any(|x| x.eq_ignore_ascii_case(e)))
 }
 
-/// Something the dock opens: a program or a shortcut to one.
+/// A program, or a shortcut.
 fn is_app(p: &Place) -> bool {
     p.kind == Kind::Files && p.count == 1 && has_ending(&p.path, &["exe", "lnk"])
 }
@@ -189,28 +162,20 @@ fn sort_lines(p: &Place) -> Vec<Line> {
     lines
 }
 
-/// Project Night Sky's own lines for what's selected, before Windows'.
-fn own_lines(p: &Place, shelf: bool, on_start: bool) -> Vec<Line> {
+/// Project Night Sky's own lines for what's selected, before Windows' on the whole list.
+fn own_lines(p: &Place, known: &Known) -> Vec<Line> {
     let line = |own: Own, name: &str, icon: &'static str| Line::new(own.id(), name).icon(icon);
-    let mut lines = Vec::new();
-    if p.kind == Kind::Background {
-        lines.push(line(Own::ViewList, "View", "view").behind(view_lines(p)));
-        lines.push(line(Own::SortList, "Sort by", "sort").behind(sort_lines(p)));
-        lines.push(line(Own::Refresh, "Refresh", "refresh"));
-        lines.push(Line::separator());
-        lines.push(line(Own::Paste, "Paste", "paste").off(!p.can.paste));
-    }
-    lines.push(line(Own::CopyPath, if p.count > 1 { "Copy paths" } else { "Copy path" }, "link"));
-    if p.kind != Kind::Files {
-        lines.push(line(Own::Terminal, "Open Terminal here", "terminal"));
+    let mut lines = vec![line(Own::CopyPath, if p.count > 1 { "Copy paths" } else { "Copy path" }, "link")];
+    if p.can.paste && p.kind != Kind::Background {
+        lines.push(line(Own::Paste, "Paste here", "paste"));
     }
     if is_app(p) {
         lines.push(line(Own::PinDock, "Pin to dock", "dock"));
-        if !on_start {
+        if !known.on_start {
             lines.push(line(Own::PinStart, "Pin to Start", "pin"));
         }
     }
-    if shelf && matches!(p.kind, Kind::Files | Kind::Folder) {
+    if known.shelf && matches!(p.kind, Kind::Files | Kind::Folder) {
         lines.push(line(Own::Shelf, "Send to shelf", "shelf"));
     }
     if p.kind == Kind::Files && p.count == 1 && nightsky_win::wallpaper::is_picture(std::path::Path::new(&p.path)) {
@@ -242,6 +207,151 @@ fn windows_lines(lines: &[ipc::Line], behind: &HashMap<u32, Vec<ipc::Line>>) -> 
         .collect()
 }
 
+/// What Windows calls what its own lines do, whatever the language. A line
+/// that's none of these is another program's.
+const WINDOWS_VERBS: [&str; 34] = [
+    "open", "openas", "opennewwindow", "opennewtab", "opencontaining", "explore", "find", "edit", "print", "printto", "runas", "runasuser", "cut", "copy", "paste", "pastelink", "link", "delete", "rename", "properties",
+    "pintohome", "pintohomefile", "pintostartscreen", "taskbarpin", "previousversions", "setdesktopwallpaper", "rotate90", "rotate270", "extract", "troubleshoot", "eject", "format", "copyaspath", "undo",
+];
+
+/// What's known so far of what the options and the lists are made of.
+pub(super) struct Known<'a> {
+    /// Windows' own menu, and what's behind its lines.
+    pub(super) lines: Option<&'a [ipc::Line]>,
+    pub(super) behind: &'a HashMap<u32, Vec<ipc::Line>>,
+    /// Nothing more of it comes.
+    pub(super) full: bool,
+    pub(super) shelf: bool,
+    pub(super) on_start: bool,
+    /// A press opened it, so Windows' own can be had for it instead.
+    pub(super) pressed: bool,
+}
+
+impl Known<'_> {
+    /// The lines behind one of Windows', once they've been read.
+    fn of(&self, l: &ipc::Line) -> Option<&[ipc::Line]> {
+        self.behind.get(&l.id).map(Vec::as_slice)
+    }
+
+    /// Behind which line of Windows' one with this verb is.
+    fn behind_with(&self, verb: &str) -> Option<&[ipc::Line]> {
+        self.lines?.iter().filter(|l| l.more).filter_map(|l| self.of(l)).find(|sub| sub.iter().any(|l| l.verb == verb))
+    }
+
+    fn with_verb(&self, verb: &str) -> Option<&ipc::Line> {
+        self.lines?.iter().find(|l| l.verb == verb)
+    }
+
+    /// The programs that open it, then Windows' own ways to find another.
+    fn open_with(&self) -> Option<Vec<Line>> {
+        let sub = self.behind_with("openas").map(|sub| windows_lines(sub, self.behind));
+        sub.or_else(|| self.full.then(|| self.with_verb("openas").map(|l| windows_lines(std::slice::from_ref(l), self.behind)).unwrap_or_default()))
+    }
+
+    fn new_things(&self) -> Option<Vec<Line>> {
+        self.behind_with("newfolder").map(|sub| windows_lines(sub, self.behind)).or(self.full.then(Vec::new))
+    }
+
+    /// Lines other programs have put there. Windows keeps its own at the
+    /// bottom, from the group with the previous versions or New; a group of
+    /// one list alone is one of its own too ("Open with", "Send to"), unless
+    /// something on it says otherwise.
+    fn apps(&self) -> Option<Vec<Line>> {
+        let lines = self.lines?;
+        let mut theirs: Vec<ipc::Line> = Vec::new();
+        for group in lines.split(|l| l.id == 0).filter(|g| !g.is_empty()) {
+            let new = |l: &ipc::Line| self.of(l).is_some_and(|sub| sub.iter().any(|l| l.verb == "newfolder"));
+            if group.iter().any(|l| ["previousversions", "cut", "copy", "link", "delete", "properties"].contains(&l.verb.as_str()) || new(l)) {
+                break;
+            }
+            let said = |l: &ipc::Line| !l.verb.is_empty() && !WINDOWS_VERBS.contains(&l.verb.as_str());
+            if let [only] = group
+                && only.more
+                && !self.of(only).is_some_and(|sub| sub.iter().any(said))
+            {
+                continue;
+            }
+            theirs.extend(group.iter().filter(|l| !WINDOWS_VERBS.contains(&l.verb.as_str())).cloned());
+        }
+        Some(windows_lines(&theirs, self.behind))
+    }
+
+    /// Everything, ours first.
+    fn all(&self, p: &Place) -> Vec<Line> {
+        // Ours are ready long before Windows', but then the list would jump.
+        let Some(theirs) = self.lines else { return Vec::new() };
+        let mut lines = own_lines(p, self);
+        lines.push(Line::separator());
+        lines.extend(windows_lines(theirs, self.behind));
+        let style = p.kind == Kind::Background;
+        if style || self.pressed {
+            lines.push(Line::separator());
+        }
+        if style {
+            lines.push(Line::new(Own::Style.id(), "Menu style").icon("color_filters"));
+        }
+        if self.pressed {
+            lines.push(Line::new(Own::Windows.id(), "Windows' own menu"));
+        }
+        lines
+    }
+}
+
+/// The options round the crescent, the most used first and the one to be
+/// careful with last. They keep their places: one that can't be had is greyed
+/// and says why.
+pub(super) fn options(p: &Place, comes_out: bool, known: &Known) -> Vec<Line> {
+    let line = |own: Own, name: &str, icon: &'static str| Line::new(own.id(), name).icon(icon);
+    let can = |yes: bool, why: &'static str, l: Line| if yes { l } else { l.not_now(why) };
+    let list = |l: Line, lines: Option<Vec<Line>>, none: &'static str| match lines {
+        Some(lines) if lines.is_empty() => l.not_now(none),
+        lines => l.behind(lines.unwrap_or_default()),
+    };
+    let counted = |l: Line, lines: Option<Vec<Line>>, none: &'static str| {
+        let n = lines.as_ref().map_or(0, |l| l.iter().filter(|l| !l.is_separator()).count());
+        list(l, lines, none).count(n)
+    };
+    let open = line(Own::Open, "Open", if p.kind == Kind::Files { "open_file" } else { "folder" });
+    let terminal = line(Own::Terminal, "Terminal", "terminal");
+    let cut = can(p.can.cut, "Can't be moved", line(Own::Cut, "Cut", "cut"));
+    let copy = can(p.can.copy, "Can't be copied", line(Own::Copy, "Copy", "copy"));
+    let rename = can(p.can.rename, if p.count > 1 { "One at a time" } else { "Can't be renamed" }, line(Own::Rename, "Rename", "rename"));
+    let delete = can(p.can.delete, "Can't be deleted", line(Own::Delete, "Delete", "bin").careful());
+    let apps = counted(line(Own::Apps, "Apps", "component"), known.apps(), "Nothing from apps");
+    let more = line(Own::More, "More", "more").behind(known.all(p));
+    match p.kind {
+        Kind::Files => {
+            let second = if is_app(p) {
+                can(known.lines.is_none() || known.with_verb("runas").is_some(), "Not for this", line(Own::Admin, "As admin", "shield"))
+            } else {
+                // Only the programs count, not the ways to find another.
+                let with = known.open_with();
+                let n = with.as_ref().map_or(0, |l| l.iter().take_while(|l| !l.is_separator()).count());
+                list(line(Own::OpenWith, "Open with", "apps"), with, "One kind at a time").count(n)
+            };
+            vec![open, second, cut, copy, rename, apps, more, delete]
+        }
+        Kind::Folder => vec![open, terminal, cut, copy, rename, apps, more, delete],
+        Kind::Background => vec![
+            can(p.can.paste, "No files copied", line(Own::Paste, "Paste", "paste")),
+            list(line(Own::New, "New", "add"), known.new_things(), "Not in here"),
+            line(Own::ViewList, "View", "view").behind(view_lines(p)),
+            line(Own::SortList, "Sort by", "sort").behind(sort_lines(p)),
+            line(Own::Refresh, "Refresh", "refresh"),
+            terminal,
+            apps,
+            more,
+        ],
+        Kind::Drive => {
+            let mut lines = vec![open, terminal, line(Own::CopyPath, "Copy path", "link"), line(Own::Cleanup, "Clean up", "cleanup"), line(Own::Properties, "Properties", "info"), apps, more];
+            if comes_out {
+                lines.push(line(Own::Eject, "Eject", "eject"));
+            }
+            lines
+        }
+    }
+}
+
 /// Arguments that open Windows Terminal in a folder. `;` starts its next
 /// command, and a backslash before the closing quote would escape it.
 fn terminal_args(folder: &str) -> String {
@@ -260,41 +370,51 @@ fn as_text(paths: &[String]) -> String {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Stage {
-    /// The helper was asked what's there.
+    /// The helper was asked what's there, or has said, and the button hasn't
+    /// said yet what it is.
     Looking,
-    /// The wheel is up.
-    Wheel,
-    /// A list was chosen before its lines had come.
-    Waiting(Part),
-    /// The list is up.
-    List,
+    /// It's on show.
+    Open,
     /// Something was chosen, and is being done.
     Doing,
 }
 
 struct Now {
     id: u32,
-    /// The right button is held for it, so there's a press to give back.
-    hold: bool,
-    /// Where it was pressed, and so where a list opens.
+    /// It was the right button, so there's a press to give back.
+    press: bool,
+    /// Where it was asked for.
     at: (i32, i32),
+    /// It's to open once it's known what's there: with the button held, or not.
+    go: Option<bool>,
     /// The button came up already.
     up: bool,
     stage: Stage,
     place: Option<Place>,
-    does: Vec<Option<Does>>,
+    comes_out: bool,
+    on_start: bool,
     lines: Option<Vec<ipc::Line>>,
     behind: HashMap<u32, Vec<ipc::Line>>,
     full: bool,
-    icons: Vec<(u32, Arc<Art>)>,
-    /// The list's number, once it's open.
-    list: Option<u32>,
+    /// What the options were last said to be.
+    shown: Vec<Line>,
+    /// The menu's number, once it's open.
+    menu: Option<u32>,
     /// What's being done: its name and icon for the island.
     doing: (String, String),
     /// What the paths are wanted for.
     own: Option<Own>,
+    /// It runs as administrator once Windows' line for that is known.
+    admin: bool,
     /// The helper that knows of it has ended.
     lost: bool,
+}
+
+impl Now {
+    fn options(&self, shelf: bool) -> Vec<Line> {
+        let known = Known { lines: self.lines.as_deref(), behind: &self.behind, full: self.full, shelf, on_start: self.on_start, pressed: self.press };
+        self.place.as_ref().map(|p| options(p, self.comes_out, &known)).unwrap_or_default()
+    }
 }
 
 #[derive(Default)]
@@ -308,10 +428,11 @@ pub(super) struct Context {
 }
 
 impl App {
-    /// Watches for the hold while it's wanted, and has the helper ready for it.
+    /// Watches the right button while it's wanted, and has the helper ready for it.
     pub(super) fn sync_hold(&mut self) {
         let c = self.engine.config();
-        let on = c.controls.hold_menu && c.island.enabled && !self.paused() && Helper::exe().is_some();
+        let on = c.controls.hold_menu && !self.paused() && Helper::exe().is_some();
+        hold::click_opens(!c.controls.menu_by_holding);
         hold::watch_hold(on, self.hwnd.0 as isize, WM_APP_HOLD);
         hold::stand_aside(self.focus.front.game && self.engine.config().settings.game_guard);
         if on && !std::mem::replace(&mut self.context.watching, on) {
@@ -329,39 +450,66 @@ impl App {
         self.context.helper.clone()
     }
 
-    /// The right button, held over files or the desktop.
+    /// The right button, over files or the desktop.
     pub(super) fn on_hold(&mut self, event: hold::Event) {
-        let now = self.now();
+        use hold::Event;
+        if self.on_hold_drop(event) {
+            return;
+        }
+        let open = self.context.now.as_ref().is_some_and(|n| n.stage == Stage::Open && !n.up);
+        let hand = |app: &App, hand: Hand| app.island.show(Show::Menu(MenuShow::Hand(hand)));
         match event {
-            hold::Event::Held(x, y) => self.hold_began(x, y),
-            hold::Event::Up => {
-                if let Some(n) = self.context.now.as_mut().filter(|n| n.hold) {
+            Event::Pressed(x, y) => {
+                // A menu still up from before goes: this is another.
+                self.context_forget();
+                self.context_press(x, y);
+            }
+            Event::Tap => self.context_go(false),
+            Event::Held(x, y) => {
+                // Nothing was said of the press when only holding opens it.
+                if self.engine.config().controls.menu_by_holding {
+                    self.context_forget();
+                    self.context_press(x, y);
+                }
+                self.context_go(true);
+            }
+            Event::Gone => self.context_forget(),
+            Event::Drag => {
+                self.context_forget();
+                self.drop_begins();
+            }
+            Event::Up => {
+                if let Some(n) = self.context.now.as_mut().filter(|n| n.press) {
                     n.up = true;
-                    if n.stage == Stage::Wheel {
-                        let effects = self.engine.let_go(now);
-                        self.apply(effects);
-                    }
+                    hand(self, Hand::LetGo);
                 }
             }
-            hold::Event::Scroll(far) if self.engine.places_open() => self.scroll_notches(far, now),
-            hold::Event::Left if self.engine.places_open() => self.press_for(Hand::Mouse, nightsky_protocol::Control::KnobPress, now),
-            hold::Event::Other if self.engine.places_open() => {
-                let effects = self.engine.quiet();
-                self.apply(effects);
-            }
+            Event::Scroll(far) if open => hand(self, Hand::Scroll(far)),
+            Event::Left if open => hand(self, Hand::Press),
+            Event::Other if open => self.island.show(Show::Menu(MenuShow::Close)),
             // Nothing is open for it: the way up was never heard.
-            hold::Event::Scroll(_) | hold::Event::Left | hold::Event::Other if self.context.now.is_none() => hold::over(),
-            hold::Event::Scroll(_) | hold::Event::Left | hold::Event::Other => {}
+            Event::Scroll(_) | Event::Left | Event::Other if self.context.now.is_none() => hold::over(),
+            Event::Scroll(_) | Event::Left | Event::Other | Event::Dropped => {}
         }
-        self.schedule_tick();
     }
 
-    fn hold_began(&mut self, x: i32, y: i32) {
-        self.context_drop();
-        let top = hold::files_at(x, y);
+    /// The button is down there: what's there is asked for at once, so it's
+    /// known by the time it's clear that it's a click.
+    fn context_press(&mut self, x: i32, y: i32) {
         let busy = locked() || self.paused() || self.engine.modal() || crate::fullscreen::busy() || !self.context.ready;
-        let Some(top) = top.filter(|_| !busy) else { return hold::give_back() };
-        self.context_look(top, Some((x, y)), (x, y), true);
+        if let Some(top) = hold::files_at(x, y).filter(|_| !busy) {
+            self.context_look(top, Some((x, y)), (x, y));
+        }
+    }
+
+    /// It was a click, or it's held: the menu opens, now or once it's known
+    /// what's there. With nothing to open one for, Windows has the press.
+    fn context_go(&mut self, held: bool) {
+        let Some(n) = self.context.now.as_mut().filter(|n| n.press && n.stage == Stage::Looking) else { return hold::give_back() };
+        (n.go, n.up) = (Some(held), !held);
+        if n.place.is_some() {
+            self.context_open();
+        }
     }
 
     /// `menu:context`: for what's selected in the Explorer window, or on the
@@ -369,47 +517,43 @@ impl App {
     pub(super) fn context_for_selection(&mut self) -> Result<(), String> {
         let front = nightsky_win::window::front().filter(|w| ["CabinetWClass", "Progman", "WorkerW"].contains(&nightsky_win::focus::class(*w).as_str()));
         let Some(top) = front else { return Err("It's for File Explorer and the desktop".into()) };
-        let (left, t, right, bottom) = nightsky_win::window::frame(top);
-        let (x, y) = super::menus::pointer();
-        let at = if (left..right).contains(&x) && (t..bottom).contains(&y) { (x, y) } else { ((left + right) / 2, (t + bottom) / 2) };
-        self.context_drop();
+        let at = super::menus::over(top);
+        self.context_forget();
         if self.menu_helper().is_none() {
             return Err("Project Night Sky's menu helper is missing".into());
         }
-        self.context_look(top, None, at, false);
+        self.context_look(top, None, at);
         Ok(())
     }
 
-    fn context_look(&mut self, top: isize, press: Option<(i32, i32)>, at: (i32, i32), hold: bool) {
-        let Some(helper) = self.menu_helper() else {
-            if hold {
-                hold::give_back();
-            }
-            return;
-        };
+    fn context_look(&mut self, top: isize, press: Option<(i32, i32)>, at: (i32, i32)) {
+        let Some(helper) = self.menu_helper() else { return };
         self.context.last = self.context.last.wrapping_add(1).max(1);
         let id = self.context.last;
         self.context.now = Some(Now {
             id,
-            hold,
+            press: press.is_some(),
             at,
-            up: false,
+            go: press.is_none().then_some(false),
+            up: press.is_none(),
             stage: Stage::Looking,
             place: None,
-            does: Vec::new(),
+            comes_out: false,
+            on_start: false,
             lines: None,
             behind: HashMap::new(),
             full: false,
-            icons: Vec::new(),
-            list: None,
+            shown: Vec::new(),
+            menu: None,
             doing: Default::default(),
             own: None,
+            admin: false,
             lost: false,
         });
         helper.ask(Ask::Look { id, top, at: press });
         self.later(TIMER_CONTEXT, if self.context.ready { LOOK_MS } else { KEY_LOOK_MS });
         // As a press there would: renaming, and what opens, belong in front.
-        if hold && nightsky_win::window::front() != Some(top) {
+        if press.is_some() && nightsky_win::window::front() != Some(top) {
             nightsky_win::focus::bring_forward_now(top);
         }
     }
@@ -422,7 +566,7 @@ impl App {
     /// The helper had its time.
     pub(super) fn context_due(&mut self) {
         self.context_timer_off();
-        if !self.context.now.as_ref().is_some_and(|n| matches!(n.stage, Stage::Looking | Stage::Waiting(_))) {
+        if !self.context.now.as_ref().is_some_and(|n| (n.stage == Stage::Looking && n.place.is_none()) || n.admin) {
             return;
         }
         self.context.ready = false;
@@ -437,32 +581,29 @@ impl App {
     fn context_windows(&mut self) {
         self.context_timer_off();
         let Some(n) = self.context.now.take() else { return };
-        if !n.hold {
-            let reason = if n.place.is_some() || n.stage != Stage::Looking { "Windows' menu didn't answer" } else { "Nothing here has a menu" };
+        if !n.press || n.stage == Stage::Doing {
+            let reason = if n.place.is_some() { "Windows' menu didn't answer" } else { "Nothing here has a menu" };
             self.island.show(Show::Failed { label: "Menu".into(), reason: reason.into() });
-        } else if n.stage == Stage::Looking {
-            hold::give_back();
-        } else {
+        } else if n.stage != Stage::Looking {
             hold::right_click(n.at.0, n.at.1);
+        } else if n.go.is_some() {
+            hold::give_back();
         }
+        // Else the button is still to say what it is, and hears it then.
     }
 
-    /// Nothing more comes of what's open.
-    fn context_drop(&mut self) {
+    /// Nothing more comes of what's open, or was about to be.
+    fn context_forget(&mut self) {
         self.context_timer_off();
         let Some(n) = self.context.now.take() else { return };
-        if n.stage == Stage::Looking && n.hold {
-            hold::give_back();
+        if n.stage == Stage::Open {
+            if !n.up {
+                hold::over();
+            }
+            self.island.show(Show::Menu(MenuShow::Close));
         }
         if let (Some(h), true) = (&self.context.helper, n.stage != Stage::Doing) {
             h.ask(Ask::Drop { id: n.id });
-        }
-    }
-
-    /// The wheel closed with nothing chosen.
-    pub(super) fn context_tidy(&mut self) {
-        if self.context.now.as_ref().is_some_and(|n| n.stage == Stage::Wheel) && !self.engine.places_open() {
-            self.context_drop();
         }
     }
 
@@ -484,51 +625,52 @@ impl App {
         match say {
             Say::Ready => {}
             Say::Looked { place, .. } if n.stage == Stage::Looking => match place {
-                Some(place) => self.context_wheel(place),
+                Some(place) => self.context_found(place),
                 None => self.context_windows(),
             },
             Say::Looked { .. } => {}
             Say::Lines { behind: 0, lines, .. } => {
                 n.lines = Some(lines);
-                self.context_waiting();
+                if n.admin {
+                    return self.context_admin();
+                }
+                self.context_know();
             }
             Say::Lines { behind, lines, .. } => {
                 n.behind.insert(behind, lines);
-                if let (Some(menu), Some(lines)) = (n.list, n.behind.get(&behind)) {
-                    let lines = windows_lines(lines, &n.behind);
-                    self.island.show(Show::Menu(MenuShow::Fill { id: menu, line: behind, lines }));
-                }
-                self.context_waiting();
+                self.context_know();
             }
             Say::Full { .. } => {
                 n.full = true;
-                self.context_waiting();
+                self.context_know();
             }
+            // Pictures come last, when every line is there.
             Say::Icon { line, picture, .. } => {
-                let art = Arc::new(Art { pixels: picture.pixels, width: picture.width, height: picture.height });
-                if let Some(menu) = n.list {
-                    self.island.show(Show::Menu(MenuShow::Icon { id: menu, line, art: art.clone() }));
+                if let Some(menu) = n.menu {
+                    let art = Arc::new(Art { pixels: picture.pixels, width: picture.width, height: picture.height });
+                    self.island.show(Show::Menu(MenuShow::Icon { id: menu, line, art }));
                 }
-                n.icons.push((line, art));
             }
             Say::Paths { paths, .. } => {
                 let own = n.own.take();
-                self.context_drop();
+                self.context_forget();
                 if let Some(own) = own {
                     self.own_done(own, paths);
                 }
             }
             Say::Ran { out, .. } => {
-                let (stage, doing) = (n.stage, std::mem::take(&mut n.doing));
-                match stage {
-                    Stage::Doing => {
-                        self.context_ran(out, doing);
-                        self.context.now = None;
-                    }
-                    // It couldn't read Windows' menu.
-                    Stage::Waiting(_) => self.context_windows(),
-                    _ => n.lines = Some(Vec::new()),
+                if n.stage == Stage::Doing && !n.admin {
+                    let doing = std::mem::take(&mut n.doing);
+                    self.context_ran(out, doing);
+                    self.context.now = None;
+                    return;
                 }
+                // It couldn't read Windows' menu.
+                (n.lines, n.full) = (Some(Vec::new()), true);
+                if n.admin {
+                    return self.context_admin();
+                }
+                self.context_know();
             }
         }
     }
@@ -537,57 +679,68 @@ impl App {
         self.context.ready = false;
         let Some(n) = self.context.now.as_mut() else { return };
         match n.stage {
-            Stage::Looking | Stage::Waiting(_) => self.context_windows(),
-            Stage::Wheel | Stage::List => n.lost = true,
+            Stage::Looking => self.context_windows(),
+            Stage::Open => {
+                (n.lost, n.full) = (true, true);
+                n.lines.get_or_insert_default();
+                self.context_know();
+            }
             Stage::Doing => {
                 let label = std::mem::take(&mut n.doing).0;
                 self.context.now = None;
+                self.context_timer_off();
                 self.island.show(Show::Failed { label: if label.is_empty() { "Menu".into() } else { label }, reason: "Windows' menu stopped working".into() });
             }
         }
     }
 
-    /// What's there is known: its wheel opens.
-    fn context_wheel(&mut self, place: Place) {
+    /// What's there is known. Windows' whole menu is read from here on: the
+    /// lists are ready by the time anyone looks at them.
+    fn context_found(&mut self, place: Place) {
         self.context_timer_off();
-        let seven = places(&place, comes_out(&place.path));
-        let name = title(&place);
-        let now = self.now();
+        let on_start = is_app(&place) && self.pinned_on_start(&place.path);
         let Some(n) = self.context.now.as_mut() else { return };
-        n.does = seven.iter().map(|p| p.as_ref().map(|(does, _)| *does)).collect();
+        (n.comes_out, n.on_start) = (comes_out(&place.path), on_start);
         n.place = Some(place);
-        n.stage = Stage::Wheel;
-        let (id, held, hold, at) = (n.id, n.hold && !n.up, n.hold, n.at);
-        let hand = if hold { Hand::Mouse } else { self.engine.hand() };
-        let effects = self.engine.open_places(hand, &name, seven.into_iter().map(|p| p.map(|(_, w)| w)).collect(), held, now);
-        self.apply(effects);
-        if hold {
-            self.aim.start_at(at);
-            self.sync_aim();
+        let (id, go) = (n.id, n.go.is_some());
+        if go {
+            self.context_open();
         }
-        self.schedule_tick();
-        // The whole menu is read while the wheel is looked at, for More and New.
         if let Some(h) = &self.context.helper {
             h.ask(Ask::Menu { id });
         }
     }
 
-    /// A place on the wheel was chosen.
-    pub(super) fn context_placed(&mut self, place: usize) {
-        let Some(n) = self.context.now.as_mut().filter(|n| n.stage == Stage::Wheel) else { return };
-        let Some(does) = n.does.get(place).copied().flatten() else { return self.context_drop() };
-        match does {
-            Does::Verb(verb) => self.context_verb(verb),
-            Does::Own(own) => self.context_own(own),
-            Does::List(part) => {
-                n.stage = Stage::Waiting(part);
-                if n.lost && matches!(part, Part::All | Part::New) {
-                    return self.context_windows();
-                }
-                self.later(TIMER_CONTEXT, LINES_MS);
-                self.context_waiting();
-            }
+    fn context_open(&mut self) {
+        let shelf = self.shelf_there();
+        let Some(n) = self.context.now.as_mut() else { return };
+        let Some(name) = n.place.as_ref().map(title) else { return };
+        n.stage = Stage::Open;
+        n.shown = n.options(shelf);
+        let (id, at, lines, held) = (n.id, n.at, n.shown.clone(), n.go == Some(true) && !n.up);
+        let pid = self.context.helper.as_ref().map_or(0, Helper::pid);
+        let menu = self.open_menu(About::Context(id), &name, at, lines, pid, Some(Round { held, drop: None }));
+        if let Some(n) = self.context.now.as_mut() {
+            n.menu = Some(menu);
         }
+    }
+
+    /// The shelf is the island's: with that off there's none to send to.
+    fn shelf_there(&self) -> bool {
+        let island = &self.engine.config().island;
+        island.enabled && island.shelf
+    }
+
+    /// More is known of Windows' lines: the options that show it change.
+    fn context_know(&mut self) {
+        let shelf = self.shelf_there();
+        let Some(n) = self.context.now.as_mut() else { return };
+        let Some(menu) = n.menu.filter(|_| n.stage == Stage::Open) else { return };
+        let now = n.options(shelf);
+        for line in now.iter().filter(|l| !n.shown.contains(l)) {
+            self.island.show(Show::Menu(MenuShow::Put { id: menu, line: Box::new(line.clone()) }));
+        }
+        n.shown = now;
     }
 
     fn context_verb(&mut self, verb: Verb) {
@@ -650,66 +803,46 @@ impl App {
         self.island.show(Show::Failed { label, reason });
     }
 
-    /// A list that was chosen opens once its lines are there.
-    fn context_waiting(&mut self) {
-        let shelf = self.engine.config().island.shelf;
-        let Some((part, place)) = self.context.now.as_ref().and_then(|n| if let Stage::Waiting(part) = n.stage { Some((part, n.place.clone()?)) } else { None }) else { return };
-        let on_start = part == Part::All && is_app(&place) && self.pinned_on_start(&place.path);
+    /// Windows' own line for running it as administrator, once that's known.
+    fn context_admin(&mut self) {
         let Some(n) = self.context.now.as_mut() else { return };
-        let (name, lines) = match part {
-            Part::View => ("View", view_lines(&place)),
-            Part::Sort => ("Sort by", sort_lines(&place)),
-            Part::New => {
-                let made = n.behind.values().find(|lines| lines.iter().any(|l| l.verb == "newfolder"));
-                match made {
-                    Some(lines) => ("New", windows_lines(lines, &n.behind)),
-                    None if n.full => return self.context_windows(),
-                    None => return,
-                }
-            }
-            Part::All => {
-                let Some(theirs) = &n.lines else { return };
-                let mut lines = own_lines(&place, shelf, on_start);
-                lines.push(Line::separator());
-                lines.extend(windows_lines(theirs, &n.behind));
-                if n.hold {
-                    lines.push(Line::separator());
-                    lines.push(Line::new(Own::Windows.id(), "Windows' own menu"));
-                }
-                ("Menu", lines)
-            }
+        let Some(lines) = &n.lines else {
+            (n.admin, n.stage) = (true, Stage::Doing);
+            return self.later(TIMER_CONTEXT, LINES_MS);
         };
-        n.stage = Stage::List;
-        let (id, at, icons) = (n.id, n.at, n.icons.clone());
+        let line = lines.iter().find(|l| l.verb == "runas").map(|l| l.id);
+        let id = n.id;
+        n.admin = false;
         self.context_timer_off();
-        let pid = self.context.helper.as_ref().map_or(0, Helper::pid);
-        let menu = self.open_menu(About::Context(id), name, at, lines, pid);
-        for (line, art) in icons {
-            self.island.show(Show::Menu(MenuShow::Icon { id: menu, line, art }));
-        }
-        if let Some(n) = self.context.now.as_mut() {
-            n.list = Some(menu);
+        match line {
+            Some(line) => self.context_ask(Ask::Run { id, line }, ("As admin", "shield")),
+            None => {
+                self.context_forget();
+                self.context.now = None;
+                self.island.show(Show::Failed { label: "As admin".into(), reason: "Windows can't run this as administrator".into() });
+            }
         }
     }
 
-    /// The list couldn't be shown.
+    /// The menu couldn't be shown.
     pub(super) fn context_native(&mut self, id: u32) {
         if self.context.now.as_ref().is_some_and(|n| n.id == id) {
             self.context_windows();
         }
     }
 
-    /// The list went with nothing chosen.
+    /// It went with nothing chosen.
     pub(super) fn context_closed(&mut self, id: u32) {
         if self.context.now.as_ref().is_some_and(|n| n.id == id) {
-            self.context_drop();
+            self.context_forget();
         }
     }
 
-    /// A line of the list was chosen.
+    /// An option or a line was chosen.
     pub(super) fn context_chosen(&mut self, id: u32, line: u32) {
-        if self.context.now.as_ref().is_none_or(|n| n.id != id) {
-            return;
+        let Some(n) = self.context.now.as_mut().filter(|n| n.id == id) else { return };
+        if !std::mem::replace(&mut n.up, true) {
+            hold::over();
         }
         match Own::of(line) {
             Some(own) => self.context_own(own),
@@ -721,13 +854,26 @@ impl App {
         let Some(n) = self.context.now.as_mut() else { return };
         let Some(place) = n.place.clone() else { return };
         match own {
+            Own::Open => self.context_verb(Verb::Open),
+            Own::Cut => self.context_verb(Verb::Cut),
+            Own::Copy => self.context_verb(Verb::Copy),
+            Own::Rename => self.context_verb(Verb::Rename),
+            Own::Delete => self.context_verb(Verb::Delete),
+            Own::Eject => self.context_verb(Verb::Eject),
+            Own::Properties => self.context_verb(Verb::Properties),
+            Own::Admin => self.context_admin(),
             Own::Paste => self.context_verb(Verb::Paste),
             Own::Refresh => self.context_verb(Verb::Refresh),
             Own::View(v) => self.context_verb(Verb::View(v)),
             Own::SortBy(by) => self.context_verb(Verb::Sort(by, place.sort.is_some_and(|(_, down)| down))),
             Own::SortDown(down) => self.context_verb(Verb::Sort(place.sort.map_or(Column::Name, |(by, _)| by), down)),
-            Own::ViewList | Own::SortList => self.context_drop(),
+            // These only open their lists.
+            Own::ViewList | Own::SortList | Own::OpenWith | Own::New | Own::Apps | Own::More => self.context_forget(),
             Own::Windows => self.context_windows(),
+            Own::Style => {
+                self.context_forget();
+                self.open_settings_at("menu");
+            }
             // Every path selected, not only the first, which is known here.
             Own::CopyPath | Own::Shelf if place.count > 1 => {
                 n.own = Some(own);
@@ -735,7 +881,7 @@ impl App {
                 self.context_ask(Ask::Paths { id }, ("Copy paths", "link"));
             }
             _ => {
-                self.context_drop();
+                self.context_forget();
                 self.own_done(own, vec![place.path]);
             }
         }
@@ -785,12 +931,6 @@ fn windows_terminal() -> Option<String> {
     std::fs::symlink_metadata(&wt).is_ok().then(|| wt.display().to_string())
 }
 
-/// Whether these effects opened or closed a wheel, so what's behind the menu's
-/// may have to go.
-pub(super) fn touches_wheel(effects: &[Effect]) -> bool {
-    effects.iter().any(|e| matches!(e, Effect::WheelClosed))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -807,37 +947,124 @@ mod tests {
         Place { kind, count, path: path.into(), folder: "C:\\made up".into(), desktop: false, can, view: Some(View::Details), sort: Some((Column::Date, true)) }
     }
 
-    fn names(p: &Place, comes_out: bool) -> Vec<String> {
-        places(p, comes_out).iter().map(|x| x.as_ref().map_or("-".into(), |(_, w)| if w.why_not.is_some() { format!("({})", w.label) } else { w.label.clone() })).collect()
+    fn nothing(behind: &HashMap<u32, Vec<ipc::Line>>) -> Known<'_> {
+        Known { lines: None, behind, full: false, shelf: false, on_start: false, pressed: true }
+    }
+
+    /// Options as they show: greyed ones in brackets, lists with their count.
+    fn names(p: &Place, comes_out: bool, known: &Known) -> Vec<String> {
+        let said = |l: &Line| match (l.off, l.count) {
+            (true, _) => format!("({})", l.label),
+            (_, 0) => l.label.clone(),
+            (_, n) => format!("{} {n}", l.label),
+        };
+        options(p, comes_out, known).iter().map(said).collect()
+    }
+
+    fn theirs(id: u32, text: &str, verb: &str) -> ipc::Line {
+        ipc::Line { id, text: text.into(), verb: verb.into(), ..ipc::Line::default() }
+    }
+
+    fn list(id: u32, text: &str) -> ipc::Line {
+        ipc::Line { id, text: text.into(), more: true, ..ipc::Line::default() }
+    }
+
+    /// Windows' menu for a file, as it comes, with made-up programs, in no
+    /// language there is.
+    fn a_file() -> (Vec<ipc::Line>, HashMap<u32, Vec<ipc::Line>>) {
+        let bar = ipc::Line::default;
+        let lines = vec![
+            theirs(1, "Opun", "open"), theirs(2, "Prunt", "print"), list(0x1_0001, "Beam"), theirs(3, "Edut in Pad", "{ca6cc9f1-867a-481e-951e-a28c5e4f01ea}"), theirs(4, "Favourut", "pintohomefile"), theirs(5, "Opun with Coder", "coder"),
+            bar(), list(0x1_0002, "Packer"),
+            bar(), list(0x1_0003, "Opun wuth"),
+            bar(), list(0x1_0004, "Guve uccess"), theirs(6, "Older versuns", "previousversions"),
+            bar(), list(0x1_0005, "Sund to"),
+            bar(), theirs(7, "Cut", "cut"), theirs(8, "Copy", "copy"),
+        ];
+        let behind = HashMap::from([
+            (0x1_0002, vec![theirs(20, "Pack", "pack")]),
+            (0x1_0003, vec![theirs(30, "Pad", ""), theirs(31, "Coder", ""), bar(), theirs(32, "Shop", ""), theirs(33, "Choose", "openas")]),
+        ]);
+        (lines, behind)
     }
 
     #[test]
-    fn every_kind_has_its_places_and_more_is_at_the_bottom() {
-        assert_eq!(names(&place(Kind::Files), false), ["Open", "Copy", "Paste", "More", "Delete", "Cut", "Rename"]);
-        assert_eq!(names(&place(Kind::Folder), false), ["Open", "Copy", "Terminal", "More", "Delete", "Cut", "Copy path"]);
-        assert_eq!(names(&place(Kind::Background), false), ["New", "Paste", "View", "More", "Sort by", "Terminal", "Copy path"]);
-        assert_eq!(names(&place(Kind::Drive), true), ["Open", "Eject", "Properties", "More", "Disk cleanup", "Copy path", "-"]);
+    fn every_kind_has_its_options_and_they_keep_their_places() {
+        let none = HashMap::new();
+        let known = nothing(&none);
+        assert_eq!(names(&place(Kind::Files), false, &known), ["Open", "Open with", "Cut", "Copy", "Rename", "Apps", "More", "Delete"]);
+        assert_eq!(names(&place(Kind::Folder), false, &known), ["Open", "Terminal", "Cut", "Copy", "Rename", "Apps", "More", "Delete"]);
+        assert_eq!(names(&place(Kind::Background), false, &known), ["Paste", "New", "View", "Sort by", "Refresh", "Terminal", "Apps", "More"]);
+        assert_eq!(names(&place(Kind::Drive), true, &known), ["Open", "Terminal", "Copy path", "Clean up", "Properties", "Apps", "More", "Eject"]);
+        assert_eq!(names(&place(Kind::Drive), false, &known).len(), 7, "a disk that stays in");
+        let mut p = place(Kind::Files);
+        p.path = "C:\\made up\\Some App.LNK".into();
+        assert_eq!(names(&p, false, &known)[1], "As admin");
+        let known = Known { lines: Some(&[]), full: true, ..nothing(&none) };
+        assert_eq!(names(&p, false, &known)[1], "(As admin)", "a shortcut to a picture");
     }
 
     #[test]
-    fn what_cant_be_had_leaves_a_gap_and_nothing_moves() {
+    fn what_cant_be_had_is_greyed_where_it_was_and_says_why() {
+        let none = HashMap::new();
+        let known = nothing(&none);
         let mut p = place(Kind::Files);
         p.can = Can::default();
-        assert_eq!(names(&p, false), ["Open", "-", "(Paste)", "More", "-", "-", "-"]);
-        p.can = place(Kind::Files).can;
+        assert_eq!(names(&p, false, &known), ["Open", "Open with", "(Cut)", "(Copy)", "(Rename)", "Apps", "More", "(Delete)"]);
+        assert!(options(&p, false, &known).iter().all(|l| l.off == !l.why.is_empty()));
         p.count = 3;
-        assert_eq!(names(&p, false)[6], "(Rename)");
-        assert_eq!(title(&p), "3 items");
-        assert_eq!(names(&place(Kind::Drive), false)[1], "-", "a disk that stays in");
+        assert_eq!((title(&p).as_str(), options(&p, false, &known)[4].why), ("3 items", "One at a time"));
+        let mut p = place(Kind::Background);
+        p.can.paste = false;
+        assert_eq!(names(&p, false, &known)[0], "(Paste)");
     }
 
     #[test]
-    fn only_delete_is_careful() {
+    fn only_delete_is_careful_and_its_last() {
+        let none = HashMap::new();
         for kind in [Kind::Files, Kind::Folder, Kind::Background, Kind::Drive] {
-            for (does, w) in places(&place(kind), true).into_iter().flatten() {
-                assert_eq!(w.careful, does == Does::Verb(Verb::Delete), "{}", w.label);
+            let all = options(&place(kind), true, &nothing(&none));
+            for (i, l) in all.iter().enumerate() {
+                assert_eq!(l.care, l.id == Own::Delete.id(), "{}", l.label);
+                assert!(!l.care || i == all.len() - 1);
             }
         }
+    }
+
+    #[test]
+    fn other_programs_lines_are_told_from_windows_in_any_language() {
+        let (lines, mut behind) = a_file();
+        let known = Known { lines: Some(&lines), full: true, ..nothing(&behind) };
+        assert_eq!(labels(&known.apps().unwrap()), ["Beam", "Edut in Pad", "Opun with Coder", "Packer"]);
+        assert_eq!(labels(&known.open_with().unwrap()), ["Pad", "Coder", "-", "Shop", "Choose"]);
+        assert_eq!(names(&place(Kind::Files), false, &known), ["Open", "Open with 2", "Cut", "Copy", "Rename", "Apps 4", "More", "Delete"]);
+        // Nothing of Windows' menu is left out of the whole list.
+        let all = known.all(&place(Kind::Files));
+        assert!(lines.iter().filter(|l| l.id != 0).all(|l| all.iter().any(|a| a.id == l.id)));
+        assert_eq!(all.last().unwrap().id, Own::Windows.id());
+        // Over nothing it's about the desktop, so the menu's own look is there too.
+        let last = |p: &Place, pressed: bool| labels(&Known { lines: Some(&lines), pressed, ..nothing(&behind) }.all(p)).into_iter().rev().take(3).map(String::from).collect::<Vec<_>>();
+        assert_eq!(last(&place(Kind::Background), true), ["Windows' own menu", "Menu style", "-"]);
+        assert_eq!(last(&place(Kind::Background), false)[..2], ["Menu style", "-"]);
+        assert!(!labels(&all).contains(&"Menu style"));
+
+        // Before they've been read, lists open and say so; read and empty, they're greyed.
+        behind.clear();
+        let known = nothing(&behind);
+        let file = options(&place(Kind::Files), false, &known);
+        assert_eq!((file[1].sub.as_deref(), file[5].sub.as_deref(), file[6].sub.as_deref()), (Some(&[][..]), Some(&[][..]), Some(&[][..])));
+        let known = Known { lines: Some(&[]), full: true, ..nothing(&behind) };
+        assert_eq!(names(&place(Kind::Files), false, &known), ["Open", "(Open with)", "Cut", "Copy", "Rename", "(Apps)", "More", "Delete"]);
+    }
+
+    #[test]
+    fn the_empty_desktop_has_new_things_and_no_list_of_windows_among_the_apps() {
+        let bar = ipc::Line::default;
+        let lines = [theirs(1, "Opun Coder", "coder"), bar(), list(0x1_0001, "Guve uccess"), bar(), list(0x1_0002, "Nuw"), bar(), theirs(2, "Prop", "properties")];
+        let behind = HashMap::from([(0x1_0002, vec![theirs(9, "Fulder", "newfolder"), theirs(10, "Text", ".txt")])]);
+        let known = Known { lines: Some(&lines), full: true, ..nothing(&behind) };
+        assert_eq!(labels(&known.apps().unwrap()), ["Opun Coder"]);
+        assert_eq!(labels(&known.new_things().unwrap()), ["Fulder", "Text"]);
     }
 
     #[test]
@@ -860,19 +1087,20 @@ mod tests {
 
     #[test]
     fn our_own_lines_fit_what_is_selected() {
+        let none = HashMap::new();
+        let own = |p: &Place, shelf: bool, on_start: bool| labels(&own_lines(p, &Known { shelf, on_start, ..nothing(&none) })).into_iter().map(String::from).collect::<Vec<_>>();
         let mut p = place(Kind::Files);
-        assert_eq!(labels(&own_lines(&p, true, false)), ["Copy path", "Send to shelf"]);
+        assert_eq!(own(&p, true, false), ["Copy path", "Paste here", "Send to shelf"]);
+        p.can.paste = false;
         p.path = "C:\\made up\\Some App.LNK".into();
-        assert_eq!(labels(&own_lines(&p, false, false)), ["Copy path", "Pin to dock", "Pin to Start"]);
-        assert_eq!(labels(&own_lines(&p, false, true)), ["Copy path", "Pin to dock"], "it's on Start already");
+        assert_eq!(own(&p, false, false), ["Copy path", "Pin to dock", "Pin to Start"]);
+        assert_eq!(own(&p, false, true), ["Copy path", "Pin to dock"], "it's on Start already");
         p.path = "C:\\made up\\sea.JPG".into();
-        assert_eq!(labels(&own_lines(&p, false, false)), ["Copy path", "Set as wallpaper"]);
+        assert_eq!(own(&p, false, false), ["Copy path", "Set as wallpaper"]);
         p.count = 2;
-        assert_eq!(labels(&own_lines(&p, false, false)), ["Copy paths"]);
-        assert_eq!(labels(&own_lines(&place(Kind::Folder), true, false)), ["Copy path", "Open Terminal here", "Send to shelf"]);
-        let back = own_lines(&place(Kind::Background), true, false);
-        assert_eq!(labels(&back), ["View", "Sort by", "Refresh", "-", "Paste", "Copy path", "Open Terminal here"]);
-        let marked: Vec<&str> = back[1].sub.as_ref().unwrap().iter().filter(|l| l.mark == crate::island::menu::Mark::Dot).map(|l| l.label.as_str()).collect();
+        assert_eq!(own(&p, false, false), ["Copy paths"]);
+        let back = options(&place(Kind::Background), false, &nothing(&none));
+        let marked: Vec<&str> = back[3].sub.as_ref().unwrap().iter().filter(|l| l.mark == crate::island::menu::Mark::Dot).map(|l| l.label.as_str()).collect();
         assert_eq!(marked, ["Date modified", "Descending"]);
     }
 

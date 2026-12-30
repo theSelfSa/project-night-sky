@@ -69,6 +69,8 @@ pub enum Said {
     FirstFrame(u64),
     Still { key: u64, path: PathBuf, ok: bool },
     Trouble(String),
+    /// The graphics card was reset: nothing more can be drawn.
+    Lost,
 }
 
 /// The render thread's handle: commands go in, and its event wakes it.
@@ -126,6 +128,14 @@ pub struct Gpu {
     vs: ID3D11VertexShader,
     scenes: HashMap<&'static str, ID3D11PixelShader>,
     cb: ID3D11Buffer,
+}
+
+impl Gpu {
+    /// The device can't draw any more (a driver update or reset).
+    fn lost(&self) -> bool {
+        // SAFETY: a plain query on our own device.
+        unsafe { self.device.GetDeviceRemovedReason() }.is_err()
+    }
 }
 
 fn fail() -> windows::core::Error {
@@ -466,6 +476,8 @@ fn run(gpu: Gpu, rx: Receiver<Cmd>, wake: HANDLE, said: &dyn Fn(Said)) {
     let mut players: HashMap<String, Player> = HashMap::new();
     let mut look = VideoLook::default();
     let mut beat = Beat::new();
+    // A frame that doesn't come is said once, until one does.
+    let mut told = false;
     loop {
         // Everything asked so far.
         let mut placed = false;
@@ -540,10 +552,12 @@ fn run(gpu: Gpu, rx: Receiver<Cmd>, wake: HANDLE, said: &dyn Fn(Said)) {
         let t = scene_time(now - start, frame.snap > 0.5);
         // Videos with a new frame this tick.
         let mut fresh: Vec<String> = Vec::new();
+        let mut missed = false;
         for (p, pl) in players.iter_mut() {
             if pl.tick() {
                 fresh.push(p.clone());
             }
+            missed |= pl.failed().is_some();
             if let Some(e) = pl.failed()
                 && !pl.told
             {
@@ -564,6 +578,7 @@ fn run(gpu: Gpu, rx: Receiver<Cmd>, wake: HANDLE, said: &dyn Fn(Said)) {
                     unsafe { gpu.context.ClearRenderTargetView(&s.rtv, &[0.0, 0.0, 0.0, 1.0]) };
                 }
                 if pl.copy_to(&s.back, s.bw, s.bh).is_err() {
+                    missed = true;
                     continue;
                 }
             } else {
@@ -574,21 +589,32 @@ fn run(gpu: Gpu, rx: Receiver<Cmd>, wake: HANDLE, said: &dyn Fn(Said)) {
                 f.time = t;
                 f.seed = s.spec.seed;
                 if gpu.draw(&s.rtv, s.bw, s.bh, &s.spec.scene, &f).is_err() {
+                    missed = true;
                     continue;
                 }
             }
             // SAFETY: our own swapchain.
             let hr = unsafe { s.chain.Present(0, DXGI_PRESENT(0)) };
             if hr.is_err() {
-                said(Said::Trouble(format!("present failed: {hr:?}")));
+                missed = true;
+                // At its own rate again, not at every tick.
+                s.last = Some(now);
+                if !std::mem::replace(&mut told, true) && !gpu.lost() {
+                    said(Said::Trouble(format!("present failed: {hr:?}")));
+                }
                 continue;
             }
+            told = false;
             s.last = Some(if s.spec.fps > 0 { drawn_at(s.last, now, s.spec.fps) } else { now });
             PRESENTS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             if !s.shown {
                 s.shown = true;
                 said(Said::FirstFrame(s.spec.key));
             }
+        }
+        if missed && gpu.lost() {
+            said(Said::Lost);
+            return;
         }
     }
 }

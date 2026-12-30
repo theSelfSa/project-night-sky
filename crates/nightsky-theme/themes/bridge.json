@@ -15,6 +15,7 @@
     "motion": "glide",
     "pointer": "console",
     "switcher-style": "cascade",
+    "menu-form": "console",
     "start-style": "deck",
     "island-form": "elbow",
     "island-doors": false,

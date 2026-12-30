@@ -33,6 +33,6 @@ pub use config::{
     CloseEffect, MinimizeEffect, Motion, MotionSettings, ObsSettings, PanelsSettings, Player, QuickLookSettings, Settings, StartButton, StartSections, StartSettings, SwitchBackground, SwitchDesktops, SwitcherSettings, Target, WEB_ADDRESS, WallpaperSettings, Wheel, When, EFFECT_MS, EFFECT_MS_MAX, EFFECT_MS_MIN,
 };
 pub use glass::{GlassRule, GlassSettings};
-pub use engine::{Effect, Engine, Focus, Hand, ListEntry, Place, Resolved, TurnKind, WheelItem, WheelView};
+pub use engine::{Effect, Engine, Focus, Hand, ListEntry, Resolved, TurnKind, WheelItem, WheelView};
 pub use label::{describe, describe_turn};
 pub use typing::{BarKind, Memory as TypingMemory, TypingView};

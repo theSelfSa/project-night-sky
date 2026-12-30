@@ -54,11 +54,12 @@ export function goUp(): boolean {
   return true
 }
 
-/** Finds a row, opening what it's folded in, and lights it for a moment. */
+/** Finds a row, opening what it's folded in, and lights it for a moment. One
+ * that isn't there now is answered for by the row that brings it. */
 export function light(id: string) {
   let tries = 0
   const look = () => {
-    const row = document.querySelector<HTMLElement>(`main [data-id="${CSS.escape(id)}"]`)
+    const row = document.querySelector<HTMLElement>(`main [data-id~="${CSS.escape(id)}"]`)
     if (!row) return void (++tries < 40 && setTimeout(look, 40))
     row.scrollIntoView({ block: 'center', behavior: calm() ? 'auto' : 'smooth' })
     row.classList.add('found')

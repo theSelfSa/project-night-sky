@@ -105,6 +105,12 @@ fn main() {
         lock::let_go();
         return;
     }
+    // Project Night Sky was forced to stop and took its guards with it: what they'd have done.
+    if matches!(args.as_slice(), [_, flag] if flag == "--put-back") {
+        nightsky_win::pointers::restore();
+        nightsky_win::hide::reveal_left(&paths::hidden_file(), paths::HIDDEN_TABLE);
+        return;
+    }
     // The same pictures in the mode asked for, for a design check.
     if let [_, flag, dir, mode] = args.as_slice() {
         if flag == "--thumbnails" {
@@ -444,7 +450,7 @@ fn preview(dir: &std::path::Path) {
             .collect();
         let items = entries
             .into_iter()
-            .map(|e| WheelItem { label: e.label, icon: e.icon, enabled: true, detail: e.detail, art: e.art, active: e.active, ..Default::default() })
+            .map(|e| WheelItem { label: e.label, icon: e.icon, enabled: true, detail: e.detail, art: e.art, active: e.active })
             .collect::<Vec<_>>();
         shows.push(Show::Wheel(WheelView { title: title.into(), index: index.filter(|i| *i < items.len()), items, sticky: true, rotating: true, ..Default::default() }));
         shows
@@ -465,7 +471,7 @@ fn preview(dir: &std::path::Path) {
     };
     // Music and the focus timer at once.
     let activities = {
-        let np = NowPlaying { title: "Midnight City".into(), artist: "M83".into(), app: "Venuta".into(), playing: true, position: Some(64.0), duration: Some(243.0), art: art.clone() };
+        let np = NowPlaying { title: "Low Tide".into(), artist: "Harbour Lights".into(), app: "Venuta".into(), playing: true, position: Some(64.0), duration: Some(243.0), art: art.clone() };
         vec![Show::Media(Some(np.clone())), Show::Status { dial_battery: Some(82), timer_until: Some(std::time::Instant::now() + std::time::Duration::from_secs(1490)) }, Show::NowPlaying(np)]
     };
     let samples: Vec<(&str, Vec<Show>)> = vec![
@@ -492,7 +498,7 @@ fn preview(dir: &std::path::Path) {
         ("ring-apps", ring(apps, Some(1), "Apps")),
         ("ring-layouts", ring(launch::layouts(), Some(1), "Layout")),
         ("confirm", vec![Show::Confirm { icon: "restart".into(), label: "Restart".into(), until: std::time::Instant::now() + std::time::Duration::from_secs(5) }]),
-        ("now-playing", vec![Show::NowPlaying(NowPlaying { title: "Midnight City".into(), artist: "M83".into(), app: "Venuta".into(), playing: true, position: Some(64.0), duration: Some(243.0), art: art.clone() })]),
+        ("now-playing", vec![Show::NowPlaying(NowPlaying { title: "Low Tide".into(), artist: "Harbour Lights".into(), app: "Venuta".into(), playing: true, position: Some(64.0), duration: Some(243.0), art: art.clone() })]),
         ("activities", activities.clone()),
         ("activities-swapped", activities.clone()),
         ("notice", vec![Show::Notice { icon: "notification".into(), title: "Claude Code · nightsky".into(), text: "done".into() }]),
@@ -504,7 +510,7 @@ fn preview(dir: &std::path::Path) {
     ];
     // The dashboard, one sample per pane (the number is how far it was scrolled).
     let facts = vec![
-        Show::Media(Some(NowPlaying { title: "Midnight City".into(), artist: "M83".into(), app: "Venuta".into(), playing: true, position: Some(64.0), duration: Some(243.0), art: art.clone() })),
+        Show::Media(Some(NowPlaying { title: "Low Tide".into(), artist: "Harbour Lights".into(), app: "Venuta".into(), playing: true, position: Some(64.0), duration: Some(243.0), art: art.clone() })),
         Show::Weather(island::Weather { temp_c: 28, feels_c: 30, text: "Partly cloudy".into(), place: "Lisbon".into(), icon: "cloud".into(), humidity: Some(62), wind_kmh: Some(11), high: Some(31), low: Some(21) }),
         Show::Status { dial_battery: Some(82), timer_until: Some(std::time::Instant::now() + std::time::Duration::from_secs(1490)) },
     ];

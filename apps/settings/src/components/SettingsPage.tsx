@@ -71,7 +71,7 @@ export default function SettingsPage(props: { id: string }) {
   const page = pageOf(props.id)!
   const up = parentOf(props.id)
   const all = settingsOn(props.id).filter((s) => !s.in && s.id !== page.main)
-  const usual = all.filter((s) => !s.more && !s.place)
+  const usual = all.filter((s) => !s.top && !s.more && !s.place)
   const after = all.filter((s) => s.place === 'after')
   const more = all.filter((s) => s.more)
   const inside = createMemo(() => subPages(props.id).filter((p) => hasDial() || !p.dial))

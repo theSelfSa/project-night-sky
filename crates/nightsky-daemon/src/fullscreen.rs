@@ -19,6 +19,12 @@ pub fn busy() -> bool {
     matches!(unsafe { SHQueryUserNotificationState() }, Ok(s) if s == QUNS_RUNNING_D3D_FULL_SCREEN || s == QUNS_PRESENTATION_MODE)
 }
 
+/// True while a game or a presentation has the screen, one without a border
+/// too: those say nothing to Windows, and are told by where they're installed.
+pub fn game(front: Option<isize>) -> bool {
+    busy() || front.is_some_and(nightsky_win::focus::looks_like_game)
+}
+
 /// Something has the screen to itself: an exclusive game or a presentation, or
 /// a window in front that fills its screen. Our own window over a whole screen
 /// must never count (the wallpaper picker would quiet itself the moment it took

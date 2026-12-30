@@ -40,7 +40,7 @@ pub struct SwitchItem {
 }
 
 /// Says so for a window running as administrator.
-pub(super) const ABOVE_US: &str = "Runs as admin: the dial can't drive it once it's in front";
+pub(super) const ABOVE_US: &str = "Runs as admin: Night Sky can't reach it once it's in front";
 
 /// What the app tells the switcher.
 #[derive(Clone, Debug, PartialEq)]

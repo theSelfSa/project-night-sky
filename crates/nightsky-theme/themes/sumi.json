@@ -9,6 +9,7 @@
     "dark"
   ],
   "tokens": {
+    "menu-form": "ink",
     "switcher-style": "ink",
     "island-form": "shutter",
     "ink": "#F5F2EA",

@@ -160,12 +160,17 @@ export const Pause = () => (
 
 export function Version() {
   const check = async () => {
+    let version: string | null
     try {
-      const version = await api.updateCheck()
-      if (!version) return say('Project Night Sky is up to date')
+      version = await api.updateCheck()
+    } catch {
+      return say("The update server can't be reached. Nothing changed.", true)
+    }
+    if (!version) return say('Project Night Sky is up to date')
+    try {
       if (await ask({ title: `Version ${version} is ready`, body: 'Project Night Sky stops, updates and starts again.', yes: 'Install it', no: 'Not now' })) await api.updateInstall()
     } catch {
-      say("The update server can't be reached. Nothing changed.", true)
+      say(`Version ${version} couldn't be installed. The one you have still works.`, true)
     }
   }
   return (

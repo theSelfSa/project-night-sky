@@ -6,8 +6,10 @@ import { say } from '../components/ui'
 import { whileInFront } from '../front'
 import { go } from '../go'
 import { Backdrop, MiniDock, MiniIsland, MiniStart, MiniWidgets, MiniWindow } from '../heroes/scene'
+import { MiniMenu } from '../heroes/menu'
 import { changeWords, pageName, whenWords } from '../history'
 import { pageOf, setting, valueWords } from '../list'
+import { styleCalled, styleNow, tryMenu } from '../menu'
 import { lookForProblems, problems } from '../problems'
 import { changes, get, undoNamed, usual } from '../store'
 import { chooseWallpaper, readWallpaper, shown } from '../wallnow'
@@ -27,6 +29,7 @@ const PARTS: Part[] = [
   { id: 'widgets', about: 'Clocks, weather, music and more, on your wallpaper.', facts: () => { const n = here()?.widgets.length ?? 0; return [['On your desktop', !here() ? 'Off' : `${n} ${n === 1 ? 'widget' : 'widgets'}`]] } },
   { id: 'windows', about: 'How windows open, move, snap and show in Alt+Tab.', facts: () => [["Project Night Sky's Alt+Tab", up(word('island.switcher'))], ['Snapping', up(word('builtin.snapping'))]] },
   { id: 'start', about: 'Finds apps, files and settings as you type.', facts: () => [['Windows key opens it', up(word('start.win_key'))], ['Space shows a preview', up(word('quick_look.on'))]] },
+  { id: 'menu', about: 'What you can do with a file or the desktop, round the pointer.', facts: () => [['Opens with', up(word('controls.menu_by_holding'))], ['Style', styleCalled(styleNow())]], extra: () => <button class="btn" onClick={() => void tryMenu()}>Try it</button> },
   { id: 'dock', about: 'Your apps along the bottom, in place of the taskbar.', facts: () => [['Height', word('dock.height')], ['Hides', up(word('dock.hide'))]] },
 ]
 
@@ -38,7 +41,7 @@ const REST: [string, string, string][] = [
   ['Window effects', 'builtin.effects', 'windows/effects'],
   ['Glass', 'glass.on', 'windows/glass'],
   ['Quick Look', 'quick_look.on', 'start/files'],
-  ['Right-click wheel', 'controls.hold_menu', 'start/files'],
+  ['Mouse buttons', 'controls.mouse', 'keys'],
   ['Windows key', 'start.win_key', 'keys/windows'],
 ]
 
@@ -70,6 +73,7 @@ export default function Home() {
           <Piece id="island" class="p-island"><MiniIsland /></Piece>
           <Piece id="widgets" class="p-widgets"><MiniWidgets /></Piece>
           <Piece id="windows" class="p-windows"><MiniWindow /></Piece>
+          <Piece id="menu" class="p-menu"><MiniMenu /></Piece>
           <Piece id="start" class="p-start"><MiniStart /></Piece>
           <Piece id="dock" class="p-dock"><MiniDock scale={0.62} /></Piece>
         </div>

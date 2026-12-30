@@ -69,6 +69,16 @@ pub fn set(path: &str) -> bool {
     with(|w| unsafe { w.SetWallpaper(PCWSTR::null(), &path) }).is_ok()
 }
 
+/// No picture: Windows' plain colour, on every monitor. The picture is taken
+/// away, as Windows' own Settings does; the shell object's `Enable(false)` would
+/// switch the background itself off, for the next picture too.
+pub fn clear() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{SPI_SETDESKWALLPAPER, SPIF_SENDCHANGE, SPIF_UPDATEINIFILE, SystemParametersInfoW};
+    let mut none = [0u16];
+    // SAFETY: an empty string that outlives the call.
+    unsafe { SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, Some(none.as_mut_ptr().cast()), SPIF_UPDATEINIFILE | SPIF_SENDCHANGE) }.is_ok()
+}
+
 /// The picture shown now (when every monitor shows the same one).
 pub fn current() -> Option<String> {
     // SAFETY: the returned string is copied, then freed with the COM allocator.
@@ -141,6 +151,13 @@ pub fn current_on(monitor: &str) -> Option<String> {
     let monitor = HSTRING::from(monitor);
     // SAFETY: the string outlives the call; the answer is copied and freed.
     taken(with(|w| unsafe { w.GetWallpaper(&monitor) }).ok()?).filter(|p| !p.is_empty())
+}
+
+/// Windows says this monitor has no picture (not that it couldn't be asked).
+pub fn plain_on(monitor: &str) -> bool {
+    let monitor = HSTRING::from(monitor);
+    // SAFETY: the string outlives the call; the answer is copied and freed.
+    with(|w| unsafe { w.GetWallpaper(&monitor) }).is_ok_and(|p| taken(p).is_none_or(|p| p.is_empty()))
 }
 
 /// How Windows fits the picture (one setting for every monitor).

@@ -86,6 +86,18 @@ test('the words people use find what they mean', () => {
   assert.equal(find('').count, 0)
 })
 
+test('the right-click menu is found by any of its names, and old links end on its page', () => {
+  const top = (q: string) => find(q).settings[0]?.items[0]?.id
+  for (const q of ['right click', 'right-click menu', 'context menu', 'right click menu']) assert.equal(top(q), 'controls.hold_menu', q)
+  for (const q of ['right click style', 'right-click menu style', 'context menu style', 'change right click style', 'right click shape', 'hexagons', 'crescent']) assert.equal(top(q), 'appearance.menu', q)
+  for (const q of ['hold right click', 'right click only when held']) assert.equal(top(q), 'controls.menu_by_holding', q)
+  assert.ok(find('right click').extras.some((e) => e.place.page === 'menu'))
+  for (const link of ['home#Hold right-click for the menu', 'start/files#Right-click wheel', 'start/files#controls.hold_menu']) assert.deepEqual(resolve(link), { page: 'menu', id: 'controls.hold_menu' }, link)
+  assert.deepEqual(resolve('start/files#appearance.menu'), { page: 'menu', id: 'appearance.menu' })
+  assert.equal(top('start style'), 'appearance.start')
+  assert.equal(top('alt tab style'), 'appearance.switcher')
+})
+
 test('without a dial nothing about it is found', () => {
   assert.ok(find('knob', [], true).count > 0)
   assert.equal(find('knob', [], false).count, 0)

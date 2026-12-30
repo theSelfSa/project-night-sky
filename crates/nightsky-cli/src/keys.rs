@@ -108,6 +108,11 @@ pub(crate) fn once_let_go<T, E>(pause: Duration, mut touch: impl FnMut() -> Resu
 /// Asks Windows for administrator rights to run `nightsky keys <step>`, and says
 /// how it went.
 pub fn elevate(step: &str) -> Result<(), String> {
+    // It runs as you with your administrator rights. Someone else's password at
+    // the prompt would set it up for them.
+    if step == "install-now" && !nightsky_win::process::administrator() {
+        return Err("this needs an administrator account, and yours isn't one".into());
+    }
     let me = std::env::current_exe().map_err(|e| e.to_string())?;
     match nightsky_win::shell::run_as_admin(&me.to_string_lossy(), &format!("keys {step}"))? {
         0 => Ok(()),
@@ -123,7 +128,14 @@ pub fn status() -> &'static str {
     if beside.and_then(|b| std::fs::read(b).ok()).is_some_and(|ours| std::fs::read(set_up).is_ok_and(|theirs| ours != theirs)) {
         return "update";
     }
-    if nightsky_win::admin_keys::running() { "on" } else { "stopped" }
+    if nightsky_win::admin_keys::running() {
+        "on"
+    } else if nightsky_win::process::administrator() {
+        "stopped"
+    } else {
+        // Another account's: nothing here to start.
+        "off"
+    }
 }
 
 /// After an upgrade: brings a helper you set up up to date, which needs the

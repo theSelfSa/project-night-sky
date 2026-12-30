@@ -9,9 +9,10 @@ is separate, and so is the one to [wheels](WHEELS.md).
 Start opens with the Windows key, Win+S or the dock's Start button. Type and press Enter.
 
 - **It finds** apps, games, open windows, desktops, recent files, Windows' and Project Night Sky's settings, and
-  files and folders on all your drives by name. Nothing inside a file is read. It keeps its own small
-  list of names, or asks Everything if that is running. Start and files › Search turns this off or
-  leaves folders out.
+  files and folders on this PC's own drives by name, not on network or removable ones. Nothing inside
+  a file is read. It keeps its own small list of names, or asks Everything if that is running. The first
+  list takes a few minutes, and waits while energy saver is on. Start and files › Search turns this off
+  or leaves folders out.
 - **It works out** sums and changes of units.
 - **It does things you type**, such as `timer 10 tea`, `desktop 2` or `volume 40`.
 - **It goes through folders.** Type a path such as `D:\Work\`. Tab goes in, Ctrl+Backspace goes out.
@@ -27,6 +28,9 @@ Two styles of Start are built: Flight Deck and Tribunal. Either works with any t
 Right-click the dock's Start button for Windows' power menu. If you'd rather keep Windows' Start, turn
 off Project Night Sky's Start under Keys and mouse › Windows' own shortcuts, and set The dock's Start opens to
 Windows' Start.
+
+While a screen reader such as Narrator runs, the Windows key and Win+A are Windows' own, because a screen
+reader can't read this Start.
 
 ## The dock
 
@@ -109,7 +113,8 @@ Dive, Sortie and Spread.
 - Windows › Alt+Tab chooses the style, whether other desktops' windows are in it, and which apps are
   left out.
 
-While a game has the screen, Alt+Tab is Windows' own.
+While a game has the screen, Alt+Tab is Windows' own. That includes a game in a window without a border
+when it's installed in Steam's, Epic's or another store's games folder.
 
 ## All windows at once
 
@@ -149,15 +154,37 @@ and Win+Ctrl+F4. Project Night Sky adds:
 - moving the window in front to another desktop, or keeping it on all of them, from the Desktops wheel
   or an app's menu on the dock.
 
-## The right-button menu
+## The right-click menu
 
-Hold the right button over files in File Explorer or on the desktop, and their menu opens as a wheel.
-Open, Copy, Paste, Cut, Rename and Delete are always in the same place, and More has everything in
-Windows' own menu. Let go on a choice, or let go early and click. Empty space, folders and drives have
-wheels of their own.
+Right-click a file, a folder, a drive or empty space in File Explorer or on the desktop, and the menu
+opens round the pointer. Each option is always in the same place, so your hand learns it:
 
-A plain right-click still opens Windows' own menu. Delete only sends things to the Recycle Bin. The
-switch is Right-click wheel, under Start and files › Files.
+| Do this | And |
+| --- | --- |
+| Click an option | It's done. One with more behind it opens a list beside it |
+| Hold, point and let go | The same in one move |
+| Scroll, or type a name | Goes through a long list |
+| Click the middle, or press Esc | Goes back a step, or closes it |
+| Arrows and Enter | Go round, open a list and choose. The dial turns and presses |
+| Hold Shift and right-click | Windows' own menu |
+
+**Open with** has the programs that open the file, and **Apps** what your programs add, such as 7-Zip.
+**More** has everything in Windows' own menu. An option that can't be used now is grey and says why.
+Delete only sends things to the Recycle Bin.
+
+Drag files with the right button and let go: moving, copying and a shortcut are options too, and the
+marked one is what an ordinary drag would have done.
+
+It moves the way the wheel does: plates slam home on their rods, a shutter opens, a lock runs round to
+what you point at, and the option you choose fires. What a theme wears on the wheel it wears here too:
+rain, dust or leaves, veins, cables, print dots, kanji, or names that are typed, rolled or written in.
+With Motion on Calm it's there at once, with none of that moving.
+
+Every theme comes with one of its eight styles. **Right-click menu** in Settings has a picture of each in
+your theme's colours: keep the theme's, or click one to have it in every theme. There you can also have
+the menu only when the right button is held, give it a key, turn it off, or press **Try it** to open one
+that does nothing. More, on the desktop's menu, has **Menu style**, which goes to the same page. Menus
+inside other programs stay their own.
 
 ## Quick Look
 

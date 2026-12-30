@@ -46,6 +46,19 @@ wait for you to approve the prompt. Approve that prompt only when you asked for 
 - **It needs another part.** Win+A and Win+N need the dock. Settings dims what can't do anything now, and says
   why.
 - **A game or a full-screen app has the screen.** Many parts stand aside then.
+- **A screen reader runs.** The Windows key and Win+A are Windows' own until it closes.
+- **Another app changes the same thing.** StartAllBack, ExplorerPatcher and Open-Shell also replace the
+  taskbar or Start. Use one or the other: turn the part off here, or in that app.
+
+## It's hard to see in a contrast theme
+
+Project Night Sky draws with its own colours and doesn't follow Windows' contrast themes yet. Themes › Font and
+the plain look, Ctrl+Alt+Shift+Backspace, help some.
+
+## No Wi-Fi networks are listed
+
+Windows only lists networks to apps while its Location is on. The network panel says so, and opens the
+page where you turn it on. You stay connected either way.
 
 ## Your settings file has a mistake
 

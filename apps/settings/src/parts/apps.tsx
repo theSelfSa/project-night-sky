@@ -100,7 +100,7 @@ function AddApp(props: { contexts: { key: string; name: string }[]; close: () =>
     <Sheet label="Add an app" onClose={props.close}>
       <header>
         <div class="t">{pick() ? `What kind is ${name(pick()!.exe)}?` : 'Add an open app'}</div>
-        <div class="s">{pick() ? 'The dial uses this kind whenever the app is in front' : 'Pick the app from what is open now'}</div>
+        <div class="s">{pick() ? 'Its keys and wheel are used whenever the app is in front' : 'Pick the app from what is open now'}</div>
       </header>
       <div class="list">
         <Show
@@ -152,7 +152,7 @@ function AddSite(props: { contexts: { key: string; name: string }[]; close: () =
     <Sheet label="Add a website" onClose={props.close}>
       <header>
         <div class="t">{named() ? `What kind is ${words()}?` : 'Add a website'}</div>
-        <div class="s">{named() ? 'The dial uses this kind while a tab with these words in its title is in front' : 'The words the site shows in its browser tab, such as Crunchyroll'}</div>
+        <div class="s">{named() ? 'Its keys and wheel are used while a tab with these words in its title is in front' : 'The words the site shows in its browser tab, such as Crunchyroll'}</div>
       </header>
       <div class="list">
         <Show

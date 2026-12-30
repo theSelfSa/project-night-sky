@@ -172,7 +172,7 @@ impl Surface {
     }
 
     pub fn set_theme(&mut self, theme: &Arc<Theme>) {
-        if let Some(g) = self.gfx.as_mut() {
+        if let Some(g) = self.gfx.as_mut().filter(|g| !Arc::ptr_eq(&g.theme, theme)) {
             g.set_theme(theme.clone());
         }
     }

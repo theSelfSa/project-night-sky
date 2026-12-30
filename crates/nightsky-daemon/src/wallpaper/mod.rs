@@ -205,10 +205,13 @@ fn write_before(m: &std::collections::BTreeMap<String, String>) {
     }
 }
 
+/// A desktop that had no picture, only Windows' colour.
+const PLAIN: &str = "plain colour";
+
 fn live_still(screen: &str, path: &std::path::Path) {
     let mut before = read_before();
     if !before.keys().any(|k| nightsky_win::wallpaper::same_screen(k, screen)) {
-        let now = nightsky_win::wallpaper::current_on(screen).unwrap_or_default();
+        let now = nightsky_win::wallpaper::current_on(screen).unwrap_or_else(|| if nightsky_win::wallpaper::plain_on(screen) { PLAIN.into() } else { String::new() });
         // Never remember one of our own stills as the wallpaper to give back.
         let ours = now.to_ascii_lowercase().contains(&root().join("still").to_string_lossy().to_ascii_lowercase());
         before.insert(screen.to_string(), if ours { String::new() } else { now });
@@ -223,10 +226,10 @@ fn live_restore(screens: Option<&[String]>) {
     let mut before = read_before();
     let keys: Vec<String> = before.keys().filter(|k| screens.is_none_or(|l| l.iter().any(|s| nightsky_win::wallpaper::same_screen(s, k)))).cloned().collect();
     for k in keys {
-        if let Some(was) = before.remove(&k)
-            && !was.is_empty()
-            && std::path::Path::new(&was).exists()
-        {
+        let Some(was) = before.remove(&k) else { continue };
+        if was == PLAIN {
+            nightsky_win::wallpaper::clear();
+        } else if !was.is_empty() && std::path::Path::new(&was).exists() {
             let _ = nightsky_win::wallpaper::set_on(&k, &was);
         }
     }
@@ -560,17 +563,22 @@ impl Worker {
             Daily::Apod => Provider::Apod,
             Daily::Wallhaven => Provider::Wallhaven,
         };
-        let (day, _) = today_local();
+        let (day, minute) = today_local();
+        // A PC left on gets the next one as the day turns.
+        let tomorrow = Instant::now() + Duration::from_secs(u64::from(1440u32.saturating_sub(minute)) * 60 + 30);
         if self.daily_day == day {
+            self.daily_retry = Some(tomorrow);
             return;
         }
         match self.fetch_and_set(p, true) {
             Ok(()) => {
                 self.daily_day = day;
                 self.save_daily();
+                self.daily_retry = Some(tomorrow);
             }
-            // Offline: the network watch says when to try again; busy: later.
-            Err(Trouble::Offline) => {}
+            // Offline: the network watch says when to try again, and so does the
+            // clock: a server that didn't answer is no news from the network.
+            Err(Trouble::Offline) => self.daily_retry = Some(Instant::now() + Duration::from_secs(900)),
             Err(_) => self.daily_retry = Some(Instant::now() + Duration::from_secs(3600)),
         }
     }

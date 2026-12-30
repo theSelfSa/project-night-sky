@@ -12,14 +12,11 @@
 //! - Sound never changes: the knob turns volume and its click plays / pauses
 //!   in every context.
 
-#[path = "places.rs"]
-mod places;
 
 use std::collections::HashMap;
 
 use nightsky_protocol::Control;
 
-pub use places::Place;
 
 use crate::action::{Action, SwitchOp, WindowOp};
 use crate::typing::{self, Memory, Press, Typing, TypingView};
@@ -75,8 +72,6 @@ pub struct WheelItem {
     pub art: Option<String>,
     /// Marked as on now (the app is open, the device in use).
     pub active: bool,
-    /// A place with nothing in it: it isn't drawn, and the others stay put.
-    pub empty: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Default)]
@@ -128,8 +123,6 @@ pub enum Effect {
     WheelClosed,
     /// The wheel closed because an item was chosen (comes with `WheelClosed`).
     WheelChose,
-    /// The place chosen on a wheel from [`Engine::open_places`].
-    Placed(usize),
     /// A rotating ring was chosen: the daemon finds its items and calls
     /// [`Engine::open_list`].
     ListWanted { name: String, title: String },
@@ -184,9 +177,6 @@ enum ItemKind {
     /// The items that did not fit on the ring, as a rotating ring.
     More(Vec<Choice>),
     Unavailable,
-    /// A place the app set, by its number, and one with nothing in it.
-    Place(usize),
-    Empty,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -234,12 +224,6 @@ struct OpenWheel {
     /// A live ring (layouts): turning applies the item under the marker at
     /// once, and Cancel does this to undo it.
     live: Option<Action>,
-    /// The app's own places ([`Engine::open_places`]), and the one a flick
-    /// can't take.
-    places: bool,
-    careful: Option<usize>,
-    /// When the highlight last moved.
-    lit_at: u64,
 }
 
 struct Adjust {
@@ -643,11 +627,6 @@ impl Engine {
         let mut out = Vec::new();
         let Some(w) = self.wheel.take() else { return out };
         self.hand = hand;
-        // The menu for what's selected isn't one of the three.
-        if w.places {
-            out.push(Effect::WheelClosed);
-            return out;
-        }
         let next = match w.name.as_str() {
             "system" => "app",
             "app" => KEYS_WHEEL,
@@ -728,7 +707,7 @@ impl Engine {
         w.deadline = now + idle;
         let slots = w.items.len() + 1;
         let slot = if dx.hypot(dy) < flick { 0 } else { sticky_slot(dx, dy, slots, w.index.map_or(0, |i| i + 1)) };
-        let index = slot.checked_sub(1).filter(|i| w.items[*i].kind != ItemKind::Empty);
+        let index = slot.checked_sub(1);
         if index != w.index {
             w.index = index;
             self.wheel_moved(now, &mut out);
@@ -741,7 +720,6 @@ impl Engine {
         let idle = self.config.settings.wheel_idle_ms;
         let Some(w) = self.wheel.as_mut() else { return };
         w.moved = true;
-        w.lit_at = now;
         w.deadline = now + if w.rotating { idle * 2 } else { idle };
         // A live ring tries the item on at once; Cancel undoes it.
         if let Some(undo) = &w.live {
@@ -1194,13 +1172,7 @@ impl Engine {
             // Cancel (no index) is a stop of its own, between the last item and the first.
             for _ in 0..times {
                 let mut at = w.index.unwrap_or(n);
-                // An empty place is passed over.
-                loop {
-                    at = if right { (at + 1) % (n + 1) } else { (at + n) % (n + 1) };
-                    if at == n || w.items[at].kind != ItemKind::Empty {
-                        break;
-                    }
-                }
+                at = if right { (at + 1) % (n + 1) } else { (at + n) % (n + 1) };
                 w.index = (at < n).then_some(at);
                 // A fast turn stops at Cancel rather than flying past it.
                 if w.index.is_none() {
@@ -1467,9 +1439,6 @@ impl Engine {
             sticky: key.is_none(),
             deadline: now + self.config.settings.wheel_idle_ms,
             live: None,
-            places: false,
-            careful: None,
-            lit_at: now,
         });
         out.extend(self.view(now).map(Effect::Wheel));
     }
@@ -1495,9 +1464,6 @@ impl Engine {
             sticky: true,
             deadline: now + self.config.settings.wheel_idle_ms * 2,
             live: None,
-            places: false,
-            careful: None,
-            lit_at: now,
         });
         out.extend(self.view(now).map(Effect::Wheel));
     }
@@ -1543,11 +1509,6 @@ impl Engine {
                 out.push(Effect::WheelClosed);
                 out.push(Effect::Unavailable { label: choice.label });
             }
-            ItemKind::Place(i) => {
-                out.push(Effect::WheelClosed);
-                out.push(Effect::Placed(i));
-            }
-            ItemKind::Empty => out.push(Effect::WheelClosed),
             ItemKind::Run(action) => {
                 out.push(Effect::WheelClosed);
                 let r = Resolved { target: Target::Action(action.clone()), label: choice.label, icon: choice.icon, feel: 255, confirm: choice.confirm };
@@ -1575,7 +1536,6 @@ impl Engine {
                     detail: c.detail.clone(),
                     art: c.art.clone(),
                     active: c.active,
-                    empty: c.kind == ItemKind::Empty,
                 })
                 .collect(),
             index: w.index,

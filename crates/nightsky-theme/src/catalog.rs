@@ -380,6 +380,7 @@ pub enum Kind {
     Form,
     Switch,
     Start,
+    Menu,
     Pointer,
     Motion,
     Atmosphere,
@@ -420,6 +421,7 @@ macro_rules! rust_type {
     (Form) => { Form };
     (Switch) => { SwitchStyle };
     (Start) => { StartStyle };
+    (Menu) => { crate::wall::MenuForm };
     (Pointer) => { PointerStyle };
     (Motion) => { Motion };
     (Atmosphere) => { Atmosphere };
@@ -442,6 +444,7 @@ macro_rules! parse_value {
     (Form, $raw:expr) => { Form::parse($raw).ok_or_else(|| format!("\"{}\" isn't clamp, shutter, elbow or vee", $raw)) };
     (Switch, $raw:expr) => { SwitchStyle::parse($raw).ok_or_else(|| format!("\"{}\" isn't spread, flip, cascade, riffle, fan, tunnel, magazine, bulkhead, drum, ink, rail, reactor, rider, dive or sortie", $raw)) };
     (Start, $raw:expr) => { StartStyle::parse($raw).ok_or_else(|| format!("\"{}\" isn't deck, schematic, armour, tribunal, skyline, dive, orbit, visor, hive, console or folding", $raw)) };
+    (Menu, $raw:expr) => { crate::wall::MenuForm::parse($raw).ok_or_else(|| format!("\"{}\" isn't a menu form: {}", $raw, crate::wall::MenuForm::ids())) };
     (Pointer, $raw:expr) => { PointerStyle::parse($raw).ok_or_else(|| format!("\"{}\" isn't brush, blade, wire, neon, armour, launch, console or fin", $raw)) };
     (Motion, $raw:expr) => { Motion::parse($raw).ok_or_else(|| format!("\"{}\" isn't snap, heavy, glide or quick", $raw)) };
     (Atmosphere, $raw:expr) => { Atmosphere::parse($raw).ok_or_else(|| format!("\"{}\" isn't none, rain, dust, ash, embers or leaves", $raw)) };
@@ -569,7 +572,7 @@ impl Blend for Vec<u32> {
 macro_rules! whole {
     ($($t:ty),*) => { $(impl Blend for $t {})* };
 }
-whole!(bool, String, Material, Form, SwitchStyle, StartStyle, PointerStyle, Motion, Atmosphere, Centre, Digits, crate::wall::WallTransition, crate::wall::WallPicker, crate::desk::WidgetFrame, crate::desk::ClockStyle);
+whole!(bool, String, Material, Form, SwitchStyle, StartStyle, PointerStyle, Motion, Atmosphere, Centre, Digits, crate::wall::WallTransition, crate::wall::WallPicker, crate::wall::MenuForm, crate::desk::WidgetFrame, crate::desk::ClockStyle);
 
 trait Shown {
     fn shown(&self) -> String;
@@ -653,6 +656,12 @@ impl Shown for crate::wall::WallTransition {
 }
 
 impl Shown for crate::wall::WallPicker {
+    fn shown(&self) -> String {
+        self.id().to_string()
+    }
+}
+
+impl Shown for crate::wall::MenuForm {
     fn shown(&self) -> String {
         self.id().to_string()
     }
@@ -849,6 +858,9 @@ catalog! {
         start_style: Start = "deck", "The Start style this theme brings, unless you choose another: deck (Flight Deck) or tribunal. The older names schematic, armour, skyline, dive, orbit, visor, hive, console and folding still read, and draw Flight Deck";
         start_shadow: Color = "#030008", "The shadows Start's modules cast on what's behind them";
         start_rim: Color = "@line_strong", "The rim round Start's main screen; modules further back have a dimmer one";
+    }
+    "Right-click menu" {
+        menu_form: Menu = "blades", "What the right-click menu is made of, unless you choose another: blades, ink, wings, trails, field, reactor, scope or console";
     }
     "Shape" {
         outline_width: Number = "1.4", "Thickness of cel outlines";

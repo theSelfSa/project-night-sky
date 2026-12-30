@@ -427,8 +427,10 @@ pub struct Controls {
     pub keyboard: bool,
     /// The mouse buttons in `map` are watched.
     pub mouse: bool,
-    /// Holding the right button over files or the desktop opens their menu.
+    /// The right button over files or the desktop opens Project Night Sky's menu.
     pub hold_menu: bool,
+    /// Only holding it does, and a click is Windows' own menu.
+    pub menu_by_holding: bool,
     /// Each key or button, and what it does.
     pub map: HashMap<String, Binding>,
     /// The keys that drive what's open.
@@ -437,7 +439,7 @@ pub struct Controls {
 
 impl Default for Controls {
     fn default() -> Self {
-        Self { dial: true, keyboard: true, mouse: false, hold_menu: true, map: HashMap::new(), wheel: WheelKeys::default() }
+        Self { dial: true, keyboard: true, mouse: false, hold_menu: true, menu_by_holding: false, map: HashMap::new(), wheel: WheelKeys::default() }
     }
 }
 
@@ -688,9 +690,12 @@ pub struct Appearance {
     pub switcher: Option<String>,
     /// Start's style, any with any theme; unset, the theme's own.
     pub start: Option<String>,
-    /// "dark" or "light" for themes that have both, "sun" (light while it's
-    /// up), "hours", or "wallpaper" (light for a bright one, in any theme);
-    /// unset, as Windows is set.
+    /// What the right-click menu is made of, any with any theme; unset, the
+    /// theme's own.
+    pub menu: Option<String>,
+    /// "dark", "light" or "wallpaper" (light for a bright one), in any theme;
+    /// "sun" (light while it's up) or "hours", for themes that have both;
+    /// unset, the theme's own, or as Windows is set when it has both.
     pub mode: Option<String>,
     /// With "hours": when light starts and when dark does, like "07:00".
     pub light_from: Option<String>,
@@ -702,11 +707,16 @@ pub struct Appearance {
     pub colour: Option<String>,
     /// Every colour follows it, not only the accent.
     pub colour_all: bool,
+    /// The font words and titles are in; unset, the theme's.
+    pub font: Option<String>,
     /// Parts taken from other themes: colour, glass, shape, motion, type,
     /// pointer or effects, each a theme's id.
     pub layers: BTreeMap<String, String>,
     /// Graphite as clear glass, so more of the screen shows through.
     pub glass: bool,
+    /// Parts with a look of their own, which nothing above changes: "wheel",
+    /// "dock", "island", "menu" (the right-click menu) or "start".
+    pub parts: BTreeMap<String, crate::vibe_config::OwnLook>,
     /// The mouse pointers follow the theme; unset, they do.
     pub pointers: Option<bool>,
     /// How big the overlays are, in percent: 100, or 150 or 200 for the sofa.
@@ -722,6 +732,10 @@ pub struct IslandSettings {
     pub offset_y: i32,
     /// Hovering the top edge of the screen opens the dashboard.
     pub dashboard: bool,
+    /// The weather in Start, on the dashboard and on the lock screen. Off until
+    /// asked for: whoever is asked sees this PC's internet address. A file
+    /// that doesn't say has it on once it names a city.
+    pub weather: bool,
     pub weather_city: String,
     pub clipboard: bool,
     pub privacy_dots: bool,
@@ -853,6 +867,7 @@ impl Default for IslandSettings {
             enabled: true,
             offset_y: 8,
             dashboard: true,
+            weather: false,
             weather_city: String::new(),
             clipboard: true,
             privacy_dots: true,
@@ -1719,6 +1734,11 @@ pub struct StartSettings {
     /// The Win key alone opens Project Night Sky's Start instead of Windows', and
     /// Win+S opens it ready to search: on unless switched off.
     pub win_key: bool,
+    /// The Windows key is taken inside Explorer, by a DLL of Project Night Sky's
+    /// loaded there, which no window in front can get before. Off, nothing is
+    /// loaded: the keyboard hook takes the key alone, and Win+S, Win+N and Win
+    /// with a number stay Windows'.
+    pub in_explorer: bool,
     /// Win+N opens the dock's clock panel (calendar and notifications)
     /// instead of Windows' notification centre: on unless switched off.
     /// Taken only with [`Self::win_key`] on and the dock there.
@@ -1818,6 +1838,7 @@ impl Default for StartSettings {
         Self {
             button: "nightsky".into(),
             win_key: true,
+            in_explorer: true,
             win_n: true,
             win_a: true,
             web_search: true,
@@ -2026,6 +2047,7 @@ impl Config {
         let user: toml::Table = user.parse().map_err(|e: toml::de::Error| e.to_string())?;
         let version = user.get("version").and_then(toml::Value::as_integer).unwrap_or(FILE_VERSION);
         let own_keys = user.get("controls").and_then(|c| c.get("map")).and_then(toml::Value::as_table).map(|map| map.keys().cloned().collect()).unwrap_or_default();
+        let weather_said = user.get("island").and_then(|i| i.get("weather")).is_some();
         merge(&mut base, user);
         // A key this version doesn't know costs that key, not the whole file:
         // a typo, or a file from a newer Project Night Sky.
@@ -2035,6 +2057,7 @@ impl Config {
         if version > FILE_VERSION {
             ignored.insert(0, format!("version {version}: this file is from a newer Project Night Sky"));
         }
+        config.island.weather |= !weather_said && !config.island.weather_city.trim().is_empty();
         config.ignored = ignored;
         config.own_keys = own_keys;
         Ok(config)
@@ -2586,6 +2609,8 @@ made_up = 2
     fn the_win_key_is_on_unless_switched_off() {
         let win_key = |toml: &str| Config::parse(toml).unwrap().start.win_key;
         assert!(win_key(""), "no [start] at all: on");
+        let inside = |toml: &str| Config::parse(toml).unwrap().start.in_explorer;
+        assert!(inside("") && !inside("[start]\nin_explorer = false\n"), "kept out of Explorer when told");
         assert!(win_key("[start]
 web_search = false
 "), "[start] without the key: on");
@@ -2648,6 +2673,18 @@ win_a = false
         assert!(win_n("[start]\nwin_key = false\n"), "its own switch, apart from the Win key's");
         assert!(!win_n("[start]\nwin_n = false\n"), "switched off stays off");
         assert!(win_n("[start]\nwin_n = true\n"), "switched on stays on");
+    }
+
+    /// Nobody is asked about the weather until you say so: a new file has it
+    /// off, and one that names a city from before there was a switch has it on.
+    #[test]
+    fn the_weather_is_off_until_asked_for() {
+        let weather = |file: &str| Config::parse(file).unwrap().island.weather;
+        assert!(!weather(""));
+        assert!(!weather("[island]\nweather_city = \" \"\n"));
+        assert!(weather("[island]\nweather_city = \"Lisbon\"\n"));
+        assert!(!weather("[island]\nweather = false\nweather_city = \"Lisbon\"\n"), "switched off, a city doesn't turn it on");
+        assert!(weather("[island]\nweather = true\n"));
     }
 
     #[test]

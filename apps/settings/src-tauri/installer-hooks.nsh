@@ -41,6 +41,12 @@
 !macroend
 
 !macro NSIS_HOOK_PREINSTALL
+  ; Windows 10 lacks what the dock, the desktop and the menus are drawn with.
+  ReadRegStr $0 HKLM "SOFTWARE\Microsoft\Windows NT\CurrentVersion" "CurrentBuildNumber"
+  IntCmp $0 22000 nightsky_windows11 0 nightsky_windows11
+    MessageBox MB_OK|MB_ICONINFORMATION "Project Night Sky needs Windows 11. This PC has an older Windows, so nothing was installed." /SD IDOK
+    Abort
+  nightsky_windows11:
   !insertmacro NIGHTSKY_STOP
 !macroend
 

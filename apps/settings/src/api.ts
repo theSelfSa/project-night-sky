@@ -47,8 +47,10 @@ export type Controls = {
   dial: boolean
   keyboard: boolean
   mouse: boolean
-  /** Holding the right button over files opens their menu as a wheel. */
+  /** The right button over files opens Project Night Sky's menu. */
   hold_menu: boolean
+  /** Only holding it does. */
+  menu_by_holding: boolean
   /** Your own, laid over `builtin`. */
   mine: Record<string, Value>
   builtin: Record<string, Value>
@@ -58,6 +60,26 @@ export type Controls = {
 }
 
 /** What makes the look; a null takes a choice back. */
+/** A part's own look; unset is the theme's, and light or dark with everything else. */
+export type OwnLook = {
+  theme: string
+  colour?: string | null
+  colour_all?: boolean
+  layers?: Record<string, string>
+  glass?: boolean
+  mode?: string | null
+  font?: string | null
+}
+
+type Drawn = {
+  /** What everything is drawn with, by name. */
+  values: Record<string, string>
+  /** The same of each part that has its own look. */
+  own?: Record<string, Record<string, string>>
+  /** The look as it is now, for a part to keep. */
+  keep?: OwnLook
+}
+
 export type LookPatch = {
   theme?: string | null
   glass?: boolean | null
@@ -67,15 +89,19 @@ export type LookPatch = {
   layers?: Record<string, string> | null
   switcher?: string | null
   start?: string | null
+  menu?: string | null
   /** "light", "dark", "wallpaper", "sun" or "hours"; unset, as Windows is. */
   mode?: string | null
+  font?: string | null
+  parts?: Record<string, OwnLook> | null
   sounds?: string | null
 }
 
-export type Appearance = {
+export type Appearance = Drawn & {
   theme: string
   switcher?: string | null
   start?: string | null
+  menu?: string | null
   mode?: string | null
   light_from?: string | null
   dark_from?: string | null
@@ -84,6 +110,9 @@ export type Appearance = {
   colour?: string | null
   colour_all?: boolean
   layers?: Record<string, string>
+  /** The parts with a look of their own. */
+  font?: string | null
+  parts?: Record<string, OwnLook>
   pointers?: boolean
   ui_scale?: number | null
   /** The plain look stands in for yours. */
@@ -92,7 +121,6 @@ export type Appearance = {
   undo?: number
   /** It's light now, as Windows, the hour or the wallpaper has it. */
   light?: boolean
-  values: Record<string, string>
 }
 
 /** One change, as the history keeps it. */
@@ -344,6 +372,8 @@ export type ThemeEntry = {
   json?: string | null
   /** What a small picture of it is drawn with, light or dark as it would be now. */
   values?: Record<string, string>
+  /** The same light and dark, for one that has both. */
+  both?: { light: Record<string, string>; dark: Record<string, string> } | null
   problems: ThemeProblem[]
   unread: number
 }
@@ -389,6 +419,7 @@ export type Status = {
   /** What a shape of the island Windhawk's own holds. */
   island?: { windhawk: boolean; held: boolean } | null
   /** Project Night Sky's Alt+Tab: whether Windhawk's Flip 3D mod is on, and so Project Night Sky leaves its keys to it. */
+  win_key?: { on: boolean; screen_reader?: boolean } | null
   switcher?: { on: boolean; windhawk: boolean; held_off: boolean; win_tab: boolean; sticky: boolean } | null
   /** Glass on other apps' windows. */
   glass?: GlassStatus | null
@@ -490,7 +521,6 @@ export const api = {
   themeRestore: (folder: string) => invoke<string>('theme_restore', { folder }),
   themeHistory: (id: string) => invoke<{ version: string; json: string }[]>('theme_history', { id }),
   themeExport: (id: string) => invoke<string | null>('theme_export', { id }),
-  lookTry: (patch: LookPatch) => invoke<{ values: Record<string, string>; shown: boolean }>('look_try', { patch }),
   lookKeep: (patch: LookPatch, what: string) => invoke<Model>('look_keep', { patch, what }),
   lookUndo: () => invoke<Model>('look_undo'),
   vibeSave: () => invoke<string | null>('vibe_save'),
@@ -501,6 +531,8 @@ export const api = {
   wallPreview: (path: string) => invoke<string>('wall_preview', { path }),
   /** Asks the background app's wallpaper sources; every request is answered. */
   lock: async (request: Record<string, unknown>) => ((await invoke<any>('ipc', { message: { op: 'lock', ...request } })) ?? {}).answer ?? {},
+  /** The right-click menu's pictures, and the menu itself to try. */
+  menu: async (request: Record<string, unknown>) => ((await invoke<any>('ipc', { message: { op: 'menu', ...request } })) ?? {}).answer ?? {},
   /** What's on the desktop, and everything done to it. */
   widgets: async (request: Record<string, unknown>) => ((await invoke<any>('ipc', { message: { op: 'widgets', ...request } })) ?? {}).answer ?? {},
   /** The editor's side panel: where it stands, in pixels, and whether it shows. */

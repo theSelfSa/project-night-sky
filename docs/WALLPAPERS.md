@@ -33,13 +33,13 @@ quick tap changes at once.
 ## Where they come from
 
 - **Your folders**, under Wallpaper › Your wallpaper folders. With none chosen, Project Night Sky uses Pictures ›
-  Wallpapers, or Windows' own.
+  Wallpapers, the folder your wallpaper is in, or the pictures that come with Windows.
 - **Videos** play on the desktop, without sound unless you turn it on.
 - **Wallpaper Engine** and **Lively**, if you have them. Their wallpapers are opened by those apps
-  themselves.
+  themselves, so they're listed while the app runs. You need neither.
 - **Live scenes** drawn by Project Night Sky in your theme's colours. Off until you choose one.
 - **Online pictures** from Bing, Windows Spotlight, NASA and Wallhaven. Off until you choose them. Each
-  keeps its credit. [What Project Night Sky sends](../README.md#what-leaves-your-pc).
+  keeps its credit. [What Project Night Sky sends](PRIVACY.md).
 - **macOS dynamic wallpapers** (`.heic`) that change with the time of day, once you import them.
 
 Videos and live scenes rest behind windows, in full screen, while locked and on energy saver. Wallpaper ›
@@ -65,7 +65,7 @@ plain fade stands in for the heavy ones.
 
 ## Colours from the wallpaper
 
-Match the wallpaper, under Themes › Colours and light, gives the dock, the island, Start and menus each
+The wallpaper's, for Colours under Settings › Themes, gives the dock, the island, Start and menus each
 wallpaper's colours. They can go light or dark with it too. Text stays readable.
 
 ## Widgets

@@ -44,15 +44,21 @@ fn window() -> Option<HWND> {
 }
 
 /// What the search words are to Everything: each in quotes, so none is taken
-/// for one of its operators.
-fn asked(text: &str) -> String {
-    text.split_whitespace().map(|w| w.replace('"', "")).filter(|w| !w.is_empty()).map(|w| format!("\"{w}\"")).collect::<Vec<_>>().join(" ")
+/// for one of its operators. What's always left out here is left out there too:
+/// the newest of a common word are mostly programs' own files.
+fn asked(text: &str, windows: &str) -> String {
+    let mut words = text.split_whitespace().map(|w| w.replace('"', "")).filter(|w| !w.is_empty()).map(|w| format!("\"{w}\"")).collect::<Vec<_>>();
+    if !words.is_empty() {
+        let inside = ["\\AppData\\", "\\node_modules\\", "\\$Recycle.Bin\\"].map(str::to_string).into_iter().chain((windows.len() > 3).then(|| format!("{}\\", windows.trim_end_matches('\\'))));
+        words.extend(inside.map(|p| format!("!\"{p}\"")));
+    }
+    words.join(" ")
 }
 
 fn query(reply_to: HWND, id: u32, text: &str) -> Vec<u8> {
     let head = [reply_to.0 as usize as u32, id, 0, 0, MOST, NAME_AND_PATH, LATEST_FIRST];
     let mut out: Vec<u8> = head.iter().flat_map(|n| n.to_le_bytes()).collect();
-    out.extend(asked(text).encode_utf16().chain([0]).flat_map(u16::to_le_bytes));
+    out.extend(asked(text, &std::env::var("SystemRoot").unwrap_or_default()).encode_utf16().chain([0]).flat_map(u16::to_le_bytes));
     out
 }
 
@@ -188,7 +194,9 @@ mod tests {
         let n: Vec<u32> = q[..28].chunks_exact(4).map(|c| u32::from_le_bytes(c.try_into().unwrap())).collect();
         assert_eq!(n, [0x1234, 7, 0, 0, 400, 3, 14]);
         let text: Vec<u16> = q[28..].chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
-        assert_eq!(String::from_utf16(&text).unwrap(), "\"my\" \"file\"\0");
+        assert!(String::from_utf16(&text).unwrap().starts_with("\"my\" \"file\" !\"\\AppData\\\" "));
+        assert_eq!(asked("log", "C:\\Windows"), r#""log" !"\AppData\" !"\node_modules\" !"\$Recycle.Bin\" !"C:\Windows\""#);
+        assert_eq!(asked(" \" ", "C:\\Windows"), "", "nothing asked, nothing left out");
     }
 
     /// An answer as Everything lays it out.

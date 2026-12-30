@@ -4,7 +4,6 @@ import { ErrorBoundary, For, Match, Show, Switch, createEffect, createMemo, crea
 import { Dynamic } from 'solid-js/web'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { api, mayLeave, onNightSky, onPage, type Model } from './api'
-import LookBar from './components/LookBar'
 import { Mark } from './components/Mark'
 import { Asks, ask } from './components/Sheet'
 import { Toast, undoNow } from './components/ui'
@@ -12,7 +11,6 @@ import * as nav from './dialnav'
 import { go, goBack, goUp, place, query, ready, setQuery } from './go'
 import { setFlash, setPressed, setSelected } from './hands'
 import { PAGES, pageOf, type Page } from './list'
-import { trial } from './look'
 import { calm, remember, remembered, setMotion } from './prefs'
 import { startNightSky } from './problems'
 import { hasDial, lastStatus, loaded, offline, refreshStatus, setDialMet, setOffline, status, takeModel, takeStatus, takeUsual } from './store'
@@ -72,7 +70,7 @@ export default function App() {
   createEffect(() => {
     const m = loaded()
     if (!m) return
-    const values = trial()?.values ?? m.appearance?.values ?? {}
+    const values = m.appearance?.values ?? {}
     applyTheme(values)
     setMotion(m.motion, values.motion)
   })
@@ -270,7 +268,6 @@ export default function App() {
         </Show>
       </div>
       <Show when={welcoming() && loaded()}><Welcome /></Show>
-      <LookBar onModel={takeModel} />
       <Toast />
       <Asks />
     </div>

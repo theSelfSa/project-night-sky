@@ -15,11 +15,6 @@ const many = (n: number, one: string, more = `${one}s`) => `${n} ${n === 1 ? one
 const onOf = (page: string, box?: string) => settingsOn(page).filter((s) => s.kind === 'toggle' && (box === undefined || (s.box ?? '') === box) && (hasDial() || !s.dial))
 
 const SAID: Record<string, () => string> = {
-  'themes/colours': () => {
-    const mode = get('appearance.mode')
-    const from = get('appearance.colour')
-    return `${mode ? word('appearance.mode') : 'As Windows is'}, ${from === 'wallpaper' ? "the wallpaper's colours" : from ? 'your own colour' : "the theme's colours"}`
-  },
   'themes/mix': () => {
     const n = Object.values(model().appearance?.layers ?? {}).filter(Boolean).length
     return n ? `${many(n, 'part')} from other themes` : "All the theme's own"
@@ -53,7 +48,7 @@ const SAID: Record<string, () => string> = {
     const on = all.filter((s) => get(s.id))
     return on.length === all.length ? 'Everything' : `${on.length} of ${all.length} shown`
   },
-  'start/files': () => some([get('quick_look.on') && 'Space previews', get('controls.hold_menu') && 'right-click wheel'], 'Off'),
+  'start/files': () => (get('quick_look.on') ? 'Space shows a preview' : 'Previews are off'),
   'widgets/gallery': () => 'Forty widgets, on your wallpaper',
   'widgets/desktops': () => 'Ready-made, and your own',
   'widgets/look': () => 'Colours, type and backgrounds for all of them',

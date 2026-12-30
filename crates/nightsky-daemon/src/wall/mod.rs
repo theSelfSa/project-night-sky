@@ -776,10 +776,8 @@ fn displays() -> Vec<(i32, i32, i32, i32)> {
     list
 }
 
-/// Another live wallpaper of the desktop layer runs (Project Night Sky's own host or
-/// Lively): the paper stays out of its way at rest.
-/// Another live wallpaper host: ours (known without a look) or Lively (a
-/// scan of the processes, about 4 ms).
+/// Another live wallpaper host, whose way the paper stays out of at rest: ours
+/// (known without a look) or Lively (a scan of the processes, about 4 ms).
 fn other_live() -> bool {
     crate::wallpaper::live::host_up() || crate::wallpaper::lively::running()
 }
@@ -787,6 +785,9 @@ fn other_live() -> bool {
 /// How often the wall looks for Lively while nothing happens; a change looks
 /// at once.
 const LIVELY_POLL: Duration = Duration::from_secs(10);
+
+/// How long after the graphics card couldn't be had it's asked for again.
+const GPU_AGAIN: Duration = Duration::from_secs(30);
 
 /// Nanoseconds now, for a random pick.
 fn nanos() -> u64 {
@@ -826,6 +827,8 @@ struct State {
     clock: Instant,
     gpu: Option<Gpu>,
     gpu_failed: bool,
+    /// When it did: it's asked for again a while after.
+    gpu_failed_at: Instant,
     /// The paper's own drawing (stills, the fade; skwd's effects).
     fx: Option<effects::Skwd>,
     paper: Paper,
@@ -1308,6 +1311,13 @@ impl State {
             self.gpu_gone();
         }
         self.needed_at = Instant::now();
+        // It may only have been a bad moment, mid driver update.
+        if self.gpu_failed && self.gpu_failed_at.elapsed() > GPU_AGAIN {
+            self.gpu_failed = false;
+            if let Ok(mut s) = self.status.lock() {
+                s.no_gpu = false;
+            }
+        }
         if self.gpu.is_none() && !self.gpu_failed {
             let made = Gpu::new();
             self.steps.mark("graphics made");
@@ -1322,6 +1332,7 @@ impl State {
                 Err(e) => {
                     crate::log::info(format!("wallpaper paper: no graphics card ({e}); Windows draws the wallpaper"));
                     self.gpu_failed = true;
+                    self.gpu_failed_at = Instant::now();
                     self.paper.hide();
                     if let Ok(mut s) = self.status.lock() {
                         s.no_gpu = true;
@@ -2743,6 +2754,7 @@ fn run(orders: Receiver<Order>, look: Look, says: Sink, thread: Arc<AtomicU32>, 
         clock: Instant::now(),
         gpu: None,
         gpu_failed: false,
+        gpu_failed_at: Instant::now(),
         fx: None,
         paper,
         layer_rx,

@@ -1116,9 +1116,10 @@ impl Start {
         let slice = (!self.is_open() && self.parts.letting().is_some()).then(|| now + Duration::from_millis(PREPARE_SLICE_MS));
         // The style's idle life, at its own pace, while it runs.
         let life = self.sheet.and_then(|b| self.style().idle_frame(&b)).filter(|_| self.is_open() && self.idle_life()).map(|every| now + Duration::from_secs_f32(every));
-        // A flip's end (its leaves go back), and the VU needle's next reading.
-        let flip = self.flips.iter().map(|f| f.2 + Duration::from_secs_f32(FLIP_MS / 1000.0 / feel().ms(1.0))).min();
-        let vu = self.level.map(|(_, at)| at + LEVEL_EVERY);
+        // A flip's end (its leaves go back), and the VU needle's next reading:
+        // both are looked at only while it's open.
+        let flip = self.flips.iter().map(|f| f.2 + Duration::from_secs_f32(FLIP_MS / 1000.0 / feel().ms(1.0))).min().filter(|_| self.is_open());
+        let vu = self.level.map(|(_, at)| at + LEVEL_EVERY).filter(|_| self.is_open());
         // A value locked on is let go after a pause.
         let pause = (self.is_open() && self.input.locked).then(|| self.heard + LOCK_PAUSE);
         [release, card, later, tick, blink, idle, life, act, prepare, slice, flip, vu, pause].into_iter().flatten().min()
@@ -1549,6 +1550,11 @@ impl Start {
         if let Some(b) = self.backdrop.as_mut() {
             b.hide();
         }
+        // Cut off halfway: nothing reads or ends these until the next open.
+        self.flips.clear();
+        self.view.flips.clear();
+        self.meter = None;
+        self.level = None;
         self.closed_at = Some(Instant::now());
     }
 
@@ -2599,6 +2605,10 @@ thread_local! {
     /// A live test opens Start without the keyboard: shown no-activate,
     /// never brought in front, so the window the user is in keeps it.
     pub(crate) static NO_KEYBOARD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The previews stand a leaning module upright. Windows' software renderer
+    /// rounds a picture turned in perspective differently on Intel's and AMD's
+    /// processors (a few levels in 255); upright, every one draws the same bytes.
+    pub(crate) static UPRIGHT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// What previews and tests show: "ter" typed and what it finds, at 14:32:07

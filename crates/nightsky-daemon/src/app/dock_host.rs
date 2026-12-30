@@ -1213,6 +1213,7 @@ impl App {
             wifi_on: system.wifi_on,
             network: system.network,
             networks: system.networks,
+            location_off: system.location_off,
             bluetooth_on: system.bluetooth_on,
             paired: system.paired,
             volume,
@@ -1342,7 +1343,9 @@ impl App {
             }
             C::Mic => {
                 if let Some(audio) = &self.sound.audio {
-                    let _ = audio.mic_toggle();
+                    if audio.mic_toggle().is_err() {
+                        self.island.show(Show::Chip { icon: "warning".into(), label: "No microphone".into(), tone: Tone::Plain });
+                    }
                 }
                 self.dock_status();
             }
@@ -1480,6 +1483,9 @@ impl App {
             }
             C::TaskManager => self.open_aside("taskmgr.exe"),
             C::Settings => self.open_settings(),
+            C::LocationPage => {
+                nightsky_win::shell::open("ms-settings:privacy-location");
+            }
             C::NightSky(line) => {
                 self.on_command(match line {
                     "settings" => Some(tray::Command::Settings),

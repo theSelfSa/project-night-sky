@@ -17,18 +17,28 @@ use windows::Win32::Media::MediaFoundation::{
 use windows::core::HSTRING;
 
 /// Media Foundation, started once for the process (and never shut down: it
-/// lives as long as the process does).
+/// lives as long as the process does). False where Windows has none, its N
+/// editions without the Media Feature Pack: nothing else of it may be called.
 pub fn start() -> bool {
     static ONCE: Once = Once::new();
     static mut OK: bool = false;
     ONCE.call_once(|| {
         // SAFETY: once per process, before any other Media Foundation call.
-        let ok = unsafe { MFStartup(MF_VERSION, MFSTARTUP_FULL) }.is_ok();
+        let ok = here() && unsafe { MFStartup(MF_VERSION, MFSTARTUP_FULL) }.is_ok();
         // SAFETY: written once inside call_once, read only after it.
         unsafe { OK = ok };
     });
     // SAFETY: as above.
     unsafe { OK }
+}
+
+/// Whether Windows has Media Foundation's files. They're loaded late, and the
+/// first call to one that isn't there would end the program.
+fn here() -> bool {
+    use windows::Win32::System::LibraryLoader::{LOAD_LIBRARY_SEARCH_SYSTEM32, LoadLibraryExW};
+    use windows::core::w;
+    // SAFETY: Windows' own files, from System32 alone; they stay loaded.
+    [w!("mfplat.dll"), w!("mfreadwrite.dll")].into_iter().all(|dll| unsafe { LoadLibraryExW(dll, None, LOAD_LIBRARY_SEARCH_SYSTEM32) }.is_ok())
 }
 
 /// One decoded frame.

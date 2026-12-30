@@ -9,11 +9,13 @@ type Part = Component<PartProps> & { preload?: () => Promise<unknown> }
 const from = (load: () => Promise<any>, names: string): [string, Part][] => names.split(' ').map((name) => [name, lazy(async () => ({ default: (await load())[name] as Component<PartProps> }))])
 
 const PARTS = new Map<string, Part>([
-  ...from(() => import('./themes'), 'Themes SavedLooks LookBefore Plain Aside ThemePrompt ColoursFrom MatchWallpaper Layer Studio Export StartStyle ClockStyle SwitcherStyle LargeText'),
+  ...from(() => import('./themes'), 'Themes SavedLooks LookBefore Plain Aside ThemePrompt ColoursFrom MatchWallpaper LookFont Layer Studio Export StartStyle ClockStyle SwitcherStyle LargeText'),
   ...from(() => import('./wallpaper'), 'ChangesItself KeepWallpaper WallFolders FillColour ImportHeic NextOnline Scenes LiveScreens LivePause EngineItems PickerStyle Transition PickerKeys LockScene'),
   ...from(() => import('./sets'), 'Sets SetsNote SetInUse RotationWhen RotationTimes RotationLight RotationOrder RotationScreens WallHistory WallHidden'),
   ...from(() => import('./lock'), 'LockOn LockTry LockFrom LockChange LockDesigns'),
   ...from(() => import('./desktop'), 'DockSize PanelsAt LookupAddress OpenFiles Cutouts Desktops DesktopKeys'),
+  ...from(() => import('./menu'), 'MenuStyle MenuHow'),
+  ...from(() => import('./own'), 'OwnLook'),
   ...from(() => import('./widgets'), 'WidgetList EditWidgets WidgetGallery WidgetDesktops ArrangeWidgets WidgetStyle WidgetFonts'),
   ...from(() => import('./glass'), 'GlassApps GlassInside GlassStop GlassKeys'),
   ...from(() => import('./keys'), 'BuiltIn Mappings OpenKey ItsKey AdminKeys SameAppKey'),

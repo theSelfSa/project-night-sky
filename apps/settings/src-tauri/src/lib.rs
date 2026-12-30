@@ -24,7 +24,7 @@ type Reply = Result<Value, String>;
 const IPC_PATIENCE: Duration = Duration::from_secs(6);
 /// What this window may ask of the background app. Never `run`: a page that
 /// went wrong must not be able to start things on your PC.
-const WINDOW_OPS: [&str; 20] = ["look", "status", "pause", "resume", "edit_mode", "autostart", "theme_try", "theme_try_end", "reload_data", "desktops", "desktop", "usage", "usage_clear", "glass", "mods_status", "mod_restart", "wallpaper", "widgets", "cutout", "lock"];
+const WINDOW_OPS: [&str; 21] = ["look", "status", "pause", "resume", "edit_mode", "autostart", "theme_try", "theme_try_end", "reload_data", "desktops", "desktop", "usage", "usage_clear", "glass", "mods_status", "mod_restart", "wallpaper", "widgets", "cutout", "lock", "menu"];
 
 fn window_may_send(message: &Value) -> bool {
     message.get("op").and_then(Value::as_str).is_some_and(|op| WINDOW_OPS.contains(&op))
@@ -340,13 +340,6 @@ fn dial_known() -> bool {
     nightsky_win::registry::machine_keys("SYSTEM\\CurrentControlSet\\Enum\\HID").iter().any(|k| k.to_ascii_uppercase().contains(&id))
 }
 
-/// Draws a changed look everywhere for a moment, without saving it. Gives the
-/// values for this window, and whether Project Night Sky is there to show it.
-#[tauri::command(async)]
-fn look_try(patch: Value) -> Reply {
-    look::try_out(config::load()?, &patch, |message| ask(message).is_ok())
-}
-
 /// Saves a change to the look.
 #[tauri::command(async)]
 fn look_keep(patch: Value, what: String) -> Reply {
@@ -526,7 +519,7 @@ fn wallpaper_ask(to: &str) -> Result<Value, String> {
 fn ask(message: &Value) -> Reply {
     let mut client = nightsky_ipc::Client::connect("settings-command").map_err(|_| "Project Night Sky is not running".to_string())?;
     client.send(message).map_err(|e| e.to_string())?;
-    if matches!(message.get("op").and_then(Value::as_str), Some("status" | "desktops" | "usage" | "usage_clear" | "mods_status" | "wallpaper" | "widgets" | "lock")) {
+    if matches!(message.get("op").and_then(Value::as_str), Some("status" | "desktops" | "usage" | "usage_clear" | "mods_status" | "wallpaper" | "widgets" | "lock" | "menu")) {
         return client.recv().map_err(|e| e.to_string()).map(|r| r.unwrap_or(Value::Null));
     }
     Ok(Value::Null)
@@ -564,7 +557,7 @@ fn import_settings(text: String) -> Reply {
 fn reset_all() -> Reply {
     let _turn = take_turn();
     let before = config::text().unwrap_or_else(|_| UNREADABLE.into());
-    let doc = toml_edit::DocumentMut::new();
+    let doc = config::fresh(&before);
     config::back_up("reset")?;
     config::save(&doc)?;
     replaced(&before, &doc, "Everything: as it came")
@@ -938,7 +931,6 @@ pub fn run() {
             theme_aside,
             theme_restore,
             theme_history,
-            look_try,
             look_keep,
             look_undo,
             vibe_save,

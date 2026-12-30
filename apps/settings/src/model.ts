@@ -19,6 +19,17 @@ export const CONTROL_NAMES: Record<string, string> = {
 export const SWITCHER_STYLES = ['flip', 'cascade', 'riffle', 'fan', 'tunnel', 'reactor', 'rider', 'dive', 'sortie', 'magazine', 'bulkhead', 'drum', 'ink', 'rail', 'spread']
 /** Start's styles, as [appearance] start names them (nightsky-theme's catalog.rs). */
 export const START_STYLES: [string, string][] = [['deck', 'Flight Deck'], ['schematic', 'Schematic'], ['armour', 'Armour Bay'], ['tribunal', 'Tribunal'], ['skyline', 'Skyline'], ['dive', 'Dive'], ['orbit', 'Orbit'], ['visor', 'Visor'], ['hive', 'Hive'], ['console', 'Console'], ['folding', 'Folding Screen']]
+/** The right-click menu's styles, as themes and [appearance] name them (nightsky-theme's wall.rs). */
+export const MENU_FORMS: { id: string; name: string; what: string }[] = [
+  { id: 'blades', name: 'Blades', what: 'Slanted steel plates' },
+  { id: 'ink', name: 'Ink', what: 'Torn paper and a brush stroke' },
+  { id: 'wings', name: 'Wings', what: 'Armour with sharp fins' },
+  { id: 'trails', name: 'Light trails', what: 'Round pods on streaks of light' },
+  { id: 'field', name: 'Hexagons', what: 'Cells on rods' },
+  { id: 'reactor', name: 'Reactor', what: 'Blocks round a lit core' },
+  { id: 'scope', name: 'Gunsight', what: 'One dark dial with fine marks' },
+  { id: 'console', name: 'Console', what: 'Flat blocks of colour' },
+]
 /** The away clock's styles, as themes and [desk.styles] name them (nightsky-theme's desk.rs). */
 export const CLOCK_STYLES: { id: string; name: string }[] = [
   { id: 'classic', name: 'Classic' },
@@ -94,7 +105,7 @@ export const CHOICES: Choice[] = [
   { group: 'Project Night Sky', label: 'Keep wallpaper', icon: 'lock', value: { do: 'wallpaper:keep', label: 'Keep wallpaper', icon: 'wallpaper' }, hint: 'the wallpaper in use stays: rotation waits until you press it again' },
   { group: 'Project Night Sky', label: 'Never show this wallpaper', icon: 'x', value: { do: 'wallpaper:never', label: 'Never show this', icon: 'wallpaper' }, hint: 'hidden from rotation and the picker, and the next one comes; Settings shows it again' },
   { group: 'Project Night Sky', label: 'Edit widgets', icon: 'layout', value: { do: 'widgets:edit', label: 'Widgets', icon: 'layout' }, hint: 'arrange the desktop widgets: drag, resize, restyle; Esc leaves' },
-  { group: 'Project Night Sky', label: 'Menu for the selection', icon: 'more', value: { do: 'menu:context', label: 'Menu', icon: 'more' }, hint: 'what you can do with what\'s selected in File Explorer or on the desktop, as a wheel' },
+  { group: 'Project Night Sky', label: 'Right-click menu', icon: 'more', value: { do: 'menu:context', label: 'Menu', icon: 'more' }, hint: 'what you can do with what\'s selected in File Explorer or on the desktop' },
   { group: 'Project Night Sky', label: 'Idle clock', icon: 'clock', value: { do: 'widgets:idle', label: 'Idle clock', icon: 'clock' }, hint: 'your windows give way to the wallpaper and one large clock, until you touch anything' },
   { group: 'Project Night Sky', label: 'Widget curtain', icon: 'lock', value: { do: 'widgets:curtain', label: 'Curtain', icon: 'lock' }, hint: 'hides what the desktop widgets say, or shows it again' },
   { group: 'Project Night Sky', label: 'Night Sky Files', icon: 'folder', value: { do: 'files:open', label: 'Files', icon: 'folder' }, hint: 'a small window on your files; for one folder, its path after files:open:' },
@@ -127,9 +138,9 @@ export const CHOICES: Choice[] = [
   { group: 'Windows', label: 'File Explorer', icon: 'folder', value: { do: 'keys:win+e', label: 'Files', icon: 'folder' } },
   { group: 'Windows', label: 'Emoji', icon: 'heart', value: { do: 'keys:win+period', label: 'Emoji', icon: 'heart' } },
   { group: 'Windows', label: 'Lock', icon: 'lock', value: { do: 'system:lock', label: 'Lock', icon: 'lock' } },
-  { group: 'Project Night Sky', label: 'Taskbar', icon: 'dock', value: { do: 'nightsky:dock', label: 'Taskbar', icon: 'dock' }, hint: 'the dial moves round the dock and its panels' },
+  { group: 'Project Night Sky', label: 'Taskbar', icon: 'dock', value: { do: 'nightsky:dock', label: 'Taskbar', icon: 'dock' }, hint: 'moves round the dock and its panels' },
   { group: 'Project Night Sky', label: 'Dashboard', icon: 'chart', value: { do: 'nightsky:dashboard', label: 'Dashboard', icon: 'chart' }, hint: 'turn through what plays, the time, the weather' },
-  { group: 'Project Night Sky', label: 'Start', icon: 'apps', value: { do: 'nightsky:start', label: 'Start', icon: 'apps' }, hint: 'opens Night Sky Start; the dial then drives it' },
+  { group: 'Project Night Sky', label: 'Start', icon: 'apps', value: { do: 'nightsky:start', label: 'Start', icon: 'apps' }, hint: 'opens Night Sky Start' },
   { group: 'Project Night Sky', label: 'Look up', icon: 'search', value: { do: 'nightsky:lookup', label: 'Look up', icon: 'search' }, hint: 'the selected words, or the word at the caret, in a dictionary or search (quick lookup on)' },
   { group: 'Project Night Sky', label: 'Hardware monitor', icon: 'chart', value: { do: 'nightsky:monitor', label: 'Monitor', icon: 'chart' }, hint: 'processor, memory, graphics, disk and network on the island; again hides it' },
   { group: 'Project Night Sky', label: 'Show or hide island', icon: 'island', value: { do: 'nightsky:island', label: 'Island', icon: 'island' }, hint: 'tucks away what lasts on the island, or brings it back' },
@@ -139,7 +150,7 @@ export const CHOICES: Choice[] = [
   { group: 'Project Night Sky', label: 'Settings', icon: 'settings', value: { do: 'nightsky:settings', label: 'Settings', icon: 'settings' } },
   { group: 'Project Night Sky', label: 'Timer · 5 min', icon: 'timer', value: { do: 'countdown:5', label: 'Timer', icon: 'timer' }, hint: 'a live activity; again adds 5 minutes' },
   { group: 'Project Night Sky', label: 'Clipboard', icon: 'clipboard', value: { do: 'nightsky:clipboard', label: 'Clipboard', icon: 'clipboard' }, hint: "what you've copied, to paste again" },
-  { group: 'Project Night Sky', label: 'All shortcuts', icon: 'keyboard', value: { do: 'nightsky:keys', label: 'Shortcuts', icon: 'keyboard' }, hint: "the front app's, Project Night Sky's and the dial's" },
+  { group: 'Project Night Sky', label: 'All shortcuts', icon: 'keyboard', value: { do: 'nightsky:keys', label: 'Shortcuts', icon: 'keyboard' }, hint: "the front app's and Project Night Sky's" },
   { group: 'Project Night Sky', label: 'Copy the sign-in code', icon: 'copy', value: { do: 'code:copy', label: 'Copy code', icon: 'copy' }, hint: 'the one on the island, from a notification' },
   { group: 'Project Night Sky', label: 'Keep awake', icon: 'awake', value: { do: 'awake:toggle', label: 'Keep awake', icon: 'awake' }, hint: 'the PC and its screen stay on; again lets it sleep' },
   { group: 'Project Night Sky', label: 'Keep awake for 1 hour', icon: 'awake', value: { do: 'awake:60', label: 'Awake 1 h', icon: 'awake' } },

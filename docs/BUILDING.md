@@ -16,8 +16,49 @@ lands in `target\release\bundle\nsis`.
 
 The installer is `ProjectNightSky-<version>-setup.exe`. When `TAURI_SIGNING_PRIVATE_KEY_PATH` points at the
 signing key, `latest.json` is made beside it: the app reads that file to find an update, so a release needs both.
+
+A release isn't built on anyone's PC. A tag `v<version>` has GitHub build it
+([`release.yml`](../.github/workflows/release.yml)) and state that it did. Download that installer, then:
+
+```powershell
+pwsh -File tools/sign.ps1 ProjectNightSky-<version>-setup.exe
+```
+
+This asks GitHub whether the installer is its own, signs it with the key, which never leaves your PC, and writes
+`latest.json`. Put both on the release. `node tools/advisories.mjs` checks the libraries for known problems.
+
 A fork needs a key pair and an address of its own, under `plugins.updater` in
 [`tauri.conf.json`](../apps/settings/src-tauri/tauri.conf.json).
+
+## What is where
+
+| Crate | What it is |
+| --- | --- |
+| [`nightsky-daemon`](../crates/nightsky-daemon) | `nightskyd.exe`, the background app: the dock, Start, the island, wheels, wallpapers and widgets |
+| [`nightsky-cli`](../crates/nightsky-cli) | `nightsky.exe`, the command line: status, notices, activities, hooks, the browser bridge, setup and checks |
+| [`nightsky-engine`](../crates/nightsky-engine) | The rules, with no Windows calls: the settings file, actions, keys, wheels, what each app's keys do |
+| [`nightsky-win`](../crates/nightsky-win) | What Project Night Sky asks of Windows: keys, windows, desktops, sound, Bluetooth, media, power |
+| [`nightsky-theme`](../crates/nightsky-theme) | The themes, their file format, and how a theme resolves |
+| [`nightsky-search`](../crates/nightsky-search) | Start's search: ranking, sums and typed commands |
+| [`nightsky-index`](../crates/nightsky-index) | `nightsky-index.exe`, the list of file names Start searches |
+| [`nightsky-shell`](../crates/nightsky-shell) | A DLL loaded into Explorer that takes the Windows key, Win+S and Win+number, and gives them back |
+| [`nightsky-files`](../crates/nightsky-files) | `nightsky-files.exe`, Night Sky Files |
+| [`nightsky-look`](../crates/nightsky-look) | `nightsky-look.exe`, Quick Look |
+| [`nightsky-menu`](../crates/nightsky-menu) | `nightsky-menu.exe`, which reads Windows' own menu for what's selected |
+| [`nightsky-paint`](../crates/nightsky-paint) | What the windowed programs draw with |
+| [`nightsky-paperfx`](../crates/nightsky-paperfx) | skwd-paper's wallpaper transitions on Direct3D 11 |
+| [`nightsky-live`](../crates/nightsky-live) | `nightsky-live.exe`, the live wallpapers |
+| [`nightsky-lock`](../crates/nightsky-lock) | `nightsky-lock.exe`, the optional lock screen |
+| [`nightsky-lockart`](../crates/nightsky-lockart) | The lock screen's twelve designs |
+| [`nightsky-glass`](../crates/nightsky-glass) | Glass, from outside a window |
+| [`nightsky-glass-hook`](../crates/nightsky-glass-hook) | Glass's DLL for the apps you pick |
+| [`nightsky-keys`](../crates/nightsky-keys) | `nightsky-keys.exe`, the optional administrator helper |
+| [`nightsky-ipc`](../crates/nightsky-ipc) | The [local channel](IPC.md) between Project Night Sky and its clients |
+| [`nightsky-protocol`](../crates/nightsky-protocol) | The [dial's protocol](PROTOCOL.md) |
+| [`nightsky-device`](../crates/nightsky-device) | The connection to the dial |
+
+The settings window is in [`apps/settings`](../apps/settings) (Tauri and SolidJS), the extensions in
+[`integrations`](../integrations), and how the dial's protocol was worked out in [`research`](../research/README.md).
 
 ## While you work
 

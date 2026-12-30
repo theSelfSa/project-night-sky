@@ -626,7 +626,9 @@ const PICTURES: [&str; 2] = ["pin-a.jpg", "pin-b.jpg"];
 
 /// For the app: the settings as the lock screen needs them.
 pub fn settings_of(config: &nightsky_engine::Config, calm: bool) -> Settings {
-    Settings { lock: config.lock.clone(), theme: config.theme_id().into(), hour24: config.desk.hour24().unwrap_or_else(nightsky_win::locale::hour24), calm, city: config.island.weather_city.clone() }
+    let mut lock = config.lock.clone();
+    lock.weather &= config.island.weather;
+    Settings { lock, theme: config.theme_id().into(), hour24: config.desk.hour24().unwrap_or_else(nightsky_win::locale::hour24), calm, city: config.island.weather_city.clone() }
 }
 
 #[cfg(test)]

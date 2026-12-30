@@ -94,10 +94,27 @@ pub fn pointer(dx: i32, dy: i32) -> bool {
     unsafe { GetCursorPos(&mut p).is_ok() && SetCursorPos(p.x + dx, p.y + dy).is_ok() }
 }
 
-/// A mouse click where the pointer is.
+/// Whether a screen reader runs, as it tells Windows.
+pub fn screen_reader() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{SPI_GETSCREENREADER, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS, SystemParametersInfoW};
+    let mut on = windows::core::BOOL(0);
+    // SAFETY: this request writes one BOOL.
+    unsafe { SystemParametersInfoW(SPI_GETSCREENREADER, 0, Some((&mut on as *mut windows::core::BOOL).cast()), SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)) }.is_ok() && on.as_bool()
+}
+
+/// Whether the mouse's buttons are swapped in Windows. What's sent is the
+/// button itself, and what it does is the other one's then.
+pub fn swapped() -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SWAPBUTTON};
+    // SAFETY: a plain query.
+    unsafe { GetSystemMetrics(SM_SWAPBUTTON) != 0 }
+}
+
+/// A mouse click where the pointer is: the right button's, or the left's, by
+/// what they do.
 pub fn click(right: bool) -> bool {
     use windows::Win32::UI::Input::KeyboardAndMouse::{MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP};
-    let (down, up) = if right { (MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP) } else { (MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP) };
+    let (down, up) = if right != swapped() { (MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP) } else { (MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP) };
     let button = |flags| INPUT {
         r#type: INPUT_MOUSE,
         Anonymous: INPUT_0 { mi: MOUSEINPUT { dx: 0, dy: 0, mouseData: 0, dwFlags: flags, time: 0, dwExtraInfo: 0 } },

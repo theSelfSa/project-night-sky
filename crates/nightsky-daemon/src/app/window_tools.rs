@@ -92,7 +92,7 @@ impl App {
 
     fn toggle_top(&mut self, hwnd: isize) -> Result<(), String> {
         let on = !tools::on_top(hwnd);
-        let accent = super::island_options(self.engine.config()).theme.accent;
+        let accent = super::island_options(self.engine.config()).looks.all().accent;
         tools::keep_on_top(hwnd, on, accent).map_err(|no| no.words().to_string())?;
         self.island.show(Show::Did { icon: "window".into(), label: if on { "Stays on top" } else { "No longer on top" }.into() });
         Ok(())
@@ -109,7 +109,7 @@ impl App {
 
     fn picture_in_picture(&mut self, hwnd: isize) -> Result<(), String> {
         let options = super::island_options(self.engine.config());
-        nightsky_win::pip::show(hwnd, options.theme.accent, options.calm)
+        nightsky_win::pip::show(hwnd, options.looks.all().accent, options.calm)
     }
 
     fn step_opacity(&mut self, hwnd: isize, by: i8) -> Result<(), String> {

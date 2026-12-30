@@ -364,10 +364,10 @@ pub(super) fn settings(spots: &[Spot]) -> Vec<Entry> {
 }
 
 /// Everything, in one list for the index.
-pub(super) fn entries(slow: &Slow, fresh: &Fresh, spots: &[Spot]) -> Vec<Entry> {
+pub(super) fn entries(slow: &Slow, fresh: &Fresh, spots: &[Spot], dial: bool) -> Vec<Entry> {
     let mut all = apps(slow);
     all.extend(games(slow));
-    all.extend(actions());
+    all.extend(actions().into_iter().filter(|a| dial || a.target != "action:nightsky:handback"));
     all.extend(desktops(fresh));
     all.extend(windows(fresh));
     all.extend(recent(slow));
@@ -748,7 +748,9 @@ mod tests {
         let hide = entry(&s, "Hide the dock");
         assert_eq!((hide.target.as_str(), hide.subtitle.as_str()), ("setting:dock/hiding#dock.hide", "Night Sky Settings · Dock › Hiding"));
         assert!(actions().iter().all(|a| a.kind == Kind::Action && a.target.starts_with(ACTION)));
-        assert_eq!(entries(&slow, &fresh, &spots()).len(), apps(&slow).len() + g.len() + actions().len() + d.len() + w.len() + r.len() + s.len());
+        let back = |dial| entries(&slow, &fresh, &spots(), dial).iter().any(|e| e.target == "action:nightsky:handback");
+        assert!(back(true) && !back(false), "nothing of a dial for who has none");
+        assert_eq!(entries(&slow, &fresh, &spots(), true).len(), apps(&slow).len() + g.len() + actions().len() + d.len() + w.len() + r.len() + s.len());
     }
 
     #[test]
@@ -818,7 +820,7 @@ mod tests {
 
     #[test]
     fn each_kind_runs_by_the_way_nightsky_already_has() {
-        let all = entries(&sample_slow(), &sample_fresh(), &spots());
+        let all = entries(&sample_slow(), &sample_fresh(), &spots(), true);
         let run = |title: &str, admin: bool| run_of(&hit_of(entry(&all, title)), admin, &[]);
         let term = "shell:AppsFolder\\Microsoft.WindowsTerminal_8wekyb3d8bbwe!App";
         assert_eq!(run("Windows Terminal", false), Some(Run::Launch(term.into())));
@@ -873,7 +875,7 @@ mod tests {
     #[test]
     fn a_running_window_lifts_its_own_app_and_recent_files_follow_use() {
         let (slow, fresh) = (sample_slow(), sample_fresh());
-        let all = entries(&slow, &fresh, &spots());
+        let all = entries(&slow, &fresh, &spots(), true);
         let mut running = running(&all, &fresh.windows);
         running.sort();
         assert_eq!(running, ["app:shell:AppsFolder\\Microsoft.WindowsNotepad_8wekyb3d8bbwe!App", "app:shell:AppsFolder\\{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}\\Steam\\steam.exe"]);
@@ -932,7 +934,7 @@ mod tests {
 
     #[test]
     fn nothing_typed_shows_your_pins_what_you_use_and_recent_files() {
-        let all = entries(&sample_slow(), &sample_fresh(), &spots());
+        let all = entries(&sample_slow(), &sample_fresh(), &spots(), true);
         let mut uses = Uses::new();
         uses.record("app:shell:AppsFolder\\Microsoft.VisualStudioCode", NOW);
         uses.record("window:4660", NOW);
@@ -945,7 +947,7 @@ mod tests {
 
     #[test]
     fn typing_finds_each_kind_and_the_web_line_only_when_its_on() {
-        let index = Index::build(entries(&sample_slow(), &sample_fresh(), &spots()));
+        let index = Index::build(entries(&sample_slow(), &sample_fresh(), &spots(), true));
         let uses = Uses::new();
         let top = |line: &str| query(&index, &uses, line, true, NOW).into_iter().next().map(|h| (h.kind, h.title)).unwrap();
         assert_eq!(top("ter"), (Kind::App, "Windows Terminal".into()));
@@ -965,7 +967,7 @@ mod tests {
 
     #[test]
     fn only_lasting_things_are_counted() {
-        let all = entries(&sample_slow(), &sample_fresh(), &spots());
+        let all = entries(&sample_slow(), &sample_fresh(), &spots(), true);
         let counts = |title: &str| counted(&hit_of(entry(&all, title)));
         assert!(counts("Windows Terminal") && counts("Hollow Peaks") && counts("terminal-notes.md") && counts("Lock the PC") && counts("Mouse pointers"));
         assert!(!counts("notes — Notepad") && !counts("Work"));
@@ -1013,7 +1015,7 @@ mod tests {
         }
         let (fresh, spots) = (sample_fresh(), spots());
         let begun = std::time::Instant::now();
-        let all = entries(&slow, &fresh, &spots);
+        let all = entries(&slow, &fresh, &spots, true);
         assert!(all.len() >= 2900, "{}", all.len());
         let running = running(&all, &fresh.windows);
         let mut index = Index::build(all);

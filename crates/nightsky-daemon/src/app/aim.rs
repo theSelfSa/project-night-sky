@@ -36,11 +36,6 @@ impl Aim {
         self.on = aiming;
     }
 
-    /// Aiming is from here: where the button went down.
-    pub(super) fn start_at(&mut self, at: (i32, i32)) {
-        self.from = Some(at);
-    }
-
     /// Aiming starts over from where the pointer is now.
     fn restart(&mut self) {
         self.from = None;

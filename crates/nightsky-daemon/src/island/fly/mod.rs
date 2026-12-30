@@ -520,12 +520,17 @@ fn wake(thread: u32) {
     }
 }
 
+/// How long after the graphics card couldn't be had it's asked for again.
+const GPU_AGAIN: Duration = Duration::from_secs(30);
+
 /// The fly thread's own state.
 struct State {
     settings: Settings,
     held: Held,
     on: On,
     gpu: Option<Gpu>,
+    /// When the graphics card last couldn't be had, to ask again a while after.
+    no_gpu: Option<Instant>,
     grabber: Option<Grabber>,
     grabs: (Sender<Grab>, Receiver<Grab>),
     /// Stand-ins being captured, by the grab's number.
@@ -735,6 +740,7 @@ impl State {
             held: Held::now(),
             on: On::default(),
             gpu: None,
+            no_gpu: None,
             grabber: None,
             grabs: channel(),
             stand_ins: HashMap::new(),
@@ -785,8 +791,13 @@ impl State {
                     }
                     self.grabber = Some(grabber);
                     self.gpu = Some(gpu);
+                    self.no_gpu = None;
                 }
-                Err(e) => crate::log::warn(format!("window effects: no graphics device: {e}")),
+                Err(e) => {
+                    if self.no_gpu.replace(Instant::now()).is_none() {
+                        crate::log::warn(format!("window effects: no graphics device: {e}"));
+                    }
+                }
             }
         } else if !wants_gpu && self.flights.is_empty() && self.sh.idle() {
             self.grabber = None;
@@ -880,7 +891,30 @@ impl State {
         }
     }
 
+    /// The graphics card was reset, or couldn't be had a while ago: it's made
+    /// again before the next window moves. Never mid-flight.
+    fn renew(&mut self) {
+        let lost = self.gpu.as_ref().is_some_and(Gpu::lost);
+        let again = self.gpu.is_none() && self.no_gpu.is_some_and(|at| at.elapsed() > GPU_AGAIN);
+        if !(lost || again) || !self.flights.is_empty() || !self.sh.idle() {
+            return;
+        }
+        if lost {
+            crate::log::info("window effects: the graphics card was reset; made again");
+            for c in &mut self.closing {
+                c.answer();
+            }
+            self.closing.clear();
+            self.stand_ins.clear();
+            self.outline = None;
+            self.grabber = None;
+            self.gpu = None;
+        }
+        self.settle();
+    }
+
     fn order(&mut self, order: Order) {
+        self.renew();
         match order {
             Order::Settings(settings) => {
                 if settings != self.settings {
@@ -1103,6 +1137,7 @@ impl State {
     }
 
     fn event(&mut self, event: Event) {
+        self.renew();
         let now = Instant::now();
         self.minimizing.retain(|_, at| now.duration_since(*at) < EXPECT);
         match event.what {

@@ -51,7 +51,7 @@ export function WallFolders() {
     const [left, theirs] = [mine().filter(has), [...added().filter(has), ...fresh]]
     void save([...(left.length !== mine().length ? [[['launch', 'wallpapers'], left] as [string[], unknown]] : []), ...(theirs.join() !== added().join() ? [[['wallpaper_sources', 'folders'], theirs] as [string[], unknown]] : [])], `Your wallpaper folders: ${fresh.length ? 'one added' : 'one taken out'}`)
   }
-  return <FoldersField value={all()} none="The folder your wallpaper is in now" onChange={set} onAdd={(path) => void wall({ do: 'folder', path })} />
+  return <FoldersField value={all()} none="None yet: the folder your wallpaper is in, or Windows' own pictures" onChange={set} onAdd={(path) => void wall({ do: 'folder', path })} />
 }
 
 export const FillColour = () => (

@@ -18,7 +18,8 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = [] }
 tauri-plugin-single-instance = "2"
-tauri-plugin-updater = "2"
+# Without its zip and tar unpacking: the update is the installer itself.
+tauri-plugin-updater = { version = "2", default-features = false, features = ["rustls-tls", "system-proxy"] }
 base64 = "0.23"
 serde_json.workspace = true
 serde = { version = "1", features = ["derive"] }

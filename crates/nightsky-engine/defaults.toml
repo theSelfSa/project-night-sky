@@ -42,9 +42,11 @@ reconnect = true
 dial = true
 keyboard = true
 mouse = false
-# Hold the right button over files or the desktop for their menu as a wheel. A
-# click is still Windows' own menu.
+# Right-click files or the desktop for Project Night Sky's menu; with Shift it's
+# Windows' own.
 hold_menu = true
+# Only holding the right button opens it, and a click is Windows' menu.
+menu_by_holding = false
 
 # All three held: Ctrl+Alt alone is AltGr, which types letters on many keyboards,
 # and the Windows key is kept for Windows.

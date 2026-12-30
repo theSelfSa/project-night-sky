@@ -43,7 +43,7 @@ impl App {
     fn everyday_settings(&self) -> Settings {
         let c = self.engine.config();
         let folders = crate::launch::every_wallpaper_folder(&c.launch, &c.wallpaper_sources);
-        Settings { sets: c.wallpaper_sets.clone(), legacy_seconds: c.launch.wallpaper_every_s(), folders, engine: c.wallpaper_engine.show }
+        Settings { chosen: crate::launch::wallpapers_chosen(&c.launch, &c.wallpaper_sources), sets: c.wallpaper_sets.clone(), legacy_seconds: c.launch.wallpaper_every_s(), folders, engine: c.wallpaper_engine.show }
     }
 
     pub(super) fn everyday_start(&mut self) {
@@ -214,6 +214,9 @@ impl App {
         // still under it.
         self.video_stop(c.screens.as_deref());
         match c.kind {
+            Kind::Lively if !crate::wallpaper::lively::running() => {
+                self.island.show(Show::Failed { label: c.name.clone(), reason: "Lively isn't running".into() });
+            }
             Kind::Lively => {
                 self.wall_pick_live_from_everyday(&c.key, c.screens.clone());
                 // Lively never says it landed: as asked is as shown.
@@ -445,7 +448,7 @@ impl App {
             return;
         }
         if std::path::Path::new(key).is_file() {
-            let _ = std::process::Command::new("explorer.exe").arg(format!("/select,{key}")).spawn();
+            nightsky_win::shell::show_in_folder(key);
         }
     }
 

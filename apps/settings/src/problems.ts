@@ -29,6 +29,7 @@ export async function startNightSky() {
       await refreshStatus()
       if (!offline()) return
     }
+    say("Project Night Sky didn't start. Its log, in Help, says why", true)
   } catch (e) {
     say(String(e), true)
   }
@@ -76,6 +77,7 @@ export const problems = createMemo((): Problem[] => {
     const [name, page] = PIECES[piece] ?? [piece, 'mods']
     out.push({ id: `held.${piece}`, title: `${name} ${/s$/.test(name) && piece !== 'glass' ? 'wait' : 'waits'} for Windhawk`, why: `Windhawk's ${both(by)} does the same, so Project Night Sky leaves it alone. Turn ${by.length > 1 ? 'those mods' : 'that mod'} off in Windhawk to have Project Night Sky's. Mods can bring ${by.length > 1 ? 'their' : 'its'} settings over.`, at: { page } })
   }
+  if (s?.win_key?.screen_reader && (m.start?.win_key || m.start?.win_a)) out.push({ id: 'reader', title: "The Windows key opens Windows' own Start", why: "A screen reader is on, and it can't read Project Night Sky's Start. Win+A is Windows' too. Both come back when the screen reader closes.", at: { page: 'keys/windows', id: 'start.win_key' } })
   if (s?.shortcuts_taken?.length) out.push({ id: 'taken', title: `Another app has ${both(s.shortcuts_taken.map((k) => triggerCaps(k).join('+')))}`, why: `${s.shortcuts_taken.length === 1 ? "That shortcut doesn't" : "Those shortcuts don't"} reach Project Night Sky. Pick ${s.shortcuts_taken.length === 1 ? 'a different one' : 'different ones'}, or change it in the other app.`, fix: { label: 'Change it', run: () => import('./go').then((g) => g.go({ page: 'keys', id: 'controls.map' })) } })
   if (m.lock?.on && lockState() && lockState() !== 'on') out.push({ id: 'lock', title: "The lock screen isn't Project Night Sky's now", why: `${standing(true, lockState())}.`, fix: { label: lockState() === 'update' ? 'Update it' : 'Set it up again', run: lockAgain } })
   if (keys() === 'update' || keys() === 'stopped') out.push({ id: 'keys', title: keys() === 'update' ? 'The helper for admin windows needs an update' : 'The helper for admin windows stopped', why: "Shortcuts don't reach Project Night Sky while an app running as administrator is in front.", fix: { label: keys() === 'update' ? 'Update it' : 'Start it', run: keysAgain } })

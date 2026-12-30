@@ -42,6 +42,8 @@ pub(super) struct Shortcuts {
     typing: Vec<Typing>,
     /// Mods' hotkeys: (mod, its field, the combination), by id.
     mod_keys: HashMap<i32, (String, String, String)>,
+    /// What mods last asked for, whether it could be had or not.
+    mod_wanted: Vec<(String, String, String)>,
 }
 
 /// A built-in key left to the keyboard: on `layout` it types `text`.
@@ -104,10 +106,12 @@ impl Shortcuts {
     /// Takes the hotkeys mods with `input.hotkeys` set in their pages; one the
     /// mapping or something else has already is logged and left.
     fn sync_mod_keys(&mut self, window: isize, wanted: &[(String, String, String)]) {
-        let now: Vec<&(String, String, String)> = self.mod_keys.values().collect();
-        if now.len() == wanted.len() && wanted.iter().all(|w| now.contains(&w)) {
+        // One that was taken is tried again, and said only the first time.
+        let same = self.mod_wanted == wanted;
+        if same && self.mod_keys.len() == wanted.len() {
             return;
         }
+        self.mod_wanted = wanted.to_vec();
         for id in self.mod_keys.keys() {
             hotkeys::unregister(window, *id);
         }
@@ -115,13 +119,15 @@ impl Shortcuts {
         let mut id = MOD_KEYS;
         for (owner, key, combo) in wanted {
             let Some(hotkey) = Hotkey::parse(combo) else {
-                log::warn(format!("mod {owner}: {key} isn't a key Project Night Sky can take ({combo})"));
+                if !same {
+                    log::warn(format!("mod {owner}: {key} isn't a key Project Night Sky can take ({combo})"));
+                }
                 continue;
             };
             if hotkey.register(window, id, false) {
                 self.mod_keys.insert(id, (owner.clone(), key.clone(), combo.clone()));
                 id += 1;
-            } else {
+            } else if !same {
                 log::warn(format!("mod {owner}: {combo} is taken by something else"));
             }
         }

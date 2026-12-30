@@ -256,6 +256,8 @@ pub(crate) struct WallPick {
     above: Vec<HWND>,
     /// The focused picture last told, so it is made ready for Enter.
     told_focus: Option<String>,
+    /// The list has come: with nothing in it, there's nothing to choose.
+    listed: bool,
     said: Vec<WallSaid>,
     /// The window that had the keyboard as the picker opened: it gets it
     /// back as the picker closes ([`WallPick::close`]).
@@ -366,6 +368,7 @@ impl WallPick {
             lingers: None,
             above: Vec::new(),
             told_focus: None,
+            listed: false,
             said: Vec::new(),
             before: None,
             handover: None,
@@ -831,6 +834,7 @@ impl WallPick {
         self.asked.clear();
         self.left = false;
         self.told_focus = None;
+        self.listed = false;
         // Back and on again at once is meant, held on Win.
         self.last_set = self.last_set.take().filter(|_| o.hold.is_none());
         self.away.snap(0.0);
@@ -1103,6 +1107,7 @@ impl WallPick {
     }
 
     fn items(&mut self, items: Vec<Item>) {
+        self.listed = true;
         let items: Vec<Item> = items
             .into_iter()
             .map(|mut i| {
@@ -1824,7 +1829,7 @@ impl WallPick {
 
     /// No cards: what to do, in the middle.
     fn draw_empty(&self, g: &Gfx, f: &Frame, on: f32) {
-        if !self.pick.shown().is_empty() {
+        if !self.pick.shown().is_empty() || !self.listed {
             return;
         }
         let words = if self.pick.items().is_empty() { "No pictures yet: press F2 to choose a folder" } else { "Nothing matches" };

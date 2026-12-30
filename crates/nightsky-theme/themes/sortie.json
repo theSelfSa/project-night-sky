@@ -15,6 +15,7 @@
     "pointer": "launch",
     "island-form": "clamp",
     "switcher-style": "sortie",
+    "menu-form": "field",
     "start-style": "tribunal",
     "ink": "#F4FFE8",
     "soft": "#CDE4B8",

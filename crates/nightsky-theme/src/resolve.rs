@@ -522,6 +522,23 @@ mod tests {
     }
 
     #[test]
+    fn every_menu_form_is_some_themes_own_and_a_wrong_one_is_said() {
+        use crate::MenuForm;
+        for form in MenuForm::ALL {
+            assert_eq!(MenuForm::parse(form.id()), Some(*form));
+            assert!(builtins().iter().any(|p| by_id(&p.id).menu_form == *form), "{form:?} is no theme's");
+        }
+        for (id, form) in [("graphite", MenuForm::Blades), ("washi", MenuForm::Ink), ("mobile-suit", MenuForm::Wings), ("neo-tokyo", MenuForm::Trails), ("sortie", MenuForm::Field), ("arc", MenuForm::Reactor), ("section", MenuForm::Scope), ("bridge", MenuForm::Console)] {
+            for mode in [Mode::Dark, Mode::Light] {
+                assert_eq!(resolve(id, &[], mode).0.menu_form, form, "{id} {mode:?}");
+            }
+        }
+        let (pack, problems) = read_pack(r#"{"extends":"washi","tokens":{"menu-form":"round"}}"#, "odd");
+        assert!(problems.len() == 1 && problems[0].message.contains("round"), "{problems:?}");
+        assert_eq!(resolve("odd", &[pack.unwrap()], Mode::Dark).0.menu_form, MenuForm::Ink);
+    }
+
+    #[test]
     fn every_built_in_theme_brings_its_start_style_by_day_and_night() {
         use crate::StartStyle::*;
         let homes = [

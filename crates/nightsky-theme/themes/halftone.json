@@ -16,6 +16,7 @@
     "pointer": "brush",
     "island-form": "vee",
     "switcher-style": "ink",
+    "menu-form": "ink",
     "start-style": "folding",
     "halftone": 0.35,
     "wobble": true,

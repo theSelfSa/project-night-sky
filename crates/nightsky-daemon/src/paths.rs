@@ -8,6 +8,8 @@ use nightsky_engine::vibe_config::LightDark;
 use nightsky_engine::{Config, STARTER};
 use nightsky_theme::look::{Look, Source};
 
+use crate::island::looks::{Looks, Part};
+
 /// A new install assumes no dial: most people haven't got one. Welcome asks, and a
 /// dial that turns up works anyway. A file from before this was asked keeps its dial.
 const NEW_INSTALL: &str = "[controls]\ndial = false\n";
@@ -64,12 +66,15 @@ fn themed(appearance: &nightsky_engine::Appearance, extra: Option<nightsky_theme
     if let Some(pack) = extra {
         mine.insert(0, pack);
     }
-    let look = Look { theme: id, layers: &appearance.layers, source: Source::read(appearance.colour.as_deref().unwrap_or_default()), all: appearance.colour_all, turn: appearance.light_dark() == LightDark::Wallpaper };
+    let look = Look { theme: id, layers: &appearance.layers, source: Source::read(appearance.colour.as_deref().unwrap_or_default()), all: appearance.colour_all, turn: appearance.turns() };
     let (theme, problems) = nightsky_theme::look::draw(look, &mine, mode, |source| colour_from(source, appearance.colour_all));
     for p in problems {
         crate::log::warn(format!("theme {id}: {}: {}", p.at, p.message));
     }
-    theme
+    match appearance.font() {
+        Some(font) => theme.lettered(font),
+        None => theme,
+    }
 }
 
 /// Light or dark: what was chosen, the time of day's, the wallpaper's, or else what Windows has.
@@ -104,13 +109,35 @@ pub fn theme(config: &Config) -> Arc<nightsky_theme::Theme> {
     Arc::new(theme)
 }
 
-/// Alt+Tab's and Start's styles are your choice, whatever the theme would pick.
+/// What everything is drawn in, and the parts that keep a look of their own.
+pub fn looks(config: &Config) -> Looks {
+    Looks::new(theme(config), |part| part_theme(config, part))
+}
+
+/// The look a part has of its own, if it has one.
+fn part_theme(config: &Config, part: Part) -> Option<Arc<nightsky_theme::Theme>> {
+    let whole = crate::vibe::look(config);
+    let (look, own) = whole.of_part(part.id())?;
+    let light = match look.light_dark() {
+        LightDark::Light if own.fixed() => nightsky_theme::Mode::Light,
+        LightDark::Dark if own.fixed() => nightsky_theme::Mode::Dark,
+        _ => mode(config),
+    };
+    let mut theme = themed(&look, None, light);
+    your_styles(&mut theme, &look);
+    Some(Arc::new(theme))
+}
+
+/// Alt+Tab's and Start's styles and the right-click menu's style are your choice, whatever the theme would pick.
 pub(crate) fn your_styles(theme: &mut nightsky_theme::Theme, appearance: &nightsky_engine::Appearance) {
     if let Some(style) = appearance.switcher.as_deref().and_then(nightsky_theme::SwitchStyle::parse) {
         theme.switcher_style = style;
     }
     if let Some(style) = appearance.start.as_deref().and_then(nightsky_theme::StartStyle::parse) {
         theme.start_style = style;
+    }
+    if let Some(form) = appearance.menu.as_deref().and_then(nightsky_theme::MenuForm::parse) {
+        theme.menu_form = form;
     }
 }
 
@@ -220,6 +247,31 @@ mod tests {
         assert_eq!(super::mode_from(LightDark::Sun, || Some(Mode::Light), never, || Mode::Dark), Mode::Light);
         assert_eq!(super::mode_from(LightDark::Wallpaper, never, || Some(Mode::Light), || Mode::Dark), Mode::Light);
         assert_eq!(super::mode_from(LightDark::Wallpaper, never, || None, || Mode::Light), Mode::Light, "no picture: as Windows is");
+    }
+
+    #[test]
+    fn dark_and_a_font_are_yours_in_any_theme_and_not_a_kept_parts() {
+        use nightsky_theme::Mode;
+        let config = |text: &str| nightsky_engine::Config::parse(text).unwrap();
+        let dusk = config("[appearance]\ntheme = \"dusk\"\nmode = \"dark\"\nfont = \"Outfit\"\n[appearance.parts.menu]\ntheme = \"dusk\"\nmode = \"light\"\n");
+        // It comes only light.
+        let light = nightsky_theme::resolve_for("dusk", &[], Mode::Light).0;
+        assert_eq!((light.mode(), &nightsky_theme::resolve_for("dusk", &[], Mode::Dark).0), (Mode::Light, &light));
+        let whole = super::theme(&dusk);
+        assert_eq!((whole.mode(), &*whole), (Mode::Dark, &light.turned(Mode::Dark).lettered("Outfit")));
+        let menu = super::part_theme(&dusk, super::Part::Menu).unwrap();
+        assert_eq!(*menu, light);
+        assert!(super::part_theme(&dusk, super::Part::Dock).is_none());
+    }
+
+    #[test]
+    fn your_menu_shape_beats_the_themes() {
+        use nightsky_theme::MenuForm;
+        for (said, form) in [("wings", MenuForm::Wings), ("nonsense", MenuForm::Ink)] {
+            let mut theme = nightsky_theme::by_id("washi");
+            super::your_styles(&mut theme, &nightsky_engine::Config::parse(&format!("[appearance]\nmenu = \"{said}\"\n")).unwrap().appearance);
+            assert_eq!(theme.menu_form, form);
+        }
     }
 
     #[test]

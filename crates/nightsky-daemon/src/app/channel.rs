@@ -176,6 +176,7 @@ impl App {
             "version": env!("CARGO_PKG_VERSION"),
             "uptime_s": self.start.elapsed().as_secs(),
             "memory_kb": private_kb(),
+            "heap_kb": heap_kb(),
             "scripts": script::folder().display().to_string(),
             "shortcuts_taken": self.shortcuts.taken(),
             "shortcuts_typing": self.shortcuts.typing(),
@@ -214,6 +215,8 @@ impl App {
         let guard = keys::last_guard().map(|(did, ago)| json!({ "ago_ms": ago, "did": did.name() }));
         json!({
             "on": super::start::win_key_on(self.engine.config()),
+            // Windows' Start has the key while one runs.
+            "screen_reader": nightsky_win::input::screen_reader(),
             // Where Start is taken: in explorer, or by the keyboard hook.
             "path": if nightsky_win::shell_start::live() { "shell" } else { "hook" },
             "shell": shell_json(&nightsky_win::shell_start::status()),
@@ -297,6 +300,16 @@ impl App {
                     }
                 }
                 reply(json!({ "ok": true }));
+            }
+            // The right-click menu, for Settings: `{"op": "menu", "do": "pictures" | "try"}`.
+            "menu" => {
+                let ipc = self.ipc.clone();
+                let reply: crate::wallpaper::Reply = Box::new(move |v: Value| {
+                    if let Some(ipc) = ipc {
+                        ipc.send(client, &json!({ "type": "menu", "answer": v }));
+                    }
+                });
+                self.on_menu_ipc(&text("do"), message, reply);
             }
             // Project Night Sky's lock screen: `{"op": "lock", "do": "status" | "try" | "look"}`.
             "lock" => {
@@ -606,6 +619,16 @@ pub(super) fn private_kb() -> Option<usize> {
     // SAFETY: fills a struct of the size we pass, for our own process.
     unsafe { GetProcessMemoryInfo(GetCurrentProcess(), &mut counters as *mut _ as *mut PROCESS_MEMORY_COUNTERS, counters.cb) }.ok()?;
     Some(counters.PrivateUsage / 1024)
+}
+
+/// What the heap holds: [in use, kept for later], for diagnostics. Far apart,
+/// memory was let go in pieces too small to give back to Windows.
+fn heap_kb() -> Option<[usize; 2]> {
+    use windows::Win32::System::Memory::{GetProcessHeap, HEAP_SUMMARY, HeapSummary};
+    let mut s = HEAP_SUMMARY { cb: size_of::<HEAP_SUMMARY>() as u32, ..Default::default() };
+    // SAFETY: fills a struct of the size we pass, for our own heap.
+    unsafe { HeapSummary(GetProcessHeap().ok()?, 0, &mut s) }.as_bool().then_some(())?;
+    Some([s.cbAllocated / 1024, (s.cbCommitted - s.cbAllocated.min(s.cbCommitted)) / 1024])
 }
 
 /// Profile file name of a control, as the settings app knows it.

@@ -170,6 +170,23 @@ pub fn feel() -> Feel {
     FEEL.with(Cell::get)
 }
 
+/// The feel until it's dropped, then what it was.
+pub struct Felt(Feel);
+
+impl Drop for Felt {
+    fn drop(&mut self) {
+        FEEL.with(|f| f.set(self.0));
+    }
+}
+
+/// A part with a look of its own moves as that does, for as long as this is kept.
+#[must_use]
+pub fn felt(motion: Motion) -> Felt {
+    let was = feel();
+    FEEL.with(|f| f.set(Feel::of(motion, was.calm)));
+    Felt(was)
+}
+
 /// Sets the feel, from the theme's motion and the reduced motion setting.
 pub fn set_feel(motion: Motion, calm: bool) {
     FEEL.with(|f| f.set(Feel::of(motion, calm)));

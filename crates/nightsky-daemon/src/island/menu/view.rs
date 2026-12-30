@@ -31,7 +31,8 @@ use super::super::surface::{Surface, hide_window, show_window};
 use super::super::windows::{decode, start_styles};
 use super::model::{Did, Icon, Line, Mark, Model};
 use super::uia::{self, Event, Shared, Snapshot, Spot, What};
-use super::{Ask, MenuSaid, MenuShow, place};
+use super::crescent::{Crescent, On};
+use super::{Ask, DROP_DEEPER, Hand, MenuSaid, MenuShow, Round, place};
 
 /// The card's words, and the keys that do the same.
 const FACE: Type = Type::ui(14.0);
@@ -43,14 +44,29 @@ const PICTURE_W: f32 = 26.0;
 const ARROW_W: f32 = 18.0;
 const SIDE: f32 = 10.0;
 const GAP: f32 = 24.0;
-/// How long the pointer rests on a line before what's behind it opens, or
-/// before what's open behind another closes (the way to a card beside crosses
-/// other lines).
-const REST: Duration = Duration::from_millis(200);
+/// How long the pointer rests on a line before what's behind it opens: a hand
+/// going past is quicker.
+const REST: Duration = Duration::from_millis(100);
+/// How long it rests on another line before what's open beside closes, where
+/// that may be on the way there.
+const PAST: Duration = Duration::from_millis(200);
+/// The same on the crescent, for as long as it's seen to go to the list:
+/// anywhere else, the option it's on lights at once.
+const AIM: Duration = Duration::from_millis(120);
+/// Which way it's going is told from where it was this long ago.
+const TRAIL: Duration = Duration::from_millis(80);
+/// What never rests (a theme's weather) is drawn at every refresh for this
+/// long after something last happened, and then half as often.
+const LIVELY: f32 = 10.0;
+/// How long an option to be careful with has been lit before letting go takes
+/// it: a flick goes through in less.
+const SURE: Duration = Duration::from_millis(250);
 /// How long the closed menu keeps its graphics, for the next one.
-const KEEP: Duration = Duration::from_secs(5);
+const KEEP: Duration = Duration::from_secs(45);
 /// While the keyboard couldn't be had, how often a click elsewhere is looked for.
 const WATCH: Duration = Duration::from_millis(30);
+/// How often it looks where Explorer's own menu is, standing in for one.
+const MIRROR: Duration = Duration::from_millis(25);
 /// The longest a choice waits for the keyboard to be back where it was.
 const BACK_WAIT: Duration = Duration::from_millis(300);
 
@@ -59,6 +75,7 @@ const BACK_WAIT: Duration = Duration::from_millis(300);
 enum In {
     Move(i32, i32),
     Down(i32, i32),
+    Right(i32, i32),
     Up(i32, i32),
     Wheel(i32, i32, i16),
     Key(u16),
@@ -77,7 +94,8 @@ thread_local! {
 }
 
 fn push(input: In) {
-    INPUT.with(|q| {
+    // A window can still hear things as its thread ends, with nobody left to tell.
+    let _ = INPUT.try_with(|q| {
         let mut q = q.borrow_mut();
         // Only where it is now matters: a run of moves is one.
         if matches!((q.last(), input), (Some(In::Move(..)), In::Move(..))) {
@@ -105,7 +123,7 @@ unsafe extern "system" fn menu_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam
         }
         WM_LBUTTONDOWN | WM_RBUTTONDOWN | WM_MBUTTONDOWN => {
             let (x, y) = on_screen();
-            push(In::Down(x, y));
+            push(if msg == WM_RBUTTONDOWN { In::Right(x, y) } else { In::Down(x, y) });
             return LRESULT(0);
         }
         WM_LBUTTONUP | WM_RBUTTONUP => {
@@ -141,7 +159,7 @@ unsafe extern "system" fn menu_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam
         }
         WM_SYSCHAR | WM_CONTEXTMENU => return LRESULT(0),
         WM_GETOBJECT => {
-            let shared = READER.with(|r| r.borrow().clone());
+            let shared = READER.try_with(|r| r.borrow().clone()).ok().flatten();
             if let Some(answer) = shared.and_then(|s| uia::answer(&s, hwnd, wparam, lparam)) {
                 return answer;
             }
@@ -155,8 +173,11 @@ unsafe extern "system" fn menu_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam
 /// A card's window: the first is able to take the keyboard, the rest never do.
 fn card_window(first: bool) -> windows::core::Result<HWND> {
     use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-    use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, IDC_ARROW, LoadCursorW, RegisterClassW, WNDCLASSW, WS_EX_NOACTIVATE};
+    use windows::Win32::UI::WindowsAndMessaging::{CreateWindowExW, IDC_ARROW, LoadCursorW, LWA_ALPHA, RegisterClassW, SetLayeredWindowAttributes, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE};
     let (ex, style) = start_styles();
+    // Only a layered window lets the pointer through to other programs, which
+    // it does while it fades.
+    let ex = ex | WS_EX_LAYERED;
     // SAFETY: window creation on this thread.
     unsafe {
         let instance = GetModuleHandleW(None)?;
@@ -164,7 +185,9 @@ fn card_window(first: bool) -> windows::core::Result<HWND> {
         let wc = WNDCLASSW { lpfnWndProc: Some(menu_proc), hInstance: instance.into(), lpszClassName: class, hCursor: LoadCursorW(None, IDC_ARROW).unwrap_or_default(), ..Default::default() };
         RegisterClassW(&wc);
         let ex = if first { ex } else { ex | WS_EX_NOACTIVATE };
-        CreateWindowExW(ex, class, windows::core::w!("Project Night Sky menu"), style, 0, 0, 1, 1, None, None, Some(instance.into()), None)
+        let hwnd = CreateWindowExW(ex, class, windows::core::w!("Project Night Sky menu"), style, 0, 0, 1, 1, None, None, Some(instance.into()), None)?;
+        let _ = SetLayeredWindowAttributes(hwnd, Default::default(), 255, LWA_ALPHA);
+        Ok(hwnd)
     }
 }
 
@@ -244,6 +267,17 @@ pub(in crate::island) struct Menu {
     lets_forward: u32,
     model: Model,
     cards: Vec<Card>,
+    /// Instead of cards: the crescent, and how it was opened.
+    ring: Option<Crescent>,
+    round: Round,
+    /// Explorer's own menus it stands in for, the one behind the last line
+    /// last, and the line that one was last on.
+    drops: Vec<isize>,
+    /// The option last lit by the pointer, and since when.
+    lit: (usize, Instant),
+    theirs: Option<usize>,
+    /// The line of theirs ours was on when they last agreed.
+    mine: Option<usize>,
     /// The work area it's on (pixels) and its scale.
     area: RECT,
     scale: f32,
@@ -254,6 +288,12 @@ pub(in crate::island) struct Menu {
     /// How much of it is left to see.
     fade: Spring,
     dirty: bool,
+    /// How long since it was drawn, while only what never rests moves.
+    waited: f32,
+    /// How long since anything else did.
+    alone: f32,
+    /// Where the pointer was lately, in DIPs on the work area.
+    trail: Vec<(Instant, (f32, f32))>,
     private: bool,
     /// The window in front as it opened.
     before: isize,
@@ -285,12 +325,21 @@ impl Menu {
             lets_forward: 0,
             model: Model::default(),
             cards: Vec::new(),
+            ring: None,
+            round: Round::default(),
+            drops: Vec::new(),
+            lit: (0, Instant::now()),
+            theirs: None,
+            mine: None,
             area: RECT::default(),
             scale: 1.0,
             at: (0.0, 0.0),
             turn: 0,
             fade: Spring::mass_both(0.0, Class::Light, Class::HeavyClose),
             dirty: false,
+            waited: 0.0,
+            alone: 0.0,
+            trail: Vec::new(),
             private: false,
             before: 0,
             active: false,
@@ -316,6 +365,9 @@ impl Menu {
         for w in &mut self.windows {
             w.set_theme(theme);
         }
+        if let Some(r) = &mut self.ring {
+            r.forget(theme.menu_form);
+        }
         self.dirty |= self.open;
     }
 
@@ -324,18 +376,11 @@ impl Menu {
         self.private = private;
         match show {
             MenuShow::Open(ask) => self.open(*ask),
-            MenuShow::Fill { id, line, lines } if self.open && id == self.id => {
-                if self.model.fill(line, lines) {
-                    // The card is on show, empty until now.
-                    for card in 1..self.cards.len() {
-                        self.arrange(card);
-                        self.put_up(card);
-                    }
-                }
-                self.changed();
-            }
             MenuShow::Icon { id, line, art } if self.open && id == self.id => {
                 if self.model.set_icon(line, art) {
+                    if self.ring.is_some() {
+                        return self.changed();
+                    }
                     for card in 0..self.cards.len() {
                         // The first picture on a card makes room for them all.
                         if self.cards[card].pictures != pictures(self.model.lines(card)) {
@@ -346,7 +391,20 @@ impl Menu {
                     self.dirty = true;
                 }
             }
-            MenuShow::Fill { .. } | MenuShow::Icon { .. } => {}
+            MenuShow::Put { id, line } if self.open && id == self.id => {
+                self.model.put_line(*line);
+                self.changed();
+            }
+            MenuShow::Icon { .. } | MenuShow::Put { .. } => {}
+            MenuShow::Hand(hand) => self.hand(hand),
+            MenuShow::Deeper(menu) if self.open && !self.drops.is_empty() => {
+                let card = self.drops.len() - 1;
+                self.drops.push(menu);
+                (self.theirs, self.mine) = (None, None);
+                let did = self.model.open(card, false);
+                self.happens(did, false);
+            }
+            MenuShow::Deeper(_) => {}
             MenuShow::Close => self.close(Leave::Back, None),
         }
     }
@@ -383,11 +441,16 @@ impl Menu {
         self.still = cursor();
         self.pressed = false;
         self.rest = None;
+        self.trail.clear();
         self.watched = None;
         self.drop_at = None;
         self.fade.snap(1.0);
         self.turn = self.turn.wrapping_add(1) & 0x7FFF_FFFF;
-        let key = if self.add_card() { self.windows[0].hwnd } else { None };
+        self.round = ask.round.unwrap_or_default();
+        self.drops = self.round.drop.into_iter().collect();
+        (self.theirs, self.mine) = (None, None);
+        let up = if ask.round.is_some() { self.add_crescent() } else { self.add_card() };
+        let key = if up { self.windows[0].hwnd } else { None };
         let Some(key) = key else {
             crate::log::warn("menu: no window for it");
             self.lose();
@@ -396,18 +459,20 @@ impl Menu {
         };
         self.open = true;
         self.publish();
-        // SAFETY: our own window, on the thread that made it.
-        unsafe { windows::Win32::UI::Input::KeyboardAndMouse::SetCapture(key) };
-        let took = self.took.clone();
-        nightsky_win::focus::take_forward_soon(key.0 as isize, move |ok| took.store(if ok { 1 } else { 2 }, Ordering::Release));
+        if self.round.drop.is_none() {
+            // Explorer's own menu would close if the keyboard left it.
+            // SAFETY: our own window, on the thread that made it.
+            unsafe { windows::Win32::UI::Input::KeyboardAndMouse::SetCapture(key) };
+            let took = self.took.clone();
+            nightsky_win::focus::take_forward_soon(key.0 as isize, move |ok| took.store(if ok { 1 } else { 2 }, Ordering::Release));
+        }
         crate::log::info(format!("menu: open with {} lines, {:.1} ms", self.model.lines(0).len(), began.elapsed().as_secs_f64() * 1000.0));
         uia::tell(&self.reader, Event::Opened);
         (self.say)(MenuSaid::Opened(self.id));
     }
 
-    /// Opens the next card's window: placed, drawn and up. False if it can't be.
-    fn add_card(&mut self) -> bool {
-        let card = self.cards.len();
+    /// Has a window for this card, made the first time.
+    fn window_for(&mut self, card: usize) -> bool {
         if self.windows.len() <= card {
             match card_window(card == 0) {
                 Ok(h) => {
@@ -423,9 +488,73 @@ impl Menu {
                 }
             }
         }
-        self.cards.push(Card::new());
-        // Its words are measured on its graphics, and then it has its size.
+        // Words are measured on its graphics, and then it has its size.
         self.windows[card].open(64, 64, self.scale, Some(&self.theme));
+        true
+    }
+
+    /// Opens the crescent: placed, drawn and up. False if it can't be.
+    fn add_crescent(&mut self) -> bool {
+        if !self.window_for(0) {
+            return false;
+        }
+        let area = ((self.area.right - self.area.left) as f32 / self.scale, (self.area.bottom - self.area.top) as f32 / self.scale);
+        self.ring = Some(Crescent::new(self.theme.menu_form, self.model.lines(0).len(), self.at, area));
+        let (x, y, w, h) = self.window_at(0);
+        if !self.windows[0].fit(w as u32, h as u32, self.scale) {
+            return false;
+        }
+        self.follow();
+        if !self.draw_card(0, true) {
+            return false;
+        }
+        self.windows[0].take_pointer(true);
+        self.windows[0].shown = true;
+        self.raise(0, (x, y, w, h));
+        true
+    }
+
+    /// The crescent has what the model says, and its window takes the pointer there.
+    fn follow(&mut self) {
+        let Self { ring: Some(ring), windows, model, .. } = self else { return };
+        let Some(g) = windows.first().and_then(|w| w.gfx.as_ref()) else { return };
+        ring.follow(g, model);
+        let px = |r: Rect| {
+            let k = self.scale;
+            [r.x * k, r.y * k, r.right() * k, r.bottom() * k].map(|v| v.round() as i32)
+        };
+        let (round, list) = ring.takes();
+        if let Some(hwnd) = windows[0].hwnd {
+            use windows::Win32::Graphics::Gdi::{CombineRgn, CreateEllipticRgn, CreateRectRgn, DeleteObject, RGN_OR, SetWindowRgn};
+            let (c, l) = (px(round), list.map(px));
+            // SAFETY: regions of our own; Windows owns the whole once it's set.
+            unsafe {
+                let whole = CreateEllipticRgn(c[0], c[1], c[2], c[3]);
+                if let Some(l) = l {
+                    let beside = CreateRectRgn(l[0], l[1], l[2], l[3]);
+                    CombineRgn(Some(whole), Some(whole), Some(beside), RGN_OR);
+                    let _ = DeleteObject(beside.into());
+                }
+                let _ = SetWindowRgn(hwnd, Some(whole), false);
+            }
+        }
+    }
+
+    /// Opens the next card's window: placed, drawn and up. False if it can't be.
+    fn add_card(&mut self) -> bool {
+        let card = self.cards.len();
+        if !self.window_for(card) {
+            return false;
+        }
+        if card == 0
+            && let Some(hwnd) = self.windows[0].hwnd
+        {
+            // A crescent may have had it before.
+            // SAFETY: our own window, whole again.
+            unsafe { windows::Win32::Graphics::Gdi::SetWindowRgn(hwnd, None, false) };
+            self.windows[0].take_pointer(true);
+        }
+        self.cards.push(Card::new());
         self.arrange(card);
         if !self.put_up(card) {
             self.cards.pop();
@@ -473,35 +602,58 @@ impl Menu {
 
     /// Where a card's window goes, in screen pixels.
     fn window_at(&self, card: usize) -> (i32, i32, i32, i32) {
-        let (r, k) = (self.cards[card].at, self.scale);
+        let k = self.scale;
         let px = |v: f32| (v * k).round() as i32;
+        if let Some(ring) = &self.ring {
+            let r = ring.window();
+            return (self.area.left + px(r.x), self.area.top + px(r.y), px(r.w), px(r.h));
+        }
+        let r = self.cards[card].at;
         (self.area.left + px(r.x - ROOM), self.area.top + px(r.y - ROOM), ((r.w + 2.0 * ROOM) * k).ceil() as i32, ((r.h + 2.0 * ROOM) * k).ceil() as i32)
     }
 
     /// Draws a card at its size and shows its window; false if it couldn't be drawn.
     fn put_up(&mut self, card: usize) -> bool {
         let (x, y, w, h) = self.window_at(card);
-        if !self.windows[card].fit(w as u32, h as u32, self.scale) || !self.draw_card(card) {
+        if !self.windows[card].fit(w as u32, h as u32, self.scale) || !self.draw_card(card, true) {
             return false;
         }
         self.windows[card].shown = true;
+        self.raise(card, (x, y, w, h));
+        true
+    }
+
+    fn raise(&self, card: usize, (x, y, w, h): (i32, i32, i32, i32)) {
         if let Some(hwnd) = self.windows[card].hwnd {
             use windows::Win32::UI::WindowsAndMessaging::{SetWindowDisplayAffinity, WDA_EXCLUDEFROMCAPTURE, WDA_NONE};
             // SAFETY: our own window.
             let _ = unsafe { SetWindowDisplayAffinity(hwnd, if self.private { WDA_EXCLUDEFROMCAPTURE } else { WDA_NONE }) };
             show_window(hwnd, x, y, w, h);
         }
-        true
     }
 
-    fn draw_card(&mut self, card: usize) -> bool {
-        let Self { windows, cards, model, bitmaps, fade, .. } = self;
+    /// Draws one; `first` before its window goes up, when no frame waits its turn.
+    fn draw_card(&mut self, card: usize, first: bool) -> bool {
+        let Self { windows, cards, model, bitmaps, fade, ring, title, .. } = self;
+        if let (Some(ring), Some(w)) = (ring, windows.first()) {
+            let Some(g) = &w.gfx else { return false };
+            ring.ready(g, model, bitmaps);
+            let frame = |g: &Gfx| ring.paint(g, model, title, bitmaps);
+            return match if first { w.draw_hidden(frame) } else { w.draw(frame) } {
+                Ok(()) => true,
+                Err(e) => {
+                    crate::log::warn(format!("menu: a frame was lost: {e}"));
+                    false
+                }
+            };
+        }
         let (Some(w), Some(c)) = (windows.get(card), cards.get(card)) else { return false };
         if w.gfx.is_none() {
             return false;
         }
         let (lines, at, a) = (model.lines(card), model.highlight(card), fade.value.clamp(0.0, 1.0));
-        match w.draw(|g| paint(g, c, lines, at, a, bitmaps)) {
+        let frame = |g: &Gfx| paint(g, c, lines, at, a, bitmaps);
+        match if first && !w.shown { w.draw_hidden(frame) } else { w.draw(frame) } {
             Ok(()) => true,
             Err(e) => {
                 crate::log::warn(format!("menu: a frame was lost: {e}"));
@@ -521,6 +673,7 @@ impl Menu {
     fn take_down(&mut self) {
         self.open = false;
         self.cards.clear();
+        self.ring = None;
         // The first last: it has the keyboard.
         for card in (0..self.windows.len()).rev() {
             self.hide_card(card);
@@ -537,6 +690,10 @@ impl Menu {
         self.open = false;
         self.rest = None;
         self.drop_at = Some(Instant::now() + KEEP);
+        if self.ring.is_some() {
+            // It's still seen for a moment, and in nobody's way.
+            self.windows.iter_mut().for_each(|w| w.take_pointer(false));
+        }
         uia::tell(&self.reader, Event::Closed);
         self.reader.show(Snapshot { turn: self.turn, ..Snapshot::default() });
         // SAFETY: lets go of the capture this thread took.
@@ -554,12 +711,15 @@ impl Menu {
             // SAFETY: a plain call; refused, that window only flashes instead.
             let _ = unsafe { windows::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow(self.lets_forward) };
         }
-        if how == Leave::Back && self.before != 0 {
+        if how == Leave::Back && self.before != 0 && self.round.drop.is_none() {
             give_back(self.before, told);
         } else {
             told();
         }
         self.fade.to(0.0);
+        if let Some(r) = &mut self.ring {
+            r.leave(chosen.is_some());
+        }
         self.dirty = true;
         if motion::calm() {
             self.take_down();
@@ -581,6 +741,11 @@ impl Menu {
     /// Something on show changed: the windows follow the model, it's drawn
     /// again and screen readers have the new one.
     fn changed(&mut self) {
+        if self.ring.is_some() {
+            self.follow();
+            self.dirty = true;
+            return self.publish();
+        }
         while self.cards.len() > self.model.depth() {
             self.cards.pop();
             self.hide_card(self.cards.len());
@@ -638,7 +803,7 @@ impl Menu {
     /// The card and the line at a point on the screen; a card with no line
     /// there is `Some((card, None))`.
     fn hit(&self, x: i32, y: i32) -> Option<(usize, Option<usize>)> {
-        let (x, y) = ((x - self.area.left) as f32 / self.scale, (y - self.area.top) as f32 / self.scale);
+        let (x, y) = self.dips(x, y);
         (0..self.cards.len()).rev().find_map(|card| {
             let c = &self.cards[card];
             let on = x >= c.at.x && x < c.at.right() && y >= c.at.y && y < c.at.bottom();
@@ -649,11 +814,129 @@ impl Menu {
         })
     }
 
-    fn pointer(&mut self, x: i32, y: i32, now: Instant) {
-        if self.still == Some((x, y)) {
+    /// A point on the screen, in DIPs on the work area.
+    fn dips(&self, x: i32, y: i32) -> (f32, f32) {
+        ((x - self.area.left) as f32 / self.scale, (y - self.area.top) as f32 / self.scale)
+    }
+
+    /// The pointer over the crescent.
+    fn round_pointer(&mut self, x: i32, y: i32, now: Instant) {
+        let (dx, dy) = self.dips(x, y);
+        let Some(ring) = &mut self.ring else { return };
+        let on = ring.on(dx, dy);
+        self.trail.retain(|(at, _)| now.saturating_duration_since(*at) < TRAIL);
+        let aims = self.trail.first().is_some_and(|(_, from)| ring.aims(*from, (dx, dy)));
+        self.trail.push((now, (dx, dy)));
+        let last = self.model.depth() - 1;
+        if let (On::Option(i), Some((0, was, _)), 0) = (on, self.rest, last)
+            && i == was
+        {
             return;
         }
-        self.still = None;
+        self.rest = None;
+        match on {
+            On::Option(i) if self.model.highlight(0) != Some(i) => {
+                if aims {
+                    // A list is open, and this is on the way there.
+                    self.rest = Some((0, i, now + AIM));
+                    return;
+                }
+                self.lit = (i, now);
+                let did = self.model.point(0, i);
+                self.happens(did, false);
+                self.rest = self.model.lines(0).get(i).is_some_and(|l| l.sub.is_some() && !l.off).then_some((0, i, now + REST));
+            }
+            On::Line(i) => {
+                let did = self.model.point(last, i);
+                self.happens(did, false);
+            }
+            On::Option(_) if last > 0 => {
+                let did = self.model.unpoint();
+                self.happens(did, false);
+            }
+            On::Option(_) | On::List => {}
+            // Of a list only its own line goes: the way there may lead past it.
+            On::Middle | On::Nothing => {
+                let did = self.model.unpoint();
+                self.happens(did, false);
+            }
+        }
+    }
+
+    /// Whatever is under the pointer is chosen; the middle goes back a step.
+    fn round_choose(&mut self, x: i32, y: i32) {
+        self.rest = None;
+        let (dx, dy) = self.dips(x, y);
+        let Some(ring) = &mut self.ring else { return };
+        ring.moved = true;
+        let did = match ring.on(dx, dy) {
+            On::Option(i) => {
+                let did = if self.model.depth() > 1 && self.model.highlight(0) == Some(i) { Did::Nothing } else { self.model.point(0, i) };
+                self.happens(did, false);
+                self.enter(0)
+            }
+            On::Line(i) => {
+                let card = self.model.depth() - 1;
+                let did = self.model.point(card, i);
+                self.happens(did, false);
+                self.enter(card)
+            }
+            On::Middle => self.model.back(),
+            On::List | On::Nothing => Did::Nothing,
+        };
+        self.happens(did, false);
+    }
+
+    /// Opens what's behind the highlighted line, or runs it.
+    fn enter(&mut self, card: usize) -> Did {
+        let behind = self.model.highlight(card).and_then(|i| self.model.lines(card).get(i)).is_some_and(|l| l.sub.is_some());
+        if behind { self.model.open(card, false) } else { self.model.choose() }
+    }
+
+    /// The option is one to be careful with, and hardly lit yet, or not at all:
+    /// with a list open, the way past one doesn't light it.
+    fn careless(&self, i: usize, now: Instant) -> bool {
+        self.model.lines(0)[i].care && (self.model.highlight(0) != Some(i) || self.lit.0 != i || now.saturating_duration_since(self.lit.1) < SURE)
+    }
+
+    /// What the hand did that holds the button it was opened with.
+    fn hand(&mut self, hand: Hand) {
+        let (Some((x, y)), true) = (cursor(), self.open && self.ring.is_some()) else { return };
+        let now = Instant::now();
+        match hand {
+            Hand::LetGo => {
+                let (dx, dy) = self.dips(x, y);
+                let went = self.ring.as_ref().is_some_and(|r| r.went(dx, dy));
+                if std::mem::take(&mut self.round.held) && went {
+                    self.round_pointer(x, y, now);
+                    let on = self.ring.as_mut().map(|r| r.on(dx, dy));
+                    if !matches!(on, Some(On::Option(i)) if self.careless(i, now)) {
+                        self.round_choose(x, y);
+                    }
+                }
+            }
+            // As a press of its own is: beside it, it closes.
+            Hand::Press => {
+                let (dx, dy) = self.dips(x, y);
+                if self.ring.as_ref().is_some_and(|r| r.near(dx, dy)) {
+                    self.round_choose(x, y);
+                } else {
+                    self.close(Leave::Back, None);
+                }
+            }
+            Hand::Scroll(far) => self.input(In::Wheel(x, y, far.clamp(-1200, 1200) as i16), now),
+        }
+    }
+
+    fn pointer(&mut self, x: i32, y: i32, now: Instant) {
+        // Windows says it again whenever what's under it changes: that's no
+        // move, and doesn't undo what the keys did.
+        if self.still.replace((x, y)) == Some((x, y)) {
+            return;
+        }
+        if self.ring.is_some() {
+            return self.round_pointer(x, y, now);
+        }
         let Some((card, Some(line))) = self.hit(x, y) else { return };
         if self.rest.is_some_and(|(c, l, _)| (c, l) == (card, line)) {
             return;
@@ -661,7 +944,7 @@ impl Menu {
         self.rest = None;
         if card + 1 < self.cards.len() && self.model.highlight(card) != Some(line) {
             // Something is open beside it, and this may be the way there.
-            self.rest = Some((card, line, now + REST));
+            self.rest = Some((card, line, now + PAST));
             return;
         }
         let did = self.model.point(card, line);
@@ -672,7 +955,10 @@ impl Menu {
     }
 
     /// The pointer stayed on a line: what's behind it opens.
-    fn rested(&mut self, card: usize, line: usize) {
+    fn rested(&mut self, card: usize, line: usize, now: Instant) {
+        if card == 0 && self.model.highlight(0) != Some(line) {
+            self.lit = (line, now);
+        }
         let did = self.model.point(card, line);
         self.happens(did, false);
         let did = self.model.open(card, false);
@@ -705,8 +991,11 @@ impl Menu {
             _ if !self.open => {}
             In::Leave => self.close(Leave::Back, None),
             In::Move(x, y) => self.pointer(x, y, now),
-            In::Down(x, y) => {
-                self.pressed = self.hit(x, y).is_some();
+            // A second right click where the first opened it changes nothing.
+            In::Right(..) if self.ring.as_ref().is_some_and(|r| !r.moved) => {}
+            In::Down(x, y) | In::Right(x, y) => {
+                let (dx, dy) = self.dips(x, y);
+                self.pressed = self.ring.as_ref().map_or_else(|| self.hit(x, y).is_some(), |r| r.near(dx, dy));
                 if !self.pressed {
                     self.close(Leave::Back, None);
                 }
@@ -716,13 +1005,22 @@ impl Menu {
                 if !std::mem::take(&mut self.pressed) {
                     return;
                 }
+                if self.ring.is_some() {
+                    return self.round_choose(x, y);
+                }
                 let Some((card, Some(line))) = self.hit(x, y) else { return };
                 self.rest = None;
                 let did = self.model.point(card, line);
                 self.happens(did, false);
-                let behind = self.model.lines(card).get(line).is_some_and(|l| l.sub.is_some());
-                let did = if behind { self.model.open(card, false) } else { self.model.choose() };
+                let did = self.enter(card);
                 self.happens(did, false);
+            }
+            In::Wheel(x, y, delta) if self.ring.is_some() => {
+                if self.ring.as_mut().is_some_and(|r| r.scroll(f32::from(delta) / 120.0)) {
+                    self.dirty = true;
+                    self.round_pointer(x, y, now);
+                    self.publish();
+                }
             }
             In::Wheel(x, y, delta) => {
                 let Some((card, _)) = self.hit(x, y) else { return };
@@ -749,7 +1047,13 @@ impl Menu {
         use windows::Win32::UI::Input::KeyboardAndMouse::*;
         self.rest = None;
         let last = self.model.depth() - 1;
-        let did = match VIRTUAL_KEY(vk) {
+        // The arrow towards the lists opens them, whichever side they're on.
+        let vk = match VIRTUAL_KEY(vk) {
+            VK_RIGHT if self.turned() => VK_LEFT,
+            VK_LEFT if self.turned() => VK_RIGHT,
+            vk => vk,
+        };
+        let did = match vk {
             VK_DOWN => self.model.step(true, true),
             VK_UP => self.model.step(false, true),
             VK_HOME => self.model.end(false),
@@ -762,6 +1066,11 @@ impl Menu {
             _ => Did::Nothing,
         };
         self.happens(did, true);
+    }
+
+    /// It opened to the left.
+    fn turned(&self) -> bool {
+        self.ring.as_ref().is_some_and(|r| r.shape.side < 0.0)
     }
 
     /// The dial: a turn moves the highlight, a press chooses, Back goes back.
@@ -818,17 +1127,80 @@ impl Menu {
         self.asked();
         if let Some((card, line, _)) = self.rest.filter(|(.., at)| now >= *at) {
             self.rest = None;
-            self.rested(card, line);
+            self.rested(card, line, now);
         }
         if self.unheard() && self.watched.is_none_or(|at| now >= at) {
             self.watched = Some(now + WATCH);
             use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON};
             // SAFETY: plain queries.
             let pressed = unsafe { GetAsyncKeyState(VK_LBUTTON.0 as i32) < 0 || GetAsyncKeyState(VK_RBUTTON.0 as i32) < 0 };
-            if pressed && self.took.load(Ordering::Acquire) == 2 && cursor().is_some_and(|(x, y)| self.hit(x, y).is_none()) {
+            if pressed && self.took.load(Ordering::Acquire) == 2 && cursor().is_some_and(|(x, y)| self.elsewhere(x, y)) {
                 self.close(Leave::Elsewhere, None);
             }
         }
+        if self.open && !self.drops.is_empty() {
+            self.mirror();
+        }
+    }
+
+    fn elsewhere(&self, x: i32, y: i32) -> bool {
+        let (dx, dy) = self.dips(x, y);
+        self.ring.as_ref().map_or_else(|| self.hit(x, y).is_none(), |r| !r.near(dx, dy))
+    }
+
+    /// The highlight and Explorer's own unseen one stay on the same line, which
+    /// has the keyboard. Its lines are numbered by their place there, from one.
+    fn mirror(&mut self) {
+        use nightsky_win::drop_menu;
+        while self.drops.last().is_some_and(|h| !drop_menu::is_open(*h)) {
+            self.drops.pop();
+            (self.theirs, self.mine) = (None, None);
+            if self.model.depth() > self.drops.len().max(1) {
+                let did = self.model.back();
+                self.happens(did, false);
+            }
+        }
+        let Some(&menu) = self.drops.last() else { return self.close(Leave::Elsewhere, None) };
+        let card = self.drops.len() - 1;
+        let place = |l: &Line| (l.id as usize % DROP_DEEPER).wrapping_sub(1);
+        let ours = |m: &Self, card: usize| m.model.highlight(card).and_then(|i| m.model.lines(card).get(i)).map(place);
+        // A list of its that isn't behind our line any more closes.
+        for k in 0..card {
+            if let Some(here) = ours(self, k).filter(|h| drop_menu::highlighted(self.drops[k]) != Some(*h)) {
+                return drop_menu::point(self.drops[k], here);
+            }
+        }
+        let there = drop_menu::highlighted(menu);
+        if there != self.theirs {
+            self.theirs = there;
+            let line = there.and_then(|t| self.model.lines(card).iter().position(|l| !l.is_separator() && place(l) == t));
+            match line {
+                Some(i) if self.model.highlight(card) != Some(i) => {
+                    let did = self.model.point(card, i);
+                    self.happens(did, false);
+                }
+                // On one we haven't got, as Cancel: ours is on none.
+                None if there.is_some() && card + 1 == self.model.depth() => {
+                    let did = self.model.unpoint();
+                    self.happens(did, false);
+                }
+                _ => {}
+            }
+            if there.is_some() {
+                self.mine = ours(self, card);
+            }
+            return;
+        }
+        let here = ours(self, card);
+        if here.is_some() && there != here {
+            self.theirs = here;
+            drop_menu::point(menu, here.unwrap_or_default());
+        } else if here.is_none() && there.is_some() && self.mine.is_some() {
+            // The pointer left our line: Enter mustn't run it unseen.
+            self.theirs = None;
+            drop_menu::unpoint(menu);
+        }
+        self.mine = here;
     }
 
     /// It hasn't got the keyboard (yet): nothing says a click went elsewhere.
@@ -837,14 +1209,20 @@ impl Menu {
     }
 
     pub(in crate::island) fn moving(&self) -> bool {
-        self.dirty || !self.fade.settled() || (self.open && (self.cards.iter().any(|c| !c.settled()) || self.bitmaps.fading()))
+        self.dirty || !self.fade.settled() || (!self.open && self.ring.is_some()) || (self.open && (self.cards.iter().any(|c| !c.settled()) || self.ring.as_ref().is_some_and(|r| !r.settled() || r.lively()) || self.bitmaps.fading()))
+    }
+
+    /// All that moves is what a theme keeps moving: its weather, or a sweep.
+    fn resting(&self) -> bool {
+        self.open && !self.dirty && self.fade.settled() && !self.bitmaps.fading() && self.cards.iter().all(Card::settled) && self.ring.as_ref().is_some_and(|r| r.settled() && r.lively())
     }
 
     /// When it next has something to do by itself.
     pub(in crate::island) fn wake_at(&self) -> Option<Instant> {
         let rest = self.rest.map(|(.., at)| at).filter(|_| self.open);
         let watch = self.unheard().then(|| self.watched.unwrap_or_else(|| Instant::now() + WATCH));
-        [rest, watch, self.drop_at.filter(|_| !self.open)].into_iter().flatten().min()
+        let mirror = (self.open && !self.drops.is_empty()).then(|| Instant::now() + MIRROR);
+        [rest, watch, mirror, self.drop_at.filter(|_| !self.open)].into_iter().flatten().min()
     }
 
     /// Moves what moves by `dt` seconds and draws it.
@@ -852,6 +1230,12 @@ impl Menu {
         if !self.moving() {
             return;
         }
+        self.waited += dt;
+        self.alone = if self.resting() { self.alone + dt } else { 0.0 };
+        if self.alone > LIVELY && self.waited < 1.0 / 31.0 {
+            return;
+        }
+        let dt = std::mem::take(&mut self.waited).max(dt);
         self.dirty = false;
         self.fade.step(dt);
         for c in &mut self.cards {
@@ -859,12 +1243,18 @@ impl Menu {
             c.lit.step(dt);
             c.glow.step(dt);
         }
-        if !self.open && self.fade.settled() {
+        if !self.open && self.fade.settled() && self.ring.as_ref().is_none_or(Crescent::gone) {
             self.take_down();
             return;
         }
-        if (0..self.cards.len()).any(|card| !self.draw_card(card)) {
+        if (0..self.cards.len()).any(|card| !self.draw_card(card, false)) {
             self.lose();
+        }
+        if let Some(r) = &mut self.ring {
+            r.step(dt);
+            if !self.draw_card(0, false) {
+                self.lose();
+            }
         }
     }
 
@@ -878,7 +1268,11 @@ impl Menu {
             let on = |r: &Rect| r.bottom() > c.at.y && r.y < c.at.bottom();
             place::rows(self.model.lines(i), c.at, c.scroll).into_iter().map(|r| if on(&r) { spot(r) } else { Spot::default() }).collect()
         };
-        let depth = self.cards.len();
+        let (cards, rows): (Vec<Spot>, Vec<Vec<Spot>>) = match &self.ring {
+            Some(r) => r.boxes(&self.model).into_iter().map(|(card, rows)| (spot(card), rows.into_iter().map(|r| if r.w > 0.0 { spot(r) } else { Spot::default() }).collect())).unzip(),
+            None => (self.cards.iter().map(|c| spot(c.at)).collect(), self.cards.iter().enumerate().map(rows).collect()),
+        };
+        let depth = cards.len();
         self.reader.show(Snapshot {
             turn: self.turn,
             open: self.open,
@@ -887,8 +1281,8 @@ impl Menu {
             path: self.model.path(),
             depth,
             trail: (0..depth.saturating_sub(1)).filter_map(|c| self.model.highlight(c)).collect(),
-            cards: self.cards.iter().map(|c| spot(c.at)).collect(),
-            rows: self.cards.iter().enumerate().map(rows).collect(),
+            cards,
+            rows,
         });
     }
 }
@@ -991,9 +1385,49 @@ fn paint(g: &Gfx, c: &Card, lines: &[Line], at: Option<usize>, fade: f32, bitmap
     g.pop_clip();
 }
 
+/// The menu by itself on this thread, for a live test of what's round it.
+#[cfg(test)]
+pub(crate) struct Stand(Menu);
+
+#[cfg(test)]
+impl Stand {
+    pub(crate) fn new(theme: &str, say: impl Fn(MenuSaid) + Send + Sync + 'static) -> Self {
+        std::mem::forget(crate::island::gfx::dispatcher_queue());
+        Self(Menu::new(say, Arc::new(nightsky_theme::resolve_for(theme, &[], nightsky_theme::Mode::Dark).0)))
+    }
+
+    pub(crate) fn show(&mut self, show: MenuShow) {
+        self.0.show(show, false);
+    }
+
+    /// A turn of the island's thread.
+    pub(crate) fn turn(&mut self, dt: f32) {
+        self.0.turn(Instant::now());
+        self.0.step(dt);
+    }
+
+    pub(crate) fn open(&self) -> bool {
+        self.0.open
+    }
+
+    /// Where an option is on screen.
+    pub(crate) fn option(&self, name: &str) -> Option<(i32, i32)> {
+        let r = self.0.ring.as_ref()?;
+        let i = self.0.model.lines(0).iter().position(|l| l.label == name)?;
+        let (x, y) = r.shape.at(r.shape.middle(i), r.shape.angle(i));
+        let k = self.0.scale;
+        Some((self.0.area.left + ((r.centre.0 + x) * k) as i32, self.0.area.top + ((r.centre.1 + y) * k) as i32))
+    }
+
+    pub(crate) fn lit(&self) -> Option<String> {
+        self.0.model.highlight(0).map(|i| self.0.model.lines(0)[i].label.clone())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::island::gfx::Offscreen;
     use std::sync::mpsc::{Receiver, channel};
 
     fn line(id: u32, text: &str, icon: &'static str) -> Line {
@@ -1021,6 +1455,213 @@ mod tests {
         let (tx, rx) = channel();
         let mode = if dark { nightsky_theme::Mode::Dark } else { nightsky_theme::Mode::Light };
         (Menu::new(move |s| _ = tx.send(s), Arc::new(nightsky_theme::resolve_for(theme, &[], mode).0)), rx)
+    }
+
+    /// A crescent as it is once open, on a made-up screen and with no window.
+    fn ring(lines: Vec<Line>, at: (f32, f32), round: Round) -> (Menu, Receiver<MenuSaid>) {
+        let (mut m, said) = menu("graphite", true);
+        m.model = Model::new(lines);
+        m.area = RECT { left: 0, top: 0, right: 2048, bottom: 1232 };
+        m.at = at;
+        m.id = 7;
+        m.ring = Some(Crescent::new(m.theme.menu_form, m.model.lines(0).len(), at, (2048.0, 1232.0)));
+        (m.round, m.open, m.scale) = (round, true, 1.0);
+        (m, said)
+    }
+
+    fn file() -> Vec<Line> {
+        let list = |n: u32| (0..3).map(|i| Line::new(n + i, "One")).collect::<Vec<_>>();
+        vec![line(1, "Open", "open"), line(2, "Open with", "apps").behind(list(20)), line(3, "Cut", "cut"), line(4, "Copy", "copy"), line(5, "Rename", "rename").not_now("One at a time"), line(6, "Apps", "apps").behind(list(60)), line(7, "More", "more").behind(list(70)), line(8, "Delete", "bin").careful()]
+    }
+
+    /// Where an option is on the screen.
+    fn on(m: &Menu, i: usize) -> (i32, i32) {
+        let r = m.ring.as_ref().unwrap();
+        let (x, y) = r.shape.at(r.shape.middle(i), r.shape.angle(i));
+        ((r.centre.0 + x) as i32, (r.centre.1 + y) as i32)
+    }
+
+    fn told(said: &Receiver<MenuSaid>) -> Vec<MenuSaid> {
+        said.try_iter().collect()
+    }
+
+    #[test]
+    fn a_click_on_an_option_of_the_crescent_chooses_it() {
+        for at in [(900.0, 600.0), (2040.0, 600.0), (5.0, 1225.0)] {
+            let (mut m, said) = ring(file(), at, Round::default());
+            let now = Instant::now();
+            let (x, y) = on(&m, 3);
+            m.input(In::Move(x, y), now);
+            assert_eq!(m.model.highlight(0), Some(3), "{at:?}");
+            m.input(In::Down(x, y), now);
+            m.input(In::Up(x, y), now);
+            assert_eq!(told(&said), [MenuSaid::Chosen { id: 7, line: 4 }, MenuSaid::Closed(7)]);
+        }
+    }
+
+    #[test]
+    fn a_second_right_click_where_it_opened_changes_nothing_and_a_click_in_the_middle_closes() {
+        let (mut m, said) = ring(file(), (900.0, 600.0), Round::default());
+        let now = Instant::now();
+        m.input(In::Right(900, 600), now);
+        m.input(In::Up(900, 600), now);
+        assert!(m.open && m.model.highlight(0).is_none());
+        m.input(In::Down(900, 600), now);
+        m.input(In::Up(900, 600), now);
+        assert_eq!(told(&said), [MenuSaid::Closed(7)]);
+    }
+
+    #[test]
+    fn greyed_it_says_why_and_a_click_far_off_closes_it() {
+        let (mut m, said) = ring(file(), (900.0, 600.0), Round::default());
+        let now = Instant::now();
+        let (x, y) = on(&m, 4);
+        m.input(In::Move(x, y), now);
+        m.input(In::Down(x, y), now);
+        m.input(In::Up(x, y), now);
+        assert!(m.open && m.model.highlight(0) == Some(4) && told(&said).is_empty());
+        m.input(In::Down(1700, 200), now);
+        assert_eq!(told(&said), [MenuSaid::Closed(7)]);
+    }
+
+    /// The test's menu has no window, so its lists are laid out here.
+    fn laid(m: &mut Menu, off: &Offscreen) {
+        let Menu { ring: Some(ring), model, .. } = m else { return };
+        ring.follow(off.gfx(), model);
+    }
+
+    /// A hand going straight from one place to another, eight ms a step: what
+    /// was lit on the way.
+    fn goes(m: &mut Menu, off: &Offscreen, from: (i32, i32), to: (i32, i32), steps: i32, at: &mut Instant) -> Vec<Option<usize>> {
+        let mut lit = Vec::new();
+        for k in 0..=steps {
+            *at += Duration::from_millis(8);
+            m.input(In::Move(from.0 + (to.0 - from.0) * k / steps, from.1 + (to.1 - from.1) * k / steps), *at);
+            m.turn(*at);
+            laid(m, off);
+            if lit.last() != Some(&m.model.highlight(0)) {
+                lit.push(m.model.highlight(0));
+            }
+        }
+        lit
+    }
+
+    /// Its list opens where the pointer rests. On the way there it may cross
+    /// other options; going anywhere else, each lights as it's reached.
+    #[test]
+    fn a_list_opens_by_resting_and_only_the_way_to_it_leaves_other_options_dark() {
+        let off = Offscreen::new(64, 64, 1.0).unwrap();
+        for place in [(900.0, 600.0), (2040.0, 600.0)] {
+            let (mut m, _said) = ring(file(), place, Round::default());
+            let mut now = Instant::now();
+            let five = on(&m, 5);
+            m.input(In::Move(five.0, five.1), now);
+            assert_eq!(m.model.depth(), 1);
+            now += REST;
+            m.turn(now);
+            assert_eq!((m.model.depth(), m.model.highlight(0)), (2, Some(5)));
+            laid(&mut m, &off);
+            // To the list's first line, quickly and slowly.
+            let r = m.ring.as_ref().unwrap().boxes(&m.model)[1].1[0];
+            let first = ((r.x + r.w / 2.0) as i32, (r.y + r.h / 2.0) as i32);
+            for steps in [12, 70] {
+                assert_eq!(goes(&mut m, &off, five, first, steps, &mut now), [Some(5)], "{place:?} {steps}: the list stays");
+                assert_eq!((m.model.depth(), m.model.highlight(1)), (2, Some(0)));
+                goes(&mut m, &off, first, five, steps, &mut now);
+                now += REST * 2;
+                m.turn(now);
+                laid(&mut m, &off);
+                assert_eq!((m.model.depth(), m.model.highlight(0)), (2, Some(5)));
+            }
+            // Round the crescent instead: nothing waits.
+            let three = on(&m, 3);
+            let four = on(&m, 4);
+            assert_eq!(goes(&mut m, &off, five, four, 8, &mut now), [Some(5), Some(4)], "{place:?}");
+            assert_eq!(goes(&mut m, &off, four, three, 8, &mut now), [Some(4), Some(3)], "{place:?}");
+            assert_eq!(m.model.depth(), 1, "its list went with it");
+        }
+    }
+
+    /// Stopped on the way there, it's that option that's wanted.
+    #[test]
+    fn stopping_on_the_way_to_a_list_lights_what_is_there() {
+        let (mut m, _said) = ring(file(), (900.0, 600.0), Round::default());
+        let mut now = Instant::now();
+        let five = on(&m, 5);
+        m.input(In::Move(five.0, five.1), now);
+        now += REST;
+        m.turn(now);
+        let off = Offscreen::new(64, 64, 1.0).unwrap();
+        laid(&mut m, &off);
+        // Up and out, over the one before it.
+        let four = on(&m, 4);
+        let past = (four.0 + 30, four.1 + 24);
+        goes(&mut m, &off, five, past, 10, &mut now);
+        now += AIM;
+        m.turn(now);
+        assert_eq!(m.model.highlight(0), Some(4));
+    }
+
+    #[test]
+    fn the_arrow_towards_the_lists_opens_them_on_either_side() {
+        use windows::Win32::UI::Input::KeyboardAndMouse::*;
+        for (at, to, from) in [((900.0, 600.0), VK_RIGHT, VK_LEFT), ((2040.0, 600.0), VK_LEFT, VK_RIGHT)] {
+            let (mut m, said) = ring(file(), at, Round::default());
+            m.key(VK_DOWN.0);
+            m.key(VK_DOWN.0);
+            m.key(to.0);
+            assert_eq!((m.model.depth(), m.model.highlight(1)), (2, Some(0)), "{at:?}");
+            m.key(from.0);
+            assert_eq!(m.model.depth(), 1);
+            m.key(to.0);
+            m.key(VK_RETURN.0);
+            assert_eq!(told(&said), [MenuSaid::Chosen { id: 7, line: 20 }, MenuSaid::Closed(7)]);
+        }
+    }
+
+    #[test]
+    fn a_pointer_that_didnt_move_leaves_what_the_keys_did() {
+        use windows::Win32::UI::Input::KeyboardAndMouse::VK_DOWN;
+        let (mut m, _said) = ring(file(), (900.0, 600.0), Round::default());
+        let now = Instant::now();
+        m.input(In::Move(200, 200), now);
+        m.key(VK_DOWN.0);
+        m.input(In::Move(200, 200), now);
+        assert_eq!(m.model.highlight(0), Some(0));
+        m.input(In::Move(201, 200), now);
+        assert_eq!(m.model.highlight(0), None);
+    }
+
+    #[test]
+    fn delete_isnt_taken_by_a_flick_nor_by_a_first_glance() {
+        let (mut m, _said) = ring(file(), (900.0, 600.0), Round { held: true, drop: None });
+        let now = Instant::now();
+        let (x, y) = on(&m, 7);
+        m.input(In::Move(x, y), now);
+        assert!(m.careless(7, now + SURE / 2) && !m.careless(7, now + SURE));
+        assert!(!m.careless(3, now), "the others go at once");
+        // From an open list it lights at once, and counts from then.
+        let (x, y) = on(&m, 6);
+        m.input(In::Move(x, y), now + SURE);
+        m.turn(now + SURE + REST);
+        let later = now + SURE + REST;
+        assert_eq!(m.model.depth(), 2);
+        let (x, y) = on(&m, 7);
+        m.input(In::Move(x, y), later);
+        assert_eq!(m.model.highlight(0), Some(7));
+        assert!(m.careless(7, later + SURE / 2) && !m.careless(7, later + SURE));
+    }
+
+    #[test]
+    fn screen_readers_have_each_option_where_it_is() {
+        let (m, _said) = ring(file(), (900.0, 600.0), Round::default());
+        m.publish();
+        let boxes = m.ring.as_ref().unwrap().boxes(&m.model);
+        assert_eq!((boxes.len(), boxes[0].1.len()), (1, 8));
+        for (i, r) in boxes[0].1.iter().enumerate() {
+            let (x, y) = on(&m, i);
+            assert!(x as f32 >= r.x && (x as f32) < r.right() && y as f32 >= r.y && (y as f32) < r.bottom());
+        }
     }
 
     /// Draws it to pictures in NIGHTSKY_SHOTS, with nothing put on screen.
@@ -1091,7 +1732,7 @@ mod tests {
 
     fn ask(id: u32, at: (i32, i32)) -> (MenuShow, super::super::Claim) {
         let claim = super::super::Claim::default();
-        (MenuShow::Open(Box::new(Ask { id, title: "Test".into(), at, lines: lines(), claim: claim.clone(), lets_forward: 0 })), claim)
+        (MenuShow::Open(Box::new(Ask { id, title: "Test".into(), at, lines: lines(), claim: claim.clone(), lets_forward: 0, round: None })), claim)
     }
 
     /// What a screen reader finds in it, and a line it chooses; on another

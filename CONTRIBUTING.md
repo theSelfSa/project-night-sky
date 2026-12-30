@@ -24,7 +24,7 @@ What a change should keep to:
   processor core. If a change could add to that, measure it with `tools/measure.ps1` and say what you got.
 - **Windows gets its things back.** Whatever a part takes over (the taskbar, a key, the pointer, the wallpaper)
   returns when that part is turned off, when the app quits, and after a crash.
-- **Nothing goes online by itself.** A new connection needs a switch, and a line in the README's table.
+- **Nothing goes online by itself.** A new connection needs a switch, and a line in the table in [docs/PRIVACY.md](docs/PRIVACY.md).
 - **Every setting works at once,** can be undone, and is found by everyday words.
 - **Plain words.** Say what a thing does in the words of the person using it.
 

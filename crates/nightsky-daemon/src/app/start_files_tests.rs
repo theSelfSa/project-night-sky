@@ -92,7 +92,14 @@ fn a_typed_folder_is_listed() {
 
 #[test]
 fn the_finders_lines_are_read() {
-    let Some(Came::Files(7, list)) = heard(r#"{"said":"found","id":7,"list":[["E:\\a.txt",false,196700],["E:\\b",true,5]]}"#) else { panic!("not read") };
+    let Some(Came::Files(7, list, None)) = heard(r#"{"said":"found","id":7,"list":[["E:\\a.txt",false,196700],["E:\\b",true,5]]}"#) else { panic!("not read") };
     assert_eq!(list, [OnDisk { path: "E:\\a.txt".into(), folder: false, score: 196_700 }, OnDisk { path: "E:\\b".into(), folder: true, score: 5 }]);
+    let waits = |why: &str| match heard(&format!(r#"{{"said":"found","id":1,"list":[],"waits":{why}}}"#)) {
+        Some(Came::Files(1, _, w)) => w,
+        _ => panic!("not read"),
+    };
+    assert_eq!((waits(r#""first""#), waits(r#""battery""#), waits("null")), (Some(Waits::First), Some(Waits::Battery), None));
+    let rows = joined(&[], &[Waits::First.row()]);
+    assert_eq!((rows.len(), rows[0].title.as_str()), (1, "Still learning your files"));
     assert!(heard(r#"{"said":"ready","count":3}"#).is_none() && heard("?").is_none());
 }

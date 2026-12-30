@@ -3,10 +3,9 @@
 //! (a font, a shape) is there from the first. A wallpaper change takes the
 //! theme along over its own time, when the theme follows the wallpaper.
 
-use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use nightsky_theme::Theme;
+use super::looks::Looks;
 
 /// Steps from one look to the other: plenty for a tint that moves.
 const STEPS: u32 = 24;
@@ -14,8 +13,8 @@ const STEPS: u32 = 24;
 pub const THEME_MS: u32 = 360;
 
 pub struct Morph {
-    from: Arc<Theme>,
-    to: Arc<Theme>,
+    from: Looks,
+    to: Looks,
     start: Instant,
     over: Duration,
     /// The step last painted.
@@ -23,7 +22,7 @@ pub struct Morph {
 }
 
 impl Morph {
-    pub fn new(from: Arc<Theme>, to: Arc<Theme>, ms: u32, start: Instant) -> Self {
+    pub fn new(from: Looks, to: Looks, ms: u32, start: Instant) -> Self {
         Self { from, to, start, over: Duration::from_millis(u64::from(ms.max(1))), painted: None }
     }
 
@@ -35,7 +34,7 @@ impl Morph {
     }
 
     /// The look now, when it has moved a step since it was last painted.
-    pub fn next(&mut self, now: Instant) -> Option<Arc<Theme>> {
+    pub fn next(&mut self, now: Instant) -> Option<Looks> {
         if now < self.start {
             return None;
         }
@@ -44,11 +43,11 @@ impl Morph {
             return None;
         }
         self.painted = Some(step);
-        Some(if step == STEPS { self.to.clone() } else { Arc::new(Theme::between(&self.from, &self.to, step as f32 / STEPS as f32)) })
+        Some(if step == STEPS { self.to.clone() } else { Looks::between(&self.from, &self.to, step as f32 / STEPS as f32) })
     }
 
     /// Where it's going.
-    pub fn to(&self) -> &Arc<Theme> {
+    pub fn to(&self) -> &Looks {
         &self.to
     }
 
@@ -61,9 +60,11 @@ impl Morph {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::Arc;
 
-    fn looks() -> (Arc<Theme>, Arc<Theme>) {
-        (Arc::new(nightsky_theme::by_id("graphite")), Arc::new(nightsky_theme::by_id("washi")))
+    fn looks() -> (Looks, Looks) {
+        let look = |id: &str| Looks::alike(Arc::new(nightsky_theme::by_id(id)));
+        (look("graphite"), look("washi"))
     }
 
     #[test]
@@ -72,10 +73,10 @@ mod tests {
         let (a, b) = looks();
         let mut m = Morph::new(a.clone(), b.clone(), 1000, t0);
         let first = m.next(t0).expect("the first step");
-        assert_eq!((first.ink, first.font_ui.as_str()), (a.ink, b.font_ui.as_str()));
+        assert_eq!((first.all().ink, first.all().font_ui.as_str()), (a.all().ink, b.all().font_ui.as_str()));
         assert_eq!(m.next(t0), None, "nothing moved");
         let half = m.next(t0 + Duration::from_millis(500)).expect("halfway");
-        assert_eq!(half.ink, nightsky_theme::mix(b.ink, a.ink, 0.5));
+        assert_eq!(half.all().ink, nightsky_theme::mix(b.all().ink, a.all().ink, 0.5));
         assert!(!m.done());
         assert_eq!(m.next(t0 + Duration::from_millis(1200)), Some(b));
         assert!(m.done());

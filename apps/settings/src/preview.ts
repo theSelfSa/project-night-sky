@@ -56,7 +56,15 @@ export async function install() {
     read('windhawk', { installed: false }),
     read('themes', { themes: [], tokens: [], mode: 'dark' }),
   ])
-  const valuesOf = (id: string) => themes.themes.find((t: any) => t.id === id)?.in[has('light') || model.appearance.mode === 'light' ? 'light' : 'dark'] ?? model.appearance.values
+  /** A look as Rust would draw it: its theme, light or dark, its colours and font. The wallpaper is a dark green one. */
+  const drawn = (look: any) => {
+    const t = themes.themes.find((t: any) => t.id === (look.theme || 'graphite'))
+    const windows = has('light') ? 'light' : 'dark'
+    const mode = ['light', 'dark'].includes(look.mode) ? look.mode : look.mode === 'wallpaper' ? 'dark' : t?.modes.length === 1 ? t.modes[0] : windows
+    const values = { ...(t?.[look.colour === 'wallpaper' && look.colour_all ? 'wall' : 'in'][mode] ?? model.appearance.values), ...(look.font ? { 'font-ui': look.font, 'font-display': look.font } : {}) }
+    const one = look.colour?.startsWith('#') ? look.colour : look.colour === 'wallpaper' ? t?.wall[mode].signal : look.colour === 'windows' ? '#2F6FD8' : null
+    return { mode, values: one ? { ...values, signal: one, accent: one } : values }
+  }
   // Made-up states: one mod running, one stopped by its errors.
   const modStatus = [
     { id: 'focus-chime', state: 'running', error: null as string | null, errors: 0, listens: ['focus', 'command', 'settings'] },
@@ -67,7 +75,21 @@ export async function install() {
   model.changes = []
   model.mine = []
   model.appearance.theme = asked.get('theme') ?? 'graphite'
-  model.appearance.values = valuesOf(model.appearance.theme)
+  /** Each part's own look, as Rust would draw it: its theme, light or dark. */
+  const drawOwn = () => {
+    const a = model.appearance
+    const now = drawn(a)
+    a.values = now.values
+    a.own = Object.fromEntries(Object.entries(a.parts ?? {}).map(([part, own]: [string, any]) => [part, drawn({ ...own, mode: own.mode || now.mode }).values]))
+    a.keep = { theme: a.theme, colour: a.colour === 'wallpaper' ? '#4F7F5B' : a.colour ?? null, colour_all: !!a.colour_all, layers: a.layers ?? {}, glass: !!a.glass, mode: now.mode, font: a.font ?? null }
+  }
+  // As someone matching the wallpaper has it, with one part kept apart.
+  if (has('match')) Object.assign(model.appearance, { colour: 'wallpaper', colour_all: true, mode: 'wallpaper' })
+  drawOwn()
+  if (has('own')) {
+    model.appearance.parts = { menu: { ...model.appearance.keep, theme: 'washi', mode: 'light' }, dock: { ...model.appearance.keep, colour: '#3E8E41' } }
+    drawOwn()
+  }
   if (has('welcome')) localStorage.removeItem('nightsky.welcomed')
   if (has('large')) document.documentElement.toggleAttribute('data-large', true)
   const dial = asked.get('dial') !== '0'
@@ -134,7 +156,8 @@ export async function install() {
         const c = model.changes.find((x: any) => x.id === args.id)
         const m = save(c.items.map((i: any) => [i.path, i.from ?? null]), c.what)
         model.changes = model.changes.slice(1).filter((x: any) => x !== c)
-        return { ...m, change: null, changes: structuredClone(model.changes) }
+        drawOwn()
+        return { ...m, appearance: structuredClone(model.appearance), change: null, changes: structuredClone(model.changes) }
       }
       case 'usual_settings':
         return structuredClone(usual)
@@ -188,14 +211,13 @@ export async function install() {
       case 'theme_list':
         return structuredClone({ ...themes, themes: themes.themes.map(({ in: both, ...t }: any) => ({ ...t, values: both?.[has('light') && t.modes.includes('light') || !t.modes.includes('dark') ? 'light' : 'dark'] })) })
       // A look is drawn by Rust; here the window keeps its colours, and only the choices move.
-      case 'look_try':
-        return { values: valuesOf(args.patch.theme ?? model.appearance.theme), shown: true }
       case 'look_keep': {
         const { sounds, ...look } = args.patch
+        const items = Object.entries(args.patch).map(([key, to]) => ({ path: ['appearance', key], from: structuredClone(model.appearance[key] ?? null), to }))
         Object.assign(model.appearance, look, { undo: (model.appearance.undo ?? 0) + 1 })
         if (sounds !== undefined) model.sounds.pack = sounds ?? ''
-        model.appearance.values = valuesOf(model.appearance.theme)
-        return kept(args.what, Object.entries(args.patch).map(([key, to]) => ({ path: ['appearance', key], from: null, to })))
+        drawOwn()
+        return kept(args.what, items)
       }
       case 'look_undo':
         model.appearance.undo = Math.max(0, (model.appearance.undo ?? 0) - 1)
@@ -260,6 +282,13 @@ export async function install() {
         if (args.message.op === 'widgets') return desk(args.message).then((answer) => ({ type: 'widgets', answer }))
         if (args.message.op === 'wallpaper') return { type: 'wallpaper', answer: wallpaper(args.message) }
         if (args.message.op === 'desktops') return { type: 'desktops', current: 0, full: true, list: [{ id: 'a', name: 'Work', named: true, windows: 5, apps: ['Code', 'Terminal'] }, { id: 'b', name: 'Desktop 2', named: false, windows: 1, apps: ['Zen'] }] }
+        // The styles as the menu draws them (the preview_menu test in island/menu/picture.rs); drawings where there are none.
+        if (args.message.op === 'menu') {
+          const own = model.appearance.parts?.menu
+          const theme = own?.theme ?? model.appearance.theme
+          if (args.message.do !== 'pictures') return { type: 'menu', answer: { ok: true } }
+          return read(`menu-${theme}-${own?.mode ?? (has('light') ? 'light' : 'dark')}`, null).then((pictures: any) => ({ type: 'menu', answer: pictures ? { ok: true, pictures } : { ok: false } }))
+        }
         if (args.message.op === 'lock') return { type: 'lock', answer: { ok: true, on: !!model.lock?.on, installed: false, design: model.lock?.designs === 'picks' ? (model.lock.picks?.at(-1) ?? 'dial') : 'dial', theme_design: 'dial', picture_mode: true, trouble: null } }
         return args.message.op === 'status' ? status : null
       case 'lock_state':

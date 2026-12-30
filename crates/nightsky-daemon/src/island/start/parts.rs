@@ -1012,6 +1012,8 @@ impl Parts {
                     // A leaning module: each picture through its turn in
                     // perspective, as the compositor's inner container turns them.
                     let lean = if hm.module.lean == 0.0 { 0.0 } else { hm.module.lean + l.lean };
+                    #[cfg(test)]
+                    let lean = if super::UPRIGHT.with(std::cell::Cell::get) { 0.0 } else { lean };
                     for part in self.parts.iter().filter(|p| p.held == Some(hm.module.id)) {
                         if lean == 0.0 {
                             lay(part, group);

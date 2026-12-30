@@ -3,6 +3,7 @@
 import { For, Show, createMemo, createSignal, onCleanup, onMount, type JSX } from 'solid-js'
 import { get } from '../store'
 import { bodyOf, deskOf } from '../minidesk'
+import { dressOf } from '../own'
 import { picture } from '../wallnow'
 import { follow, here, kindOf } from '../widgets/live'
 
@@ -33,7 +34,7 @@ export function MiniDock(props: { scale?: number }) {
   const icon = () => (get('dock.icon') ?? 28) * k()
   const cell = () => (get('dock.cell') ?? 46) * k()
   return (
-    <div class="mini-dock" style={{ height: `${(get('dock.height') ?? 50) * k()}px`, 'border-radius': `${Math.min(14, (get('dock.height') ?? 50) * 0.28) * k()}px`, padding: `0 ${8 * k()}px` }}>
+    <div class="mini-dock" style={{ ...dressOf('dock'), height: `${(get('dock.height') ?? 50) * k()}px`, 'border-radius': `${Math.min(14, (get('dock.height') ?? 50) * 0.28) * k()}px`, padding: `0 ${8 * k()}px` }}>
       <For each={TILES}>{(n) => <span class="slot-app" style={{ width: `${cell()}px` }}><i class={`app-${n}`} style={{ width: `${icon()}px`, height: `${icon()}px`, 'border-radius': `${icon() * 0.26}px` }} /><Show when={n < 3}><b /></Show></span>}</For>
     </div>
   )
@@ -53,7 +54,7 @@ export function useClock() {
 
 export function MiniIsland(props: { scale?: number }) {
   const size = () => Math.min(1.5, Math.max(0.6, (get('island.size') ?? 100) / 100))
-  return <div class="mini-pill" style={{ zoom: (props.scale ?? 1) * size() }}><span class="bars"><i /><i /><i /><i /></span>Night drive</div>
+  return <div class="mini-pill" style={{ ...dressOf('island'), zoom: (props.scale ?? 1) * size() }}><span class="bars"><i /><i /><i /><i /></span>Night drive</div>
 }
 
 /** The kinds of widget on the desktop, a few words of each. */
@@ -87,7 +88,23 @@ export const MiniWindow = (props: { class?: string; lines?: number[] }) => (
 )
 
 export const MiniStart = () => (
-  <div class="mini-start"><span class="find" /><For each={[...TILES, ...TILES].slice(0, 8)}>{(n) => <i class={`app-${n}`} />}</For></div>
+  <div class="mini-start" style={dressOf('start')}><span class="find" /><For each={[...TILES, ...TILES].slice(0, 8)}>{(n) => <i class={`app-${n}`} />}</For></div>
+)
+
+const SPOKES = [0, 1, 2, 3, 4, 5, 6, 7]
+/** A wheel, open, with one of its eight pointed at. */
+export const MiniWheel = () => (
+  <svg class="mini-wheel" style={dressOf('wheel')} viewBox="-100 -100 200 200" aria-hidden="true">
+    <circle class="disc" r="97" />
+    <For each={SPOKES}>{(n) => <circle classList={{ hot: n === 2 }} cx={68 * Math.sin((n * Math.PI) / 4)} cy={-68 * Math.cos((n * Math.PI) / 4)} r="19" />}</For>
+    <circle class="hub" r="32" />
+    <path d="M-12-5H12M-8 6H8" />
+  </svg>
+)
+
+/** Alt+Tab: windows one behind the other, the front one chosen. */
+export const MiniSwitcher = () => (
+  <div class="mini-switch" style={dressOf('switcher')}><MiniWindow lines={[80, 60]} /><MiniWindow lines={[70, 90]} /><MiniWindow class="front" lines={[76, 92, 54]} /></div>
 )
 
 /** The same small desktop in another theme: its colours, its shapes and its

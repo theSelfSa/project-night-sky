@@ -63,6 +63,8 @@ pub struct Settings {
     pub legacy_seconds: u32,
     /// The library's folders, and whether to look in their subfolders.
     pub folders: Vec<(PathBuf, bool)>,
+    /// Whether you chose them, rather than the one your wallpaper is in standing in.
+    pub chosen: bool,
     /// Whether Wallpaper Engine's items are shown at all.
     pub engine: bool,
 }
@@ -233,6 +235,8 @@ struct Worker {
     held_by: fn(schedule::Gates) -> Option<&'static str>,
     /// Whether Wallpaper Engine runs, asked each time.
     engine_on: fn() -> bool,
+    /// The same for Lively.
+    lively_on: fn() -> bool,
     /// Has items of Wallpaper Engine's pose for a full-size still.
     pose: fn(Vec<String>),
     /// The picker's order, as it last showed its cards.
@@ -280,6 +284,7 @@ impl Worker {
             windows_now,
             held_by: schedule::held,
             engine_on: crate::wallpaper::engine::running,
+            lively_on: crate::wallpaper::lively::running,
             pose: |ids| crate::wallpaper::pose::ask(ids, None, None),
             order: Vec::new(),
             walked: Vec::new(),
@@ -542,7 +547,12 @@ fn gather(settings: &Settings, sources: Option<&Sender<crate::wallpaper::Ask>>) 
             thumb: i.preview.map(|p| p.display().to_string()),
         }));
     }
-    let spare = if out.iter().all(|e| e.kind == Kind::Engine) { folder::spare().iter().map(|p| Entry::of_file(p, if library::is_video(p) { Kind::Video } else { Kind::Still })).collect() } else { Vec::new() };
+    let spare = || folder::spare().into_iter().map(|p| Entry::of_file(&p, if library::is_video(&p) { Kind::Video } else { Kind::Still }));
+    let chosen = settings.chosen || settings.sets.iter().any(|s| !s.folders.is_empty());
+    if out.len() == 1 && folder::wants_spare(1, chosen) {
+        out.extend(spare().filter(|e| seen.insert(norm(&e.key))));
+    }
+    let spare = if out.iter().all(|e| matches!(e.kind, Kind::Engine | Kind::Lively)) { spare().collect() } else { Vec::new() };
     Gathered { entries: out, spare }
 }
 
@@ -620,12 +630,15 @@ impl Worker {
     }
 
     /// The set's members that can be shown now: without Wallpaper Engine's
-    /// items while it isn't running. The whole library never comes up empty
+    /// or Lively's items while it isn't running. The whole library never comes up empty
     /// while there's a picture on this PC.
     fn showable(&mut self, set: &WallSet) -> Vec<Entry> {
         let mut members = self.members(set);
         if members.iter().any(|e| e.kind == Kind::Engine) && !(self.engine_on)() {
             members.retain(|e| e.kind != Kind::Engine);
+        }
+        if members.iter().any(|e| e.kind == Kind::Lively) && !(self.lively_on)() {
+            members.retain(|e| e.kind != Kind::Lively);
         }
         if members.is_empty() && set.is_everything() {
             let hidden = self.hidden.keys();
@@ -1229,7 +1242,7 @@ mod tests {
         }
         let said: Arc<Mutex<Vec<Do>>> = Arc::default();
         let s2 = said.clone();
-        let settings = Settings { sets: vec![WallSet { name: "Test".into(), folders: vec![pics.display().to_string()], ..Default::default() }], legacy_seconds: 0, folders: vec![], engine: false };
+        let settings = Settings { sets: vec![WallSet { name: "Test".into(), folders: vec![pics.display().to_string()], ..Default::default() }], legacy_seconds: 0, chosen: true, folders: vec![], engine: false };
         let mut w = Worker::new(settings, None, Box::new(move |d| s2.lock().unwrap().push(d)), Arc::default(), Files { dir: dir.join("state") });
         w.windows_now = || None;
         let take = || std::mem::take(&mut *said.lock().unwrap());
@@ -1295,7 +1308,7 @@ mod tests {
         }
         let said: Arc<Mutex<Vec<Do>>> = Arc::default();
         let s2 = said.clone();
-        let settings = Settings { sets: vec![], legacy_seconds: 30, folders: vec![(pics.clone(), false)], engine: true };
+        let settings = Settings { sets: vec![], legacy_seconds: 30, chosen: true, folders: vec![(pics.clone(), false)], engine: true };
         let mut w = Worker::new(settings.clone(), None, Box::new(move |d| s2.lock().unwrap().push(d)), Arc::default(), Files { dir: dir.join("state") });
         let files = gather(&settings, None).entries;
         let item = |id: &str| Entry { key: format!("we:{id}"), name: format!("we:{id}"), folder: String::new(), kind: Kind::Engine, tags: Vec::new(), colour: None, modified: 0, thumb: None };
@@ -1346,6 +1359,30 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A new PC, one picture up and no folder chosen: Windows' own come beside
+    /// it, so Next has somewhere to go. A folder you chose stays as it is.
+    #[test]
+    fn a_single_wallpaper_nobody_chose_a_folder_for_gets_company() {
+        let dir = std::env::temp_dir().join(format!("nightsky-everyday-one-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("mine.png"), b"x").unwrap();
+        let of = |chosen| gather(&Settings { chosen, folders: vec![(dir.clone(), false)], ..Default::default() }, None);
+        let count = |g: &Gathered| g.entries.iter().filter(|e| in_dir(&e.key, &dir)).count();
+        fn in_dir(key: &str, dir: &std::path::Path) -> bool {
+            library::in_folder(key, &dir.display().to_string(), true)
+        }
+        let others = folder::spare().len();
+        let (mine, yours) = (of(false), of(true));
+        // Online pictures or Lively's on this PC are company already.
+        if yours.entries.len() == 1 {
+            assert_eq!((count(&mine), mine.entries.len()), (1, 1 + others));
+        }
+        assert_eq!(count(&yours), 1);
+        assert!(folder::wants_spare(0, true) && !folder::wants_spare(1, true) && !folder::wants_spare(2, false));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     /// With no set of your own: Next and Previous walk everything in the
     /// picker's order at once, a quick run going on from the last asked for,
     /// and Wallpaper Engine's items are passed over while it isn't running.
@@ -1363,7 +1400,7 @@ mod tests {
         }
         let said: Arc<Mutex<Vec<Do>>> = Arc::default();
         let s2 = said.clone();
-        let settings = Settings { sets: vec![], legacy_seconds: 0, folders: vec![(pics.clone(), true)], engine: true };
+        let settings = Settings { sets: vec![], legacy_seconds: 0, chosen: true, folders: vec![(pics.clone(), true)], engine: true };
         let mut w = Worker::new(settings.clone(), None, Box::new(move |d| s2.lock().unwrap().push(d)), Arc::default(), Files { dir: dir.join("state") });
         let files = gather(&settings, None).entries;
         let item = |id: &str, name: &str| Entry { key: format!("we:{id}"), name: name.into(), folder: String::new(), kind: Kind::Engine, tags: Vec::new(), colour: None, modified: 0, thumb: None };
@@ -1419,6 +1456,16 @@ mod tests {
         assert!(changed(&take()).is_empty());
         w.op(Op::Folder(dir.join("state")));
         assert!(take().iter().any(|d| matches!(d, Do::Failed(_))), "nothing in it");
+
+        // Lively's, installed but closed, are passed over the same way.
+        w.lively_on = || false;
+        let theirs = Entry { key: "lively:x".into(), kind: Kind::Lively, ..item("1", "aa") };
+        fill(&mut w, Vec::new(), &[files.clone(), vec![theirs]].concat());
+        w.order.clear();
+        w.walked.clear();
+        land(&mut w, "a");
+        assert_eq!(press(&mut w, Op::Next), ["c"]);
+        land(&mut w, "c");
 
         // Only Wallpaper Engine's, and it's closed: what's on this PC anyway.
         fill(&mut w, files[..1].to_vec(), &[]);

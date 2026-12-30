@@ -66,6 +66,9 @@ mod files;
 mod lifecycle;
 mod look;
 mod looks;
+mod drop_ring;
+#[cfg(test)]
+mod ring_live;
 mod menus;
 mod context;
 mod modding;
@@ -216,6 +219,8 @@ const TIMER_FILES: usize = 45;
 const TIMER_MENU: usize = 60;
 /// The menu helper hasn't answered yet.
 const TIMER_CONTEXT: usize = 61;
+/// Explorer's menu for files let go of.
+const TIMER_DROP: usize = 65;
 /// Keep awake has reached its time.
 const TIMER_AWAKE: usize = 62;
 /// A copied sign-in code leaves the clipboard.
@@ -304,6 +309,8 @@ enum Later {
     TaskbarCreated,
     /// Windows' taskbar may be back or its auto-hide changed.
     TaskbarState,
+    /// A screen reader started or ended.
+    ScreenReader,
     /// The Start menu has been read.
     Catalog,
     /// Windows said the session was ending, then went on.
@@ -344,6 +351,8 @@ enum Later {
     TrayNative,
     /// The right button, held over files or the desktop.
     Hold(nightsky_win::hold::Event),
+    /// Explorer opened a menu for files let go of.
+    DropMenu(isize),
     /// The virtual desktops changed.
     Desktops,
     /// The microphone or camera's users changed.
@@ -370,7 +379,7 @@ enum Later {
 impl Later {
     /// Each of these counts, so none stands in for another.
     fn counts_each_time(self) -> bool {
-        matches!(self, Later::Switch(_) | Later::DockNumber(_) | Later::WinKey(..) | Later::WindowsStart | Later::WinN | Later::Battery(_) | Later::Tray(_) | Later::Command(_) | Later::Shell(..) | Later::Password(..) | Later::WindowMenu(..) | Later::Hold(_))
+        matches!(self, Later::Switch(_) | Later::DockNumber(_) | Later::WinKey(..) | Later::WindowsStart | Later::WinN | Later::Battery(_) | Later::Tray(_) | Later::Command(_) | Later::Shell(..) | Later::Password(..) | Later::WindowMenu(..) | Later::Hold(_) | Later::DropMenu(_))
     }
 
     /// False when the app is still held.
@@ -414,6 +423,7 @@ impl Later {
                 app.taskbar_up();
             }),
             Later::TaskbarState => with_app(App::reassert_taskbar),
+            Later::ScreenReader => with_app(|app| app.sync_win_key()),
             Later::Catalog => with_app(App::catalog_arrived),
             Later::SessionGoesOn => with_app(App::session_goes_on),
             Later::Switch(key) => with_app(|app| app.on_switch_key(key)),
@@ -449,6 +459,7 @@ impl Later {
             }),
             Later::WindowMenu(window, x, y) => with_app(|app| app.window_menu(window, x, y)),
             Later::Hold(event) => with_app(|app| app.on_hold(event)),
+            Later::DropMenu(h) => with_app(|app| app.on_drop_menu(h)),
         };
         ran.is_some() || !busy()
     }
@@ -506,11 +517,12 @@ pub(crate) fn island_options(config: &Config) -> Options {
     Options {
         offset_y: config.island.offset_y,
         dashboard: config.island.enabled && config.island.dashboard,
+        weather: config.island.weather,
         weather_city: config.island.weather_city.clone(),
         calm: config.motion().calm(crate::island::windows_animates()),
         glass: crate::island::windows_glass(),
         ui: config.ui_scale(),
-        theme: paths::theme(config),
+        looks: paths::looks(config),
         private: config.island.hide_from_sharing,
         over_full_screen: config.island.activities && config.island.activities_over_full_screen,
         start_close_after: config.start.close_after(),
@@ -538,12 +550,12 @@ fn desk_settings(config: &Config, options: &Options) -> crate::desk::Settings {
             styles: d.styles.clone(),
             seconds: d.seconds,
             hour24: d.hour24(),
-            theme: options.theme.id.to_string(),
-            clock: options.theme.clock_style.id().into(),
+            theme: options.looks.all().id.to_string(),
+            clock: options.looks.all().clock_style.id().into(),
         },
         curtain_at_start: d.curtain_at_start,
-        accent: options.theme.widget_accent,
-        motion: options.theme.motion,
+        accent: options.looks.all().widget_accent,
+        motion: options.looks.all().motion,
         calm: options.calm,
         city: config.island.weather_city.clone(),
         lyrics_offset: f64::from(options.lyrics_offset),
@@ -554,12 +566,12 @@ fn desk_settings(config: &Config, options: &Options) -> crate::desk::Settings {
 /// The idle screen, as `[desk]` and the theme have it.
 fn idle_settings(config: &Config, options: &Options) -> crate::desk::idle::Settings {
     let d = &config.desk;
-    crate::desk::idle::Settings { on: d.idle, after: d.idle_after, theme: options.theme.clone(), style: d.styles.get("clock").and_then(|s| nightsky_theme::ClockStyle::parse(s)), hour24: d.hour24(), calm: options.calm }
+    crate::desk::idle::Settings { on: d.idle, after: d.idle_after, theme: options.looks.all().clone(), style: d.styles.get("clock").and_then(|s| nightsky_theme::ClockStyle::parse(s)), hour24: d.hour24(), calm: options.calm }
 }
 
 /// How wallpaper changes look, from `[wallpaper]` and the theme.
 fn wall_look(config: &Config, options: &Options) -> crate::wall::Look {
-    crate::wall::Look::of(&config.wallpaper, &options.theme, options.calm, crate::island::windows_animates())
+    crate::wall::Look::of(&config.wallpaper, options.looks.all(), options.calm, crate::island::windows_animates())
 }
 
 /// Ends the process if stopping takes too long.
@@ -723,6 +735,7 @@ struct App {
     /// The menu that's open.
     menus: menus::Menus,
     context: context::Context,
+    drops: drop_ring::Drops,
     files: files::Files,
     /// Wallpaper sources, Wallpaper Engine and live wallpapers.
     wall_sources: wall_sources::WallSources,
@@ -774,8 +787,8 @@ pub fn run() -> Result<()> {
         windhawk_hold::apply(&mut config);
         windhawk_hold::watch(hwnd.0 as isize);
         let options = island_options(&config);
-        let theme = options.theme.clone();
-        let flying = crate::island::fly::Settings::of(&config, options.calm, options.theme.motion);
+        let theme = options.looks.all().clone();
+        let flying = crate::island::fly::Settings::of(&config, options.calm, options.looks.all().motion);
         let looks = wall_look(&config, &options);
         let desk_wants = desk_settings(&config, &options);
         let idle = idle_settings(&config, &options);
@@ -925,6 +938,7 @@ pub fn run() -> Result<()> {
             look: Default::default(),
             menus: Default::default(),
             context: Default::default(),
+            drops: Default::default(),
             files: Default::default(),
             wall_sources: Default::default(),
             everyday: Default::default(),
@@ -1078,6 +1092,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                     ask(hwnd, Later::Hold(event));
                 }
             }
+            drop_ring::WM_APP_DROP => ask(hwnd, Later::DropMenu(lparam.0)),
             nightsky_win::hotkeys::MESSAGE => {
                 with_app(|app| app.on_shortcut(wparam.0 as i32));
             }
@@ -1129,6 +1144,9 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 }
                 if colours || animation || wparam.0 as u32 == SPI_SETDESKWALLPAPER.0 {
                     SetTimer(Some(hwnd), TIMER_REPAINT, RELOAD_SETTLE_MS, None);
+                }
+                if wparam.0 as u32 == windows::Win32::UI::WindowsAndMessaging::SPI_SETSCREENREADER.0 {
+                    ask(hwnd, Later::ScreenReader);
                 }
                 // The taskbar's own settings changed, auto-hide among them.
                 if lparam.0 != 0 && windows::core::PCWSTR(lparam.0 as *const u16).to_string().is_ok_and(|s| s == "TraySettings") {
@@ -1233,6 +1251,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                     TIMER_FILES => with_app(App::files_tick),
                     TIMER_MENU => with_app(App::menu_due),
                     TIMER_CONTEXT => with_app(App::context_due),
+                    TIMER_DROP => with_app(App::drop_due),
                     TIMER_WIN_GUARD => with_app(|app| app.win_guard(150)),
                     TIMER_WIN_GUARD_LATE => with_app(|app| app.win_guard(500)),
                     TIMER_TOUR => with_app(|app| app.tour_step(None)),
@@ -1493,8 +1512,9 @@ impl App {
         self.update_focus(false);
         self.look_near();
         self.dock_changed();
-        nightsky_win::alt_tab::leave_to_windows(crate::fullscreen::busy());
-        nightsky_win::win_drag::stand_aside(crate::fullscreen::busy());
+        let game = crate::fullscreen::game(nightsky_win::window::front());
+        nightsky_win::alt_tab::leave_to_windows(game);
+        nightsky_win::win_drag::stand_aside(game);
         self.sync_shell_pass();
         self.note_windows_switcher();
         self.note_same_app();

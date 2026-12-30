@@ -12,6 +12,7 @@ use super::sound::hush_volume;
 use super::switcher::VK_ALT;
 use super::work::{Job, Said};
 use super::{App, TIMER_TRY, autostart, from_dial, island_options, settings_exe, short};
+use crate::island::looks::Looks;
 use crate::island::{Options, Show, Tone};
 use crate::media_worker::Job as MediaJob;
 use crate::tray::{self, MenuState};
@@ -140,16 +141,16 @@ impl App {
                 super::island_windhawk::apply(&self.island, config.island.enabled);
                 crate::vibe::kept(&config);
                 let options = island_options(&config);
-                let look = options.theme.clone();
-                self.pointers.sync(&options.theme, config.themed_pointers(), false);
-                self.fly.update(crate::island::fly::Settings::of(&config, options.calm, options.theme.motion));
+                let look = options.looks.all().clone();
+                self.pointers.sync(options.looks.all(), config.themed_pointers(), false);
+                self.fly.update(crate::island::fly::Settings::of(&config, options.calm, options.looks.all().motion));
                 self.wall.update(super::wall_look(&config, &options));
                 self.desk.update(super::desk_settings(&config, &options));
                 crate::desk::idle::set(super::idle_settings(&config, &options), &self.desk);
                 crate::lock::tell(crate::lock::Tell::Settings(Box::new(crate::lock::settings_of(&config, options.calm))));
                 self.glass.update(super::modding::with_mods(&config.glass, &self.modding.glass));
-                crate::mod_overlays::set_theme(options.theme.clone());
-                self.mods.send(crate::mods::Event::Theme { dark: crate::paths::mode(&config) == nightsky_theme::Mode::Dark, accent: format!("#{:06X}", options.theme.accent & 0xFF_FFFF) });
+                crate::mod_overlays::set_theme(options.looks.all().clone());
+                self.mods.send(crate::mods::Event::Theme { dark: crate::paths::mode(&config) == nightsky_theme::Mode::Dark, accent: format!("#{:06X}", options.looks.all().accent & 0xFF_FFFF) });
                 self.island.show(Show::Options(options));
                 self.set_volume_keys();
                 self.sync_win_drag();
@@ -415,6 +416,14 @@ impl App {
         }
     }
 
+    /// The settings app at one of its pages, or a row on one.
+    pub(super) fn open_settings_at(&mut self, route: &str) {
+        match settings_exe() {
+            Some(exe) => self.work.send(Job::Open { target: exe.display().to_string(), args: Some(format!("--page \"{route}\"")), said: Said::default() }),
+            None => self.notepad(),
+        }
+    }
+
     /// Opens the widget editor on the desktop; widgets are switched on for it.
     pub(super) fn edit_widgets(&mut self) {
         if !self.engine.config().desk.on {
@@ -470,15 +479,15 @@ impl App {
     /// Light or dark, the wallpaper, animation or transparency changed in Windows.
     pub(super) fn repaint(&mut self) {
         let options = island_options(self.engine.config());
-        crate::mod_overlays::set_theme(options.theme.clone());
-        self.mods.send(crate::mods::Event::Theme { dark: crate::paths::mode(self.engine.config()) == nightsky_theme::Mode::Dark, accent: format!("#{:06X}", options.theme.accent & 0xFF_FFFF) });
-        self.pointers.sync(&options.theme, self.engine.config().themed_pointers(), false);
+        crate::mod_overlays::set_theme(options.looks.all().clone());
+        self.mods.send(crate::mods::Event::Theme { dark: crate::paths::mode(self.engine.config()) == nightsky_theme::Mode::Dark, accent: format!("#{:06X}", options.looks.all().accent & 0xFF_FFFF) });
+        self.pointers.sync(options.looks.all(), self.engine.config().themed_pointers(), false);
         self.wall.update(super::wall_look(self.engine.config(), &options));
         self.desk.update(super::desk_settings(self.engine.config(), &options));
         crate::desk::idle::set(super::idle_settings(self.engine.config(), &options), &self.desk);
         // The wallpaper may have changed by other means: the widgets read it again.
         self.desk.repaint();
-        self.look_changed(&options.theme);
+        self.look_changed(options.looks.all());
         self.island.show(Show::Options(options));
         self.sync_look();
         // Light or dark may have turned: a set's rotation may follow it.
@@ -514,7 +523,7 @@ impl App {
             return;
         }
         let Some(theme) = paths::trial_theme(json) else { return };
-        self.island.show(Show::Options(Options { theme, ..island_options(self.engine.config()) }));
+        self.island.show(Show::Options(Options { looks: Looks::alike(theme), ..island_options(self.engine.config()) }));
         self.island.show(Show::Wheel(crate::island::sample_wheel(self.engine.config())));
         self.trying = true;
         // SAFETY: a timer on our own window.

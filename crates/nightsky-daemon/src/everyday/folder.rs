@@ -23,6 +23,12 @@ pub fn spare() -> Vec<PathBuf> {
     own.chain([windows_own()]).map(|f| super::library::files_in(&[f], true)).find(|v| !v.is_empty()).unwrap_or_default()
 }
 
+/// Whether `found` wallpapers want [`spare`]'s beside them: none at all, or, with
+/// no folder chosen, only the one that's up. There would be nothing to change to.
+pub fn wants_spare(found: usize, chosen: bool) -> bool {
+    found == 0 || (found == 1 && !chosen)
+}
+
 /// `text` (nightsky.toml) with `folder` among the wallpaper folders, the rest
 /// as it was, comments too. None when it's there already.
 pub fn with_folder(text: &str, folder: &str) -> Result<Option<String>, String> {

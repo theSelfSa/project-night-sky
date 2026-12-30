@@ -1,5 +1,5 @@
-// Themes and what goes with them: which one, its colours and light, parts from
-// other themes, and the same colours in other apps.
+// The themes to choose from, for everything or the part chosen at the top of
+// the page; mixing them, making them, and the same colours in other apps.
 import { For, Show, createResource, createSignal, untrack } from 'solid-js'
 import { api, type LookPatch, type ThemeEntry } from '../api'
 import { Choice } from '../components/fields'
@@ -8,26 +8,28 @@ import { MiniDesk } from '../heroes/scene'
 import { themeName } from '../components/SettingRow'
 import { FileButton, Select, Toggle, follows, say, sayPath, undoable, useWords } from '../components/ui'
 import { go, goUp, place } from '../go'
-import { shownLook, tryLook } from '../look'
+import { lookOf, saveLook } from '../look'
+import { coloured, picked } from '../lookrules'
 import { nameOf } from '../list'
 import { CLOCK_STYLES, START_STYLES, SWITCHER_STYLES, styleName } from '../model'
+import { changeLook, colourFrom, isLight, ownersSay, scope, wear, wornBy } from '../own'
 import { largeText, setLargeText } from '../prefs'
 import { change, get, model, refreshStatus, status, takeModel } from '../store'
 import type { PartProps } from './index'
+import { FontFor } from './own'
 import { StudioEditor } from './studio'
 
 const fail = (e: unknown) => say(String(e), true)
-const look = () => shownLook(model())
-const attempt = (name: string, patch: LookPatch, said: string) => tryLook(name, patch, takeModel, said)
+const look = () => lookOf(model())
+const keep = (patch: LookPatch, said: string) => saveLook(said, patch, takeModel).catch(fail)
 
 // The themes, read once and again when one is added, changed or set aside.
 // Each is drawn light or dark as it would be now, so when that turns they're read again.
 const [list, { refetch: reread }] = createResource(() => `${!!model()?.appearance?.light}`, () => api.themeList().catch((e) => { fail(e); return null }))
 const [aside, { refetch: rereadAside }] = createResource(() => api.themeAside().then((a) => a ?? []).catch(() => []))
 const refresh = () => Promise.all([reread(), rereadAside()])
-const themes = () => list()?.themes ?? []
+export const themes = () => list()?.themes ?? []
 const themeCalled = (id: string) => themes().find((t) => t.id === id)?.name ?? id
-const wear = (t: ThemeEntry) => attempt(t.name, { theme: t.id }, `Theme: ${t.name}`)
 
 const edit = (id: string) => go({ page: 'themes/studio', which: id })
 const copyOf = async (t: { id: string; name: string }) => {
@@ -58,25 +60,27 @@ const lightOf = (t: ThemeEntry) => (t.modes.length > 1 ? 'both' : t.modes[0] ===
 const Lit = (props: { t: ThemeEntry }) => <Show when={!props.t.broken}><span class="lit" role="img" aria-label={LIGHTS[lightOf(props.t)]} title={LIGHTS[lightOf(props.t)]}><Mark name={lightOf(props.t)} size={15} /></span></Show>
 
 export function Themes() {
-  const now = () => look().theme || 'graphite'
+  const now = () => wornBy(scope()).theme || 'graphite'
+  /** As it would be for what's being changed: a part may be light where the rest is dark. */
+  const valuesFor = (t: ThemeEntry) => t.both?.[isLight(scope()) ? 'light' : 'dark'] ?? t.values
   return (
     <div class="themes">
-      <div class="bar">
-        <button class="btn" onClick={() => copyOf(themes().find((t) => t.id === now()) ?? { id: now(), name: themeName() })}>Copy and change it</button>
-        <FileButton class="btn quiet" accept=".nightsky-theme,.json" onFile={bringIn}>Add from a file</FileButton>
-        <button class="btn quiet" onClick={() => api.open('themes')}>Your themes folder</button>
-      </div>
       <div class="cards" role="group" aria-label="Themes">
         <For each={themes()}>
           {(t) => (
-            <button class="card" classList={{ on: t.id === now() }} aria-pressed={t.id === now()} disabled={t.broken} title={t.description} onClick={() => t.id !== now() && void wear(t)}>
-              <span class="shot"><MiniDesk values={t.values} /><Show when={t.id === now()}><span class="ticked"><Mark name="tick" size={14} weight={2.6} /></span></Show></span>
+            <button class="card" classList={{ on: t.id === now() }} aria-pressed={t.id === now()} disabled={t.broken} title={t.description} onClick={() => void wear(scope(), t)}>
+              <span class="shot"><MiniDesk values={valuesFor(t)} /><Show when={t.id === now()}><span class="ticked"><Mark name="tick" size={14} weight={2.6} /></span></Show></span>
               <span class="called"><span class="cut">{t.name}</span><Lit t={t} /></span>
               <span class="under">{about(t)}</span>
               <Show when={notes(t)}><span class="under notes">{notes(t)}</span></Show>
             </button>
           )}
         </For>
+      </div>
+      <div class="bar">
+        <button class="btn" onClick={() => copyOf(themes().find((t) => t.id === now()) ?? { id: now(), name: themeName() })}>Copy {themeCalled(now())} and change it</button>
+        <FileButton class="btn quiet" accept=".nightsky-theme,.json" onFile={bringIn}>Add from a file</FileButton>
+        <button class="btn quiet" onClick={() => api.open('themes')}>Your themes folder</button>
       </div>
     </div>
   )
@@ -87,12 +91,13 @@ export function SavedLooks() {
     try {
       const { name, patch } = await api.vibeOpen(await file.text())
       void refresh()
-      await attempt(name, patch, `Your look: ${name}`)
+      const stay = ownersSay(['kept its own look', 'kept their own looks'])
+      await saveLook(`Your look: ${name}`, patch, takeModel, { text: `Your look: ${name}${stay ? `. ${stay}` : ''}` })
     } catch (e) {
       fail(e)
     }
   }
-  const keep = async () => {
+  const store = async () => {
     try {
       const path = await api.vibeSave()
       if (path) sayPath('Your look is saved', path)
@@ -103,7 +108,7 @@ export function SavedLooks() {
   return (
     <>
       <FileButton class="btn quiet" accept=".nightsky-vibe" onFile={open}>Open one</FileButton>
-      <button class="btn" onClick={keep}>Save this look</button>
+      <button class="btn" onClick={store}>Save this look</button>
     </>
   )
 }
@@ -171,13 +176,11 @@ export function ThemePrompt() {
 
 const SOURCES = [['theme', 'The theme'], ['wallpaper', 'The wallpaper'], ['cover', "What's playing"], ['windows', "Windows' accent colour"], ['picked', 'A colour you pick']]
 export function ColoursFrom() {
-  const picked = () => (look().colour?.startsWith('#') ? look().colour! : null)
-  const from = () => (picked() ? 'picked' : look().colour || 'theme')
-  const set = (v: string) => attempt('these colours', { colour: v === 'theme' ? null : v === 'picked' ? (look().values.signal ?? '#2F6FD8').slice(0, 7) : v, ...(v === 'theme' ? { colour_all: null } : {}) }, `Colours from: ${SOURCES.find(([s]) => s === v)![1].toLowerCase()}`)
+  const from = () => (picked(look()) ? 'picked' : look().colour || 'theme')
   return (
     <span class="colour">
-      <Show when={picked()}>{(c) => <input ref={follows(() => c().toLowerCase())} type="color" aria-label="The colour" value={c().toLowerCase()} onChange={(e) => attempt('this colour', { colour: e.currentTarget.value.toUpperCase() }, `Colours from: ${e.currentTarget.value.toUpperCase()}`)} />}</Show>
-      <Select class="field pick" value={from()} onChange={set}>
+      <Show when={picked(look())}>{(c) => <input ref={follows(() => c().toLowerCase())} type="color" aria-label="The colour" value={c().toLowerCase()} onChange={(e) => void changeLook('all', coloured(false, look(), e.currentTarget.value.toUpperCase()), `Colours: ${e.currentTarget.value.toUpperCase()}`)} />}</Show>
+      <Select class="field pick" value={from()} onChange={(v) => void colourFrom('all', v)}>
         <For each={SOURCES}>{([v, words]) => <option value={v}>{words}</option>}</For>
       </Select>
     </span>
@@ -187,16 +190,17 @@ export function ColoursFrom() {
 /** The whole desktop in each wallpaper's colours, light or dark with it. */
 export function MatchWallpaper() {
   const on = () => look().colour === 'wallpaper' && !!look().colour_all && look().mode === 'wallpaper'
-  const set = (v: boolean) => attempt(v ? 'the wallpaper’s colours' : 'your theme’s own colours', v ? { colour: 'wallpaper', colour_all: true, mode: 'wallpaper' } : { colour: null, colour_all: null, mode: null }, `Match the wallpaper: ${v ? 'on' : 'off'}`)
-  return <Toggle on={on()} onChange={set} />
+  return <Toggle on={on()} onChange={(v) => void colourFrom('all', v ? 'wallpaper' : 'theme')} />
 }
+
+export const LookFont = () => <FontFor of="all" />
 
 /** One part of the look, from another theme. */
 export function Layer(props: PartProps) {
   const part = props.s.id.split('.').pop()!
   const set = (theme: string) => {
     const { [part]: _, ...rest } = look().layers ?? {}
-    void attempt('this mix', { layers: theme ? { ...rest, [part]: theme } : rest }, `${nameOf(props.s)}: ${theme ? themeCalled(theme) : "the theme's"}`)
+    void keep({ layers: theme ? { ...rest, [part]: theme } : rest }, `${nameOf(props.s)}: ${theme ? themeCalled(theme) : "the theme's"}`)
   }
   return (
     <Select class="field pick" value={(themes(), look().layers?.[part])} onChange={set}>
@@ -212,9 +216,9 @@ function Styled(props: { value: string; styles: [string, string][]; onChange: (v
 }
 const styled = (styles: [string, string][], v: string) => styles.find(([s]) => s === v)?.[1] ?? "the theme's"
 export const StartStyle = () => (
-  <Styled value={look().start ?? ''} styles={START_STYLES} onChange={(v) => attempt("Start's style", { start: v || null }, `Start's style: ${styled(START_STYLES, v)}`)} />
+  <Styled value={look().start ?? ''} styles={START_STYLES} onChange={(v) => keep({ start: v || null }, `Start's style: ${styled(START_STYLES, v)}`)} />
 )
-export const SwitcherStyle = () => <Styled value={look().switcher ?? ''} styles={SWITCHER_STYLES.map((s) => [s, styleName(s)])} onChange={(v) => attempt('this Alt+Tab', { switcher: v || null }, `Alt+Tab, style: ${v ? styleName(v) : "the theme's"}`)} />
+export const SwitcherStyle = () => <Styled value={look().switcher ?? ''} styles={SWITCHER_STYLES.map((s) => [s, styleName(s)])} onChange={(v) => keep({ switcher: v || null }, `Alt+Tab, style: ${v ? styleName(v) : "the theme's"}`)} />
 export const ClockStyle = (props: PartProps) => <Styled value={get(props.s.id) ?? ''} styles={CLOCK_STYLES.map((c) => [c.id, c.name])} onChange={(v) => void change(props.s.id, v)} />
 
 /** The same colours in another app, and how that went. */
@@ -242,7 +246,7 @@ export function Studio() {
   const now = () => look().theme || 'graphite'
   const entry = () => (place().which ? themes().find((t) => t.id === place().which) : undefined)
   const mine = () => themes().filter((t) => !t.builtin)
-  const use = (t: ThemeEntry) => t.id !== now() && void wear(t)
+  const use = (t: ThemeEntry) => void wear('all', t)
   return (
     <Show
       // By name, so a save that reads the list again keeps the editor open as it is.

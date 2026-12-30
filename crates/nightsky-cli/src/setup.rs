@@ -4,7 +4,8 @@ use std::process::{Command, ExitCode, Stdio};
 
 use nightsky_win::{registry, task};
 
-/// Where versions before the task kept "start with Windows".
+/// "Start with Windows" where a task can't be made (a work PC, or a second
+/// account on this one), and where versions before the task kept it.
 const RUN: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const NAME: &str = "Project Night Sky";
 
@@ -32,11 +33,23 @@ fn outcome(done: Result<(), String>) -> ExitCode {
 }
 
 pub fn install() -> ExitCode {
-    let done = background_app().and_then(|app| task::install(&app, wanted(task::exists().then(task::at_logon))));
-    if done.is_ok() {
-        registry::delete(RUN, NAME);
+    let app = match background_app() {
+        Ok(app) => app,
+        Err(why) => return outcome(Err(why)),
+    };
+    let had = task::exists();
+    match task::install(&app, wanted(had.then(task::at_logon))) {
+        Ok(()) => {
+            registry::delete(RUN, NAME);
+            ExitCode::SUCCESS
+        }
+        // The one there was still starts it.
+        Err(why) if had => outcome(Err(why)),
+        Err(why) => {
+            eprintln!("nightsky: no scheduled task ({why}), so Windows starts it at sign-in instead");
+            outcome(registry::set(RUN, NAME, &format!("\"{}\"", app.display())).map_err(|e| e.to_string()))
+        }
     }
-    outcome(done)
 }
 
 pub fn remove() -> ExitCode {
@@ -48,11 +61,15 @@ pub fn remove() -> ExitCode {
     if task::exists() { outcome(task::remove()) } else { ExitCode::SUCCESS }
 }
 
-/// Brings back the taskbar a Project Night Sky that was forced to stop left hidden, as its
-/// guard would have. A running Project Night Sky has it put away on purpose.
+/// Brings back the taskbar, the pointers and other apps' windows as a Project Night
+/// Sky that was forced to stop left them, as its guards would have. A running one
+/// has them that way on purpose.
 pub fn restore() -> ExitCode {
     if nightsky_ipc::Client::connect("cli").is_ok() {
         return outcome(Err("Project Night Sky is running, and it puts the taskbar back when it stops".into()));
+    }
+    if let Ok(app) = background_app() {
+        let _ = Command::new(app).arg("--put-back").status();
     }
     match nightsky_win::dock::taskbar_original() {
         Some(autohid) if !nightsky_win::dock::put_taskbar_back(autohid) => outcome(Err("Windows' taskbar isn't up yet: try again once it is".into())),
@@ -68,8 +85,8 @@ pub fn restore() -> ExitCode {
 /// now. Otherwise, for a build that isn't installed, directly. It gets none of
 /// this tool's pipes: whoever waits for this tool's output would wait for it too.
 pub fn start() -> ExitCode {
-    if task::exists() {
-        return outcome(task::start());
+    if task::exists() && task::start().is_ok() {
+        return ExitCode::SUCCESS;
     }
     outcome(background_app().and_then(|app| Command::new(app).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(|_| ()).map_err(|e| e.to_string())))
 }

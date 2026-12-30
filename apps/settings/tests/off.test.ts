@@ -46,8 +46,15 @@ test("Windows' own keys wait for what they open", () => {
   assert.match(start, /config\.start\.win_a && config\.island\.enabled && config\.island\.dock/)
   for (const gone of ['island.enabled', 'island.dock']) assert.ok(!works('start.win_a', gone) && !works('start.win_n', gone), gone)
   assert.ok(!works('start.win_n', 'start.win_key'))
-  assert.match(daemon('app/context.rs'), /c\.controls\.hold_menu && c\.island\.enabled/)
-  assert.ok(!works('controls.hold_menu', 'island.enabled'))
+})
+
+test('the right-click menu is its own, and asks nothing of the island', () => {
+  assert.match(daemon('app/context.rs'), /let on = c\.controls\.hold_menu && !self\.paused\(\)/)
+  assert.match(daemon('app/drop_ring.rs'), /!c\.controls\.hold_menu \|\| self\.paused\(\)/)
+  assert.match(daemon('island/mod.rs'), /let always = .*Show::Menu\(_\)/, 'it shows while the island is off')
+  for (const s of settingsOn('menu')) assert.ok(works(s.id, 'island.enabled'), s.id)
+  // A key opens it whether or not the button does.
+  assert.deepEqual(working('menu', 'controls.hold_menu'), ['controls.hold_menu', 'menu.key', 'appearance.parts.menu', 'appearance.menu', 'menu.how'])
 })
 
 test('the lock screen can be tried, and set, before it is on', () => {

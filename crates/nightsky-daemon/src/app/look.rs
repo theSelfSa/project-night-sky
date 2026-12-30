@@ -186,7 +186,7 @@ impl App {
         }
         look::set(self.look.tell.is_some(), self.hwnd.0 as isize, WM_APP_LOOK);
         let options = island_options(self.engine.config());
-        let style = style(&options.theme, options.calm);
+        let style = style(options.looks.all(), options.calm);
         self.files_look(&style);
         self.look_say(Say::Style(style));
     }

@@ -141,6 +141,7 @@ pub fn glyph(name: &str) -> char {
         "sort" => 0xE8CB,
         "view" => 0xE890,
         "cleanup" => 0xEA99,
+        "shield" => 0xEA18,
         "rename" => 0xE8AC,
         "up" => 0xE74A,
         "chevron_up" => 0xE70E,

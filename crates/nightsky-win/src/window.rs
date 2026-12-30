@@ -272,11 +272,21 @@ pub fn copy_windows() -> Vec<(isize, String)> {
     out
 }
 
-/// How far a copy window says it is ("45% complete": 0.45).
+/// How far a copy window says it is ("45% complete": 0.45), with the sign on
+/// either side and in any digits Windows writes ("%45", "٤٥٪").
 pub fn copy_share(title: &str) -> Option<f32> {
-    let digits: String = title.chars().skip_while(|c| !c.is_ascii_digit()).take_while(|c| c.is_ascii_digit()).collect();
-    let rest = title.trim_start_matches(|c: char| !c.is_ascii_digit()).trim_start_matches(|c: char| c.is_ascii_digit());
-    rest.trim_start().starts_with('%').then(|| digits.parse::<f32>().ok().map(|n| (n / 100.0).clamp(0.0, 1.0))).flatten()
+    let digit = |c: char| match c {
+        '0'..='9' => c.to_digit(10),
+        '\u{660}'..='\u{669}' => Some(c as u32 - 0x660),
+        '\u{6F0}'..='\u{6F9}' => Some(c as u32 - 0x6F0),
+        _ => None,
+    };
+    let sign = |c: &char| matches!(c, '%' | '\u{66A}');
+    let shown: Vec<char> = title.chars().filter(|c| !c.is_whitespace() && !matches!(c, '\u{200E}' | '\u{200F}' | '\u{61C}')).collect();
+    let from = shown.iter().position(|c| digit(*c).is_some())?;
+    let digits: Vec<u32> = shown[from..].iter().map_while(|c| digit(*c)).collect();
+    let signed = shown.get(from + digits.len()).is_some_and(sign) || from.checked_sub(1).is_some_and(|i| sign(&shown[i]));
+    (signed && digits.len() <= 3).then(|| (digits.iter().fold(0, |n, d| n * 10 + d) as f32 / 100.0).clamp(0.0, 1.0))
 }
 
 /// The main screen, by handle.
@@ -984,6 +994,9 @@ mod copy_tests {
     fn a_copy_window_says_how_far_it_is() {
         assert_eq!(super::copy_share("45% complete"), Some(0.45));
         assert_eq!(super::copy_share("100% complete"), Some(1.0));
+        assert_eq!(super::copy_share("45 % abgeschlossen"), Some(0.45));
+        assert_eq!(super::copy_share("%45 tamamlandı"), Some(0.45));
+        assert_eq!(super::copy_share("اكتمل ٤٥٪"), Some(0.45));
         assert_eq!(super::copy_share("2 operations running"), None);
         assert_eq!(super::copy_share("Copying 3 items"), None);
     }

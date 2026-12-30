@@ -1794,6 +1794,36 @@ fn left_alone_for_45_seconds_it_closes() {
     assert!(!start.is_open(), "45 s with nothing: gone");
 }
 
+/// Closed halfway through a flip or while music plays, it leaves no time
+/// behind: nothing looks at them while it's shut, so the island's thread had
+/// something overdue, and never slept, until the next open.
+#[test]
+fn closing_leaves_nothing_overdue() {
+    for calm in [true, false] {
+        for at_once in [true, false] {
+            let mut start = opened();
+            start.flips.push((1, "12".into(), Instant::now()));
+            start.level = Some((0.5, Instant::now()));
+            start.calm = calm;
+            if at_once {
+                start.close_now(Leave::Back);
+            } else {
+                start.close(Leave::Back);
+                assert!(start.flips.is_empty() || start.wake_at().is_none_or(|at| at > Instant::now() + LEVEL_EVERY), "sinking, neither wakes it");
+            }
+            let asked = Instant::now();
+            while start.moving() && asked.elapsed() < Duration::from_secs(5) {
+                start.turn(Instant::now());
+                start.step(0.016);
+            }
+            assert!(!start.is_open() && !start.moving(), "shut");
+            std::thread::sleep(LEVEL_EVERY + Duration::from_secs_f32(FLIP_MS / 1000.0) * 2);
+            start.turn(Instant::now());
+            assert!(start.wake_at().is_none_or(|at| at > Instant::now()), "nothing overdue (calm {calm}, at once {at_once})");
+        }
+    }
+}
+
 #[test]
 fn the_pointer_is_read_where_the_sheet_stands_in_its_window() {
     let mut start = opened();
@@ -5580,7 +5610,8 @@ fn before_modules_shots(of: nightsky_theme::StartStyle) -> Vec<super::super::too
 }
 
 /// FNV-1a over a picture's bytes: a fingerprint that stays the same from one
-/// build of the compiler to the next.
+/// build of the compiler to the next, and from one processor to the next while
+/// nothing in the picture is turned in perspective (see `UPRIGHT`).
 fn fingerprint(pixels: &[u8]) -> u64 {
     pixels.iter().fold(0xcbf2_9ce4_8422_2325_u64, |h, &b| (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3))
 }
@@ -5588,7 +5619,7 @@ fn fingerprint(pixels: &[u8]) -> u64 {
 /// Each preview's fingerprint as recorded: Flight Deck's as the build before
 /// modules drew it (1dd5134), and again where it changed on purpose; the
 /// placeholder's (a style without modules) as it was before there were modules;
-/// Tribunal's as first drawn. Set `NIGHTSKY_FINGERPRINTS=print` to print the
+/// Tribunal's as first drawn, its leaning modules upright. Set `NIGHTSKY_FINGERPRINTS=print` to print the
 /// table again, only when a style's look changes on purpose.
 const BEFORE_MODULES: &[(&str, u64)] = &[
     ("start-deck-washi-dark-1366", 0xf332d7339df5c008),
@@ -5687,54 +5718,54 @@ const BEFORE_MODULES: &[(&str, u64)] = &[
     ("start-placeholder-undercity-dark-1366", 0x4e874bd779fb2b8f),
     ("start-placeholder-wildmetal-dark-1366", 0x1a1f6c4612c56bf1),
     ("start-placeholder-wildmetal-light-1366", 0x462e96f7a5107731),
-    ("start-tribunal-washi-dark-1366", 0x95af6bd5500537ae),
-    ("start-tribunal-washi-dark-2560x1600@125", 0x356f02e30a882c0f),
-    ("start-tribunal-washi-dark-2560x1600@125@120", 0x7f894dd9044b9712),
+    ("start-tribunal-washi-dark-1366", 0xebce0520d3ed0289),
+    ("start-tribunal-washi-dark-2560x1600@125", 0x09f17daf49f38ac6),
+    ("start-tribunal-washi-dark-2560x1600@125@120", 0x53be23ae0b07344c),
     ("start-tribunal-washi-dark-portrait@150", 0x322800819b3ff8b6),
     ("start-tribunal-washi-dark-portrait@150@120", 0x7a4f2f3a82bc6457),
-    ("start-tribunal-washi-light-1366", 0x681c699875dd6ae2),
-    ("start-tribunal-graphite-dark-1366", 0x148a4f6f3e043727),
-    ("start-tribunal-graphite-dark-2560x1600@125", 0x980ffd1140f6e5ce),
-    ("start-tribunal-graphite-dark-2560x1600@125@120", 0x96025ed7659d1c2d),
+    ("start-tribunal-washi-light-1366", 0x98b70565d0fad141),
+    ("start-tribunal-graphite-dark-1366", 0xf90aa24f20a7791f),
+    ("start-tribunal-graphite-dark-2560x1600@125", 0x3dd6effaf700f871),
+    ("start-tribunal-graphite-dark-2560x1600@125@120", 0xe2cb75173c18bc51),
     ("start-tribunal-graphite-dark-portrait@150", 0x8dbb6d4515eb66f1),
     ("start-tribunal-graphite-dark-portrait@150@120", 0xf24310366bc125b5),
-    ("start-tribunal-section-dark-1366", 0x6923e5b3c1dbce05),
-    ("start-tribunal-neo-tokyo-dark-1366", 0xd420caecd0db7768),
-    ("start-tribunal-arc-dark-1366", 0x13bb93c23a081872),
-    ("start-tribunal-sortie-dark-1366", 0xdf697ecf1d670ad4),
-    ("start-tribunal-bridge-dark-1366", 0x2b27623055c2874b),
-    ("start-tribunal-bridge-dark-2560x1600@125", 0xd46fd06d5caecd0e),
-    ("start-tribunal-bridge-dark-2560x1600@125@120", 0x41674d5c515821ca),
+    ("start-tribunal-section-dark-1366", 0x64b3cd8ba6e2b05f),
+    ("start-tribunal-neo-tokyo-dark-1366", 0x5e30fe83170185e9),
+    ("start-tribunal-arc-dark-1366", 0x973c0356a99134d7),
+    ("start-tribunal-sortie-dark-1366", 0x71a4bc1cd2db93c4),
+    ("start-tribunal-bridge-dark-1366", 0xd9437e2cf3baec1f),
+    ("start-tribunal-bridge-dark-2560x1600@125", 0x1318cac62f435dab),
+    ("start-tribunal-bridge-dark-2560x1600@125@120", 0x44a287a20afacf62),
     ("start-tribunal-bridge-dark-portrait@150", 0xbce883e2f0da0fb4),
     ("start-tribunal-bridge-dark-portrait@150@120", 0xd0d6ebd6bf1407e2),
-    ("start-tribunal-bridge-light-1366", 0x7bc40b7ffd496cec),
-    ("start-tribunal-mobile-suit-dark-1366", 0xc646f38bd5770cbf),
-    ("start-tribunal-mobile-suit-dark-2560x1600@125", 0xede8a03ee412f605),
-    ("start-tribunal-mobile-suit-dark-2560x1600@125@120", 0xb30dddb89e01fed6),
+    ("start-tribunal-bridge-light-1366", 0x0cc33f51bf69f3a5),
+    ("start-tribunal-mobile-suit-dark-1366", 0x029ee23345df4685),
+    ("start-tribunal-mobile-suit-dark-2560x1600@125", 0x3ae5dfdc941a1699),
+    ("start-tribunal-mobile-suit-dark-2560x1600@125@120", 0xa41a7042ae4638fd),
     ("start-tribunal-mobile-suit-dark-portrait@150", 0x821a29ff6daf26c6),
     ("start-tribunal-mobile-suit-dark-portrait@150@120", 0x385829470cdead9f),
-    ("start-tribunal-mobile-suit-light-1366", 0xf39c8f5dfaf996b5),
-    ("start-tribunal-divergence-dark-1366", 0x16d7e8a0b8defc5d),
-    ("start-tribunal-rampart-dark-1366", 0x6c7a31fa900cb9ad),
-    ("start-tribunal-rampart-light-1366", 0x23ea1274940eb698),
-    ("start-tribunal-glitch-dark-1366", 0xa196d79a6b8aaa4c),
-    ("start-tribunal-off-world-dark-1366", 0x15917021938f29c1),
-    ("start-tribunal-lensing-dark-1366", 0xccfd963bfc35c2b3),
-    ("start-tribunal-lensing-light-1366", 0x11bdadee83e6e2f8),
-    ("start-tribunal-vanguard-dark-1366", 0xa61985fa13418906),
-    ("start-tribunal-positron-light-1366", 0x2103160e4ecfec08),
-    ("start-tribunal-grid-dark-1366", 0x27fcfc5c75a6f35a),
-    ("start-tribunal-mother-dark-1366", 0xc709a99f5fa6980d),
-    ("start-tribunal-refinement-light-1366", 0xe420ee2bb960e898),
-    ("start-tribunal-dusk-light-1366", 0x84a4778850e1e5b6),
-    ("start-tribunal-drift-dark-1366", 0x073534ef2981645a),
-    ("start-tribunal-halftone-dark-1366", 0x000be47e8879f83d),
-    ("start-tribunal-halftone-light-1366", 0x772e14c917569588),
-    ("start-tribunal-spiral-dark-1366", 0x280412df5bbe7a89),
-    ("start-tribunal-ledger-dark-1366", 0xceb9622acf03aaf0),
-    ("start-tribunal-undercity-dark-1366", 0x8a9ec32031dc7672),
-    ("start-tribunal-wildmetal-dark-1366", 0xc78876b46838f547),
-    ("start-tribunal-wildmetal-light-1366", 0x4d897c23a0ec9cd7),
+    ("start-tribunal-mobile-suit-light-1366", 0x1035b796e30b7a53),
+    ("start-tribunal-divergence-dark-1366", 0xe2a06babf4786498),
+    ("start-tribunal-rampart-dark-1366", 0x1cd87d3ea945dc1d),
+    ("start-tribunal-rampart-light-1366", 0x37aaa5190a707a95),
+    ("start-tribunal-glitch-dark-1366", 0x31ebb44eb11a1cba),
+    ("start-tribunal-off-world-dark-1366", 0x38d24b337a811bfe),
+    ("start-tribunal-lensing-dark-1366", 0x18056c074fa36191),
+    ("start-tribunal-lensing-light-1366", 0x301428faf35de803),
+    ("start-tribunal-vanguard-dark-1366", 0xe01359232ac1ffa4),
+    ("start-tribunal-positron-light-1366", 0x4da50dc33f47a82b),
+    ("start-tribunal-grid-dark-1366", 0x3febd1e69bd05894),
+    ("start-tribunal-mother-dark-1366", 0xd2e8f31cebcd933c),
+    ("start-tribunal-refinement-light-1366", 0x8791e80966fde7c9),
+    ("start-tribunal-dusk-light-1366", 0x2e22df7fa7820a7f),
+    ("start-tribunal-drift-dark-1366", 0x39b3998289022d59),
+    ("start-tribunal-halftone-dark-1366", 0x78e30dcc8a50addb),
+    ("start-tribunal-halftone-light-1366", 0xb426479019fb156f),
+    ("start-tribunal-spiral-dark-1366", 0x584806fbb9641ef1),
+    ("start-tribunal-ledger-dark-1366", 0x92284bd3ecb89719),
+    ("start-tribunal-undercity-dark-1366", 0x5465d10dc222b76a),
+    ("start-tribunal-wildmetal-dark-1366", 0x54cb89342c1bb6a4),
+    ("start-tribunal-wildmetal-light-1366", 0x9bfc7f0d4615e981),
 ];
 
 /// Every preview `style` (named `id`) draws over the shots, against the
@@ -5744,6 +5775,8 @@ fn as_recorded(id: &str, style: &dyn Style, shots: nightsky_theme::StartStyle) {
     use super::super::tools::start_picture_in;
     let print = std::env::var("NIGHTSKY_FINGERPRINTS").is_ok_and(|v| v == "print");
     let mut wrong = Vec::new();
+    // The lean itself: `tribunals_side_slabs_are_drawn_at_their_lean`.
+    UPRIGHT.with(|u| u.set(true));
     for shot in before_modules_shots(shots) {
         let name = shot.name().replacen(&format!("start-{}-", shots.id()), &format!("start-{id}-"), 1);
         // Without the dock: it shows the minute.
@@ -5777,6 +5810,7 @@ fn as_recorded(id: &str, style: &dyn Style, shots: nightsky_theme::StartStyle) {
             }
         }
     }
+    UPRIGHT.with(|u| u.set(false));
     set_feel(Motion::Snap, false);
     assert!(print || wrong.is_empty(), "{} previews changed:\n{}", wrong.len(), wrong.join("\n"));
 }
@@ -5794,6 +5828,60 @@ fn flight_deck_draws_as_recorded() {
 #[test]
 fn tribunal_draws_as_recorded() {
     as_recorded("tribunal", &style::tribunal::Tribunal, nightsky_theme::StartStyle::Tribunal);
+}
+
+/// NOW and AROUND, drawn leaning, show what they show upright, each spot where
+/// their turn puts it: compared in small averages, so a processor's rounding
+/// doesn't count, and nowhere near a turn half as far, the other way or none.
+#[test]
+fn tribunals_side_slabs_are_drawn_at_their_lean() {
+    use super::super::tools::{START_SCREENS, StartShot, start_picture_in};
+    use style::tribunal::{self, Tribunal};
+    // The build PC's screen: a smaller one's slabs are too few pixels across to tell 4° apart.
+    let screen = 5;
+    for (theme, light) in [("washi", false), ("washi", true), ("mobile-suit", false)] {
+        let shot = StartShot { style: nightsky_theme::StartStyle::Tribunal, theme: theme.into(), light, screen, at: None };
+        let draw = |upright: bool| {
+            UPRIGHT.with(|u| u.set(upright));
+            let p = start_picture_in(&shot, &Tribunal, false).unwrap();
+            UPRIGHT.with(|u| u.set(false));
+            p
+        };
+        let (upright, leaning) = (draw(true), draw(false));
+        let scale = START_SCREENS[screen].3;
+        // The mean of the 5 × 5 pixels round a spot on the screen (DIPs).
+        let near = |p: &super::super::tools::StartPicture, (x, y): (f32, f32)| {
+            let (px, py) = ((x * scale - 2.5).round() as usize, (y * scale - 2.5).round() as usize);
+            let mut sum = [0.0f32; 3];
+            for (dy, dx) in (0..5).flat_map(|dy| (0..5).map(move |dx| (dy, dx))) {
+                let at = ((py + dy) * p.w as usize + px + dx) * 4;
+                for c in 0..3 {
+                    sum[c] += f32::from(p.pixels[at + c]) / 25.0;
+                }
+            }
+            sum
+        };
+        let b = upright.sheet;
+        let mods = tribunal::mods(&b, &sample_view());
+        let mut leaned = 0;
+        for m in mods.iter().filter(|m| m.lean != 0.0) {
+            leaned += 1;
+            let r = m.rect;
+            let spots: Vec<(f32, f32)> = (8..(r.h - 8.0) as usize).step_by(5).flat_map(|y| (8..(r.w - 8.0) as usize).step_by(5).map(move |x| (r.x + x as f32, r.y + y as f32))).collect();
+            let shown = |(x, y): (f32, f32)| (b.sheet.x + x, b.sheet.y + y - m.stance.lift().0);
+            // How far apart the two are, on average, had it turned `degrees`.
+            let apart = |degrees: f32| {
+                let turn = module::lean_mat(r, degrees, 1.0);
+                spots.iter().map(|&s| near(&upright, shown(s)).iter().zip(near(&leaning, shown(turn.apply(s.0, s.1)))).map(|(a, b)| (a - b).abs()).sum::<f32>() / 3.0).sum::<f32>() / spots.len() as f32
+            };
+            let (right, others) = (apart(m.lean), [0.0, m.lean / 2.0, m.lean - 4.0_f32.copysign(m.lean), m.lean + 4.0_f32.copysign(m.lean), -m.lean].map(apart));
+            let said = format!("{} {:?} leaning {}: {right:.2} levels apart; at none, half, 4° less, 4° more and the other way {others:.2?}", shot.name(), m.id, m.lean);
+            println!("{said}");
+            assert!(right < 3.0 && others.iter().all(|o| right * 2.0 < *o), "{said}");
+        }
+        assert_eq!(leaned, 2, "{}", shot.name());
+    }
+    set_feel(Motion::Snap, false);
 }
 
 /// A Lively open draws only what its first frame lights (the line's module, and

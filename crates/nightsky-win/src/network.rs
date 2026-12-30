@@ -28,6 +28,17 @@ pub fn now() -> Online {
     if level == NetworkConnectivityLevel::None { none } else { Online { connected, kind } }
 }
 
+/// The Wi-Fi network in use and its signal (0 to 100), as Windows' connections
+/// name it. Native Wifi says nothing while Windows' Location is off.
+pub fn wifi() -> Option<(String, u32)> {
+    let profile = NetworkInformation::GetInternetConnectionProfile().ok()?;
+    if !profile.IsWlanConnectionProfile().unwrap_or(false) {
+        return None;
+    }
+    let bars = profile.GetSignalBars().and_then(|b| b.Value()).unwrap_or(5);
+    Some((profile.ProfileName().ok()?.to_string(), u32::from(bars.min(5)) * 20)).filter(|(name, _)| !name.is_empty())
+}
+
 /// Calls back on Windows' thread whenever the connection changes; stops when dropped.
 pub struct Watch {
     token: i64,

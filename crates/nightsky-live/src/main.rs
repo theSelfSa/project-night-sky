@@ -269,6 +269,11 @@ impl Live {
                 }
             }
             Event::Render(Said::Trouble(t)) => self.out.say("trouble", json!({ "said": t })),
+            Event::Render(Said::Lost) => {
+                // Project Night Sky starts it again, on the card as it is then.
+                self.out.say("trouble", json!({ "said": "the graphics card was reset; starting again" }));
+                std::process::exit(6);
+            }
             Event::Tick => {}
         }
         true

@@ -114,6 +114,12 @@ pub struct Gpu {
 const REST_AFTER: Duration = Duration::from_secs(5);
 
 impl Gpu {
+    /// The device can't draw any more (a driver update or reset).
+    pub fn lost(&self) -> bool {
+        // SAFETY: a plain query on our own device.
+        unsafe { self.device.GetDeviceRemovedReason() }.is_err()
+    }
+
     /// The device on the graphics card, and everything drawn with it.
     pub fn new() -> Result<Self> {
         use windows::Win32::System::WinRT::Direct3D11::CreateDirect3D11DeviceFromDXGIDevice;

@@ -14,7 +14,7 @@ use windows::Devices::Enumeration::DeviceInformation;
 use windows::Devices::Radios::{Radio, RadioKind, RadioState, RadioAccessStatus};
 use windows::UI::Notifications::Management::{UserNotificationListener, UserNotificationListenerAccessStatus};
 use windows::UI::Notifications::{KnownNotificationBindings, NotificationKinds};
-use windows::Win32::Foundation::{ERROR_SUCCESS, HANDLE, HWND, LPARAM, WPARAM};
+use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_SUCCESS, HANDLE, HWND, LPARAM, WPARAM};
 use windows::Win32::NetworkManagement::WiFi::{
     L2_NOTIFICATION_DATA, WLAN_CONNECTION_NOTIFICATION_DATA, WLAN_NOTIFICATION_SOURCE_ACM, WlanReasonCodeToString, WlanRegisterNotification, wlan_notification_acm_connection_attempt_fail,
     wlan_notification_acm_connection_complete, WLAN_AVAILABLE_NETWORK_CONNECTED, WLAN_AVAILABLE_NETWORK_HAS_PROFILE, WLAN_AVAILABLE_NETWORK_LIST, WLAN_CONNECTION_ATTRIBUTES, WLAN_CONNECTION_PARAMETERS, WLAN_INTERFACE_INFO_LIST, WlanCloseHandle,
@@ -82,6 +82,8 @@ pub struct Status {
     /// The network it's on, and how good the signal is, 0 to 100.
     pub network: Option<(String, u32)>,
     pub networks: Vec<Network>,
+    /// Windows won't list them: its Location is off.
+    pub location_off: bool,
     pub bluetooth_on: Option<bool>,
     /// Paired devices: name, connected.
     pub paired: Vec<Paired>,
@@ -98,6 +100,8 @@ pub struct Status {
 enum Ask {
     /// A full look: a panel is opening. `true` scans for networks too.
     Refresh(bool),
+    /// The connection changed, by a cable or outside Project Night Sky.
+    Changed,
     Set(RadioKind, bool),
     Join(String, Option<String>),
     Leave,
@@ -157,6 +161,8 @@ pub struct System {
     status: Arc<Mutex<Status>>,
     /// Its number, for `JOIN_FOR`.
     id: u32,
+    /// Hears the connection change, until this is dropped.
+    _watch: Option<crate::network::Watch>,
 }
 
 /// Dropped, it stops: once no one can ask it anything, its worker ends.
@@ -188,8 +194,12 @@ impl System {
         *JOIN_NEWS.lock().unwrap_or_else(|p| p.into_inner()) = Some(tx.clone());
         let status = Arc::new(Mutex::new(Status::default()));
         let shared = status.clone();
+        let news = tx.clone();
+        let watch = crate::network::watch(move |_| {
+            let _ = news.send(Ask::Changed);
+        });
         let _ = std::thread::Builder::new().name("nightsky-system".into()).spawn(move || worker(rx, shared, hwnd, message));
-        Self { tx, status, id }
+        Self { tx, status, id, _watch: watch }
     }
 
     pub fn status(&self) -> Status {
@@ -295,7 +305,11 @@ impl Wlan {
         // SAFETY: as above.
         unsafe {
             let (mut size, mut data) = (0u32, std::ptr::null_mut());
-            if WlanQueryInterface(self.handle, &self.guid, wlan_intf_opcode_current_connection, None, &mut size, &mut data, None) != ERROR_SUCCESS.0 || data.is_null() {
+            let said = WlanQueryInterface(self.handle, &self.guid, wlan_intf_opcode_current_connection, None, &mut size, &mut data, None);
+            if said == ERROR_ACCESS_DENIED.0 {
+                return crate::network::wifi();
+            }
+            if said != ERROR_SUCCESS.0 || data.is_null() {
                 return None;
             }
             let attributes = &*(data as *const WLAN_CONNECTION_ATTRIBUTES);
@@ -307,8 +321,9 @@ impl Wlan {
         }
     }
 
-    /// What's in range, strongest first, one line a network.
-    fn networks(&self, scan: bool) -> Vec<Network> {
+    /// What's in range, strongest first, one line a network. None when Windows
+    /// won't say, with its Location off.
+    fn networks(&self, scan: bool) -> Option<Vec<Network>> {
         let mut out: Vec<Network> = Vec::new();
         // SAFETY: as above; the list holds `dwNumberOfItems` entries.
         unsafe {
@@ -316,8 +331,12 @@ impl Wlan {
                 let _ = WlanScan(self.handle, &self.guid, None, None, None);
             }
             let mut list: *mut WLAN_AVAILABLE_NETWORK_LIST = std::ptr::null_mut();
-            if WlanGetAvailableNetworkList(self.handle, &self.guid, 0, None, &mut list) != ERROR_SUCCESS.0 || list.is_null() {
-                return out;
+            let said = WlanGetAvailableNetworkList(self.handle, &self.guid, 0, None, &mut list);
+            if said == ERROR_ACCESS_DENIED.0 {
+                return None;
+            }
+            if said != ERROR_SUCCESS.0 || list.is_null() {
+                return Some(out);
             }
             let first = (*list).Network.as_ptr();
             for i in 0..(*list).dwNumberOfItems as usize {
@@ -352,7 +371,7 @@ impl Wlan {
             WlanFreeMemory(list.cast());
         }
         out.sort_by_key(|n| (!n.connected, !n.saved, std::cmp::Reverse(n.quality)));
-        out
+        Some(out)
     }
 
     /// Hears about joins for as long as this handle is open.
@@ -364,7 +383,7 @@ impl Wlan {
     /// Asks Windows to join; whether it worked comes later, on the network list.
     /// Says what to put back if it doesn't work.
     fn connect(&self, ssid: &str, password: Option<&str>) -> Result<Profile, String> {
-        let known = self.networks(false).into_iter().find(|n| n.ssid == ssid);
+        let known = self.networks(false).unwrap_or_default().into_iter().find(|n| n.ssid == ssid);
         // An account sign-in is Windows' own to ask for: its list opens for it.
         if known.as_ref().is_some_and(|n| n.enterprise() && n.profile.is_empty()) {
             crate::shell::open("ms-availablenetworks:");
@@ -644,10 +663,12 @@ fn read(scan: bool) -> Status {
     let wlan = (wifi_on == Some(true)).then(Wlan::open).flatten();
     let bluetooth_on = radio_on(RadioKind::Bluetooth);
     let (battery, battery_left) = battery();
+    let networks = wlan.as_ref().map(|w| w.networks(scan));
     Status {
         wifi_on,
         network: wlan.as_ref().and_then(Wlan::current),
-        networks: wlan.as_ref().map(|w| w.networks(scan)).unwrap_or_default(),
+        location_off: networks == Some(None),
+        networks: networks.flatten().unwrap_or_default(),
         bluetooth_on,
         paired: if bluetooth_on == Some(true) { paired() } else { Vec::new() },
         battery,
@@ -753,6 +774,11 @@ fn worker(rx: Receiver<Ask>, status: Arc<Mutex<Status>>, hwnd: isize, message: u
                 full = Some(false);
             }
             Ok(Ask::Refresh(scan)) => full = Some(scan),
+            // Windows says it several times over: one full look once it's quiet.
+            Ok(Ask::Changed) => {
+                settle = true;
+                continue;
+            }
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
                 if first || settle {
                     full = Some(false);
@@ -828,7 +854,7 @@ mod tests {
     #[ignore = "reads this PC's networks, battery and adapters"]
     fn status_probe() {
         let wlan = Wlan::open();
-        for n in wlan.as_ref().map(|w| w.networks(false)).unwrap_or_default().iter().take(8) {
+        for n in wlan.as_ref().and_then(|w| w.networks(false)).unwrap_or_default().iter().take(8) {
             println!("{:<24} auth {:>2} cipher {:>3} secured {} saved {} connected {} -> {:?}", n.ssid, n.auth, n.cipher, n.secured, n.saved, n.connected, security(n.auth, n.cipher).map(|s| s.0));
         }
         println!("battery {:?}, wired {}", battery(), wired());
@@ -843,7 +869,7 @@ mod tests {
         let wlan = Wlan::open().expect("a Wi-Fi adapter");
         let _ = wlan.networks(true);
         std::thread::sleep(SETTLE);
-        let list = wlan.networks(false);
+        let list = wlan.networks(false).unwrap_or_default();
         let back = list.iter().find(|n| n.connected).expect("a connection to go back to").ssid.clone();
         let found = list.iter().find(|n| n.ssid == target).expect("the network in range");
         assert!(found.profile.is_empty(), "it's saved, so this would overwrite it");
