@@ -29,7 +29,7 @@ const MARK: f64 = 44.0;
 const OWN_HUE: &[&str] = &["accent", "on_accent"];
 /// Marks that show what the signal or the chosen plate does: they go on
 /// matching it where they did.
-const MARKS: &[&str] = &["dock_indicator", "dock_indicator_front", "widget_accent", "wallpaper_glow", "wallpaper_edge"];
+pub(crate) const MARKS: &[&str] = &["dock_indicator", "dock_indicator_front", "widget_accent", "wallpaper_glow", "wallpaper_edge"];
 
 impl Theme {
     /// This theme as it follows `colour`: its accent, or all of it.
@@ -100,13 +100,7 @@ impl Theme {
             self.clear_blocks();
             let Some(bad) = readability(&self).into_iter().find(|r| !r.passes()) else { break };
             let field = bad.token.replace('-', "_");
-            if field.ends_with("opacity") || field.ends_with("strength") {
-                let now = self.values().into_iter().find(|(k, _)| k == bad.token).and_then(|(_, v)| v.parse::<f32>().ok()).unwrap_or(1.0);
-                if now >= 1.0 {
-                    break;
-                }
-                let _ = self.set(&field, &(now + 0.05).min(1.0).to_string());
-            } else if field == "slot_palette" {
+            if field == "slot_palette" {
                 let moved = mix(bad.text, readable_on(bad.on), 0.16);
                 self.slot_palette.iter_mut().filter(|c| **c == bad.text).for_each(|c| *c = moved);
             } else if contrast(readable_on(bad.on), bad.on) < bad.least && matches!(field.as_str(), "on_accent" | "on_cool") {

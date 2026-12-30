@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use nightsky_engine::vibe_config::{LightDark, OwnLook};
+use nightsky_engine::vibe_config::{Glass, LightDark, OwnLook};
 use nightsky_engine::{Appearance, Config};
 use nightsky_theme::look::{Look, Source};
 use nightsky_theme::{AccentSource, Mode, Pack, Theme, hex, parse_hex, read_pack, store, valid_id};
@@ -172,6 +172,8 @@ struct Now<'a> {
     told: &'a Value,
     windows: Mode,
     accent: Option<u32>,
+    /// Windows lets anything be see-through now.
+    clear: bool,
 }
 
 impl Now<'_> {
@@ -187,7 +189,7 @@ impl Now<'_> {
     /// A look, or a part's own, as the background app draws it.
     fn theme(&self, look: &Appearance) -> Theme {
         let mode = mode_of(look, self.told, self.windows);
-        let asked = Look { theme: look.drawn(), layers: &look.layers, source: Source::read(look.colour.as_deref().unwrap_or_default()), all: look.colour_all, turn: look.turns() };
+        let asked = Look { theme: look.drawn(), layers: &look.layers, source: Source::read(look.colour.as_deref().unwrap_or_default()), all: look.colour_all, turn: look.turns(), glass: if self.clear { look.see() } else { Some(0.0) } };
         let (theme, _) = nightsky_theme::look::draw(asked, self.mine, mode, |source| self.colour(source));
         match look.font() {
             Some(font) => theme.lettered(font),
@@ -226,8 +228,8 @@ impl Now<'_> {
 /// A look's values, each part's own, and what a part would keep of it.
 fn drawn(look: &Appearance) -> Value {
     let (mine, told) = (crate::themes::mine(), told());
-    let now = Now { mine: &mine, told: &told, windows: crate::themes::windows_mode(), accent: nightsky_win::system::accent_colour() };
-    json!({ "values": now.values(look), "own": now.own(look), "keep": now.kept(look) })
+    let now = Now { mine: &mine, told: &told, windows: crate::themes::windows_mode(), accent: nightsky_win::system::accent_colour(), clear: nightsky_win::system::see_through() };
+    json!({ "values": now.values(look), "own": now.own(look), "keep": now.kept(look), "solid": !now.clear })
 }
 
 /// `[appearance]` for the window: the settings, what they come to, and how
@@ -305,9 +307,9 @@ pub fn unpack(text: &str, themes: &Path) -> Result<(String, Value), String> {
     // Every key is said, so nothing of the look before is left mixed in.
     let mut look: Map<String, Value> = KEYS[..SHARED].iter().map(|k| (k.to_string(), Value::Null)).collect();
     look.insert("theme".into(), json!(word(&from.get("theme").cloned().unwrap_or_default()).and_then(have).ok_or("That vibe's theme isn't here")?));
-    for key in ["glass", "colour_all"] {
-        look.insert(key.into(), json!(from.get(key).and_then(Value::as_bool) == Some(true)));
-    }
+    look.insert("colour_all".into(), json!(from.get("colour_all").and_then(Value::as_bool) == Some(true)));
+    // Only what it means is taken: a word or an amount, never as it was written.
+    look.insert("glass".into(), json!(from.get("glass").and_then(|v| serde_json::from_value::<Glass>(v.clone()).ok()).unwrap_or_default()));
     if let Some(colour) = from.get("colour").and_then(word).filter(|c| Source::read(c) != Source::Theme) {
         look.insert("colour".into(), json!(colour));
     }
@@ -411,7 +413,7 @@ mod tests {
     fn this_window_draws_what_the_desktop_does() {
         let of = |text: &str, told: Value| {
             let look = Config::parse(text).unwrap().look();
-            Now { mine: &[], told: &told, windows: Mode::Dark, accent: Some(0x2F6FD8) }.values(&look)
+            Now { mine: &[], told: &told, windows: Mode::Dark, accent: Some(0x2F6FD8), clear: true }.values(&look)
         };
         let base = of("", json!({}));
         assert_eq!(base, nightsky_theme::by_id("graphite").values().into_iter().collect());
@@ -436,7 +438,7 @@ mod tests {
         ] {
             let mut d = doc(text);
             let look = Config::parse(text).unwrap().look();
-            let was = Now { mine: &mine, told: &told, windows: Mode::Dark, accent: Some(0x2F6FD8) };
+            let was = Now { mine: &mine, told: &told, windows: Mode::Dark, accent: Some(0x2F6FD8), clear: true };
             let before = was.values(&look);
             change(&mut d, &json!({ "parts": { "menu": was.kept(&look) } })).unwrap();
             change(&mut d, &json!({ "theme": "phosphor", "colour": "wallpaper", "colour_all": true, "layers": null, "glass": null, "font": null, "mode": "wallpaper" })).unwrap();
@@ -444,7 +446,7 @@ mod tests {
             assert!(c.ignored.is_empty(), "{:?}", c.ignored);
             // Another wallpaper, another accent, and light where it was dark.
             let told = json!({ "wallpaper": "#C03A2B", "wallpaper_dark": false });
-            let now = Now { mine: &mine, told: &told, windows: Mode::Light, accent: Some(0xE0A000) };
+            let now = Now { mine: &mine, told: &told, windows: Mode::Light, accent: Some(0xE0A000), clear: true };
             assert_eq!(now.own(&c.look())["menu"], before, "{text}");
             assert_ne!(now.values(&c.look()), before);
             // With the rest again, nothing of it is left in the file.
@@ -469,8 +471,8 @@ mod tests {
         let c = Config::parse(&there.to_string()).unwrap();
         assert!(c.ignored.is_empty());
         assert_eq!((c.theme_id(), c.appearance.colour.as_deref(), c.appearance.switcher.as_deref(), c.sounds.pack.as_str()), ("mine", Some("#3E8E41"), Some("rail"), "wood"));
-        assert_eq!((c.appearance.mode.as_deref(), c.appearance.glass, c.appearance.layers.len()), (Some("light"), false, 1));
-        let drawn = |dir: &Path, look: &Appearance| Now { mine: &store::packs(dir), told: &json!({}), windows: Mode::Dark, accent: None }.values(look);
+        assert_eq!((c.appearance.mode.as_deref(), c.appearance.see(), c.appearance.layers.len()), (Some("light"), None, 1));
+        let drawn = |dir: &Path, look: &Appearance| Now { mine: &store::packs(dir), told: &json!({}), windows: Mode::Dark, accent: None, clear: true }.values(look);
         let look = Appearance { mode: None, ..c.look() };
         let was = Appearance { mode: None, ..Config::parse(&d.to_string()).unwrap().look() };
         assert_eq!(drawn(&b.themes(), &look), drawn(&a.themes(), &was));
@@ -498,6 +500,6 @@ mod tests {
         assert_eq!(std::fs::read_dir(t.themes()).unwrap().count(), 0, "nothing of a bad one stays");
         let sly = r#"{"nightsky_vibe":1,"look":{"theme":"washi","run":"calc.exe","colour":"red; x","layers":{"motion":"nowhere","evil":"washi"},"start":"C:\\x.exe","pointers":false},"sounds":"C:\\a.wav","mods":["x"]}"#;
         let (_, look) = unpack(sly, &t.themes()).unwrap();
-        assert_eq!(look, json!({ "theme": "washi", "glass": false, "colour": null, "colour_all": false, "layers": {}, "switcher": null, "start": null, "menu": null, "sounds": null }));
+        assert_eq!(look, json!({ "theme": "washi", "glass": null, "colour": null, "colour_all": false, "layers": {}, "switcher": null, "start": null, "menu": null, "sounds": null }));
     }
 }

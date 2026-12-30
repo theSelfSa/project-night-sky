@@ -391,7 +391,7 @@ pub(crate) fn start_picture_in(shot: &StartShot, style: &dyn super::start::style
     use super::start::place::{Rect, sheet_box};
     let mode = if shot.light { nightsky_theme::Mode::Light } else { nightsky_theme::Mode::Dark };
     // The theme in the shot's style, whichever style the theme brings.
-    let mut theme = nightsky_theme::resolve_for(&shot.theme, &[], mode).0;
+    let mut theme = nightsky_theme::resolve_for(&shot.theme, &[], mode).0.glazed(None);
     theme.start_style = shot.style;
     let theme = Arc::new(theme);
     let (_, w, h, scale) = START_SCREENS[shot.screen];

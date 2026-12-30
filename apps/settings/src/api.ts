@@ -59,14 +59,16 @@ export type Controls = {
   wheel: { previous: string[]; next: string[]; pick: string[]; back: string[] }
 }
 
-/** What makes the look; a null takes a choice back. */
+/** How much of what's behind shows through: unset, the theme's own. `true` is the old switch only Graphite had. */
+export type Glass = 'solid' | 'frosted' | 'clear' | number | true | null
+
 /** A part's own look; unset is the theme's, and light or dark with everything else. */
 export type OwnLook = {
   theme: string
   colour?: string | null
   colour_all?: boolean
   layers?: Record<string, string>
-  glass?: boolean
+  glass?: Glass
   mode?: string | null
   font?: string | null
 }
@@ -78,11 +80,14 @@ type Drawn = {
   own?: Record<string, Record<string, string>>
   /** The look as it is now, for a part to keep. */
   keep?: OwnLook
+  /** Windows lets nothing be see-through now. */
+  solid?: boolean
 }
 
+/** What makes the look; a null takes a choice back. */
 export type LookPatch = {
   theme?: string | null
-  glass?: boolean | null
+  glass?: Glass
   /** "wallpaper", "cover", "windows" or a colour; unset, the theme's own. */
   colour?: string | null
   colour_all?: boolean | null
@@ -106,7 +111,7 @@ export type Appearance = Drawn & {
   light_from?: string | null
   dark_from?: string | null
   mode_windows?: boolean
-  glass?: boolean
+  glass?: Glass
   colour?: string | null
   colour_all?: boolean
   layers?: Record<string, string>
@@ -164,8 +169,6 @@ export type Model = {
   panels?: Record<string, Aim>
   /** `[switcher]`: Project Night Sky's Alt+Tab, every key with its default when unset. */
   switcher?: SwitcherModel
-  /** `[glass]`: see-through windows for other apps, every key with its default when unset. */
-  glass?: GlassModel
   /** `[wallpaper]`: how wallpapers change, every key with its default when unset. */
   wallpaper?: WallpaperModel
   /** `[[wallpaper_sets]]`: named groups of wallpapers, and how each rotates. */
@@ -258,20 +261,6 @@ export type SwitcherModel = {
   background: 'style' | 'blur' | 'dim' | 'none'
   mouse: boolean
   close: boolean
-}
-/** One Glass rule: what it leaves out comes from the default rule. */
-export type GlassRule = { on?: boolean; backdrop?: string; dark?: string; corners?: string; border?: string; title?: string; extend?: boolean; inside?: boolean }
-/** `[glass]`. */
-export type GlassModel = { on: boolean; default: GlassRule; apps: Record<string, GlassRule>; skip: string[]; kill_key: string }
-/** What Glass is doing, from `nightsky status`. */
-export type GlassStatus = {
-  on: boolean
-  active: boolean
-  held_by: string[]
-  windows: number
-  apps: { app: string; rule: string; windows: number; inside: { state: string; why?: string } | null; restored_as_default: string[] }[]
-  inside: { wanted: boolean; held: string | null; dll: { error?: string } | null; kill_key: { keys?: string; error?: string } | null; turned_off: string[] }
-  errors: string[]
 }
 /** When the dock slides away, what its clicks do, its size, and how its icons swell and hop. */
 export type DockModel = {
@@ -421,8 +410,6 @@ export type Status = {
   /** Project Night Sky's Alt+Tab: whether Windhawk's Flip 3D mod is on, and so Project Night Sky leaves its keys to it. */
   win_key?: { on: boolean; screen_reader?: boolean } | null
   switcher?: { on: boolean; windhawk: boolean; held_off: boolean; win_tab: boolean; sticky: boolean } | null
-  /** Glass on other apps' windows. */
-  glass?: GlassStatus | null
   /** The desktop widgets. */
   desk?: DeskStatus | null
   /** The look: being tried, plain, who else switches Windows, and how each app took its colours. */
@@ -443,6 +430,7 @@ export type Typing = { key?: string; layout: string; text: string }
 
 export const api = {
   startDaemon: () => invoke<void>('start_daemon'),
+  closeDaemon: () => invoke<void>('close_daemon'),
   obsPasswordSaved: () => invoke<boolean>('obs_password_saved'),
   setObsPassword: (password: string) => invoke<Model>('set_obs_password', { password }),
   keysState: () => invoke<string>('keys_state'),

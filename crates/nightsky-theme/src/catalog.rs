@@ -2,16 +2,13 @@
 //! neither it nor anything it extends says otherwise; `"@name"` follows another
 //! token, which is how new surfaces inherit from what themes already define.
 
-/// Glass is this much of frost's tint.
-pub const GLASS: f32 = 0.6;
-
 /// What a surface is made of.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[derive(Default)]
 pub enum Material {
-    /// The screen shows through, blurred, under a light tint.
+    /// The screen shows through, blurred: as clear glass.
     Glass,
-    /// Blurred under a deeper tint: the most readable that still shows the screen.
+    /// The same as frosted glass: `see-through` says how much shows.
     #[default]
     Frost,
     /// No blur: the tint alone, opaque.
@@ -477,6 +474,11 @@ macro_rules! catalog {
             pub accent_from: Option<crate::pack::AccentSource>,
             /// Every colour follows it, not only the accent (`palette.rs`).
             pub accent_all: bool,
+            /// What glass does to what's behind it; none: all of it is solid
+            /// (`glass.rs`).
+            pub glass: Option<crate::glass::Pane>,
+            /// The signal before glass had it lighter, if it did: [`Theme::stamp`].
+            pub own_signal: Option<u32>,
             $($(pub $field: rust_type!($kind),)*)*
         }
 
@@ -510,6 +512,8 @@ macro_rules! catalog {
                     name: String::new(),
                     accent_from: None,
                     accent_all: false,
+                    glass: None,
+                    own_signal: None,
                     $($($field: Default::default(),)*)*
                 }
             }
@@ -778,15 +782,16 @@ catalog! {
         wheel_material: Material = "@material", "The wheel's disc";
         island_material: Material = "@material", "The island";
         panel_material: Material = "@material", "Panels, and tools that float over your work";
+        see_through: Number = "0.55", "How much of what's behind shows through, 0 to 1";
         frost: Color = "#0E0911", "The tint over the blurred screen";
-        frost_strength: Number = "0.5", "How strong that tint is, 0 to 1";
+        frost_strength: Number = "0.5", "How strong that tint is where nothing shows through, 0 to 1";
     }
     "Armour" {
         plate_shade: Color = "#110A11", "Plates in shadow";
         plate_lit: Color = "#4A3748", "The tone laid over plates where light falls";
         plate_lit_mix: Number = "0.5", "How strong that tone is, 0 to 1";
         plate_ink: Color = "@ink", "Text and icons on plates";
-        plate_opacity: Number = "0.82", "How solid plates are, 0 to 1";
+        plate_opacity: Number = "0.82", "How solid plates are where nothing shows through, 0 to 1";
         hot_shade: Color = "#4A0D18", "The chosen plate in shadow";
         hot_lit: Color = "#8E1A2C", "The chosen plate in light";
         hot_ink: Color = "#FFFFFF", "Text and icons on the chosen plate";
@@ -799,13 +804,13 @@ catalog! {
         machine: Color = "#0C080D", "The bearing ring and dark machinery";
         bolt: Color = "#3A2B38", "Bolts and rivets";
         screen: Color = "#09060B", "Screens that show text";
-        screen_opacity: Number = "0.86", "How solid screens are, 0 to 1";
+        screen_opacity: Number = "0.86", "How solid screens are where nothing shows through, 0 to 1";
         blade_shade: Color = "#1D141C", "Shutter blades, one tone";
         blade_lit: Color = "#2A1E28", "Shutter blades, the other";
     }
     "Panels" {
         panel: Color = "#050307", "Panels and floating tools";
-        panel_opacity: Number = "0.72", "How solid they are, 0 to 1";
+        panel_opacity: Number = "0.72", "How solid they are where nothing shows through, 0 to 1";
         panel_edge: Color = "@ink", "Their hairline rim";
     }
     "Island" {
@@ -813,7 +818,7 @@ catalog! {
         island_doors: Flag = "true", "Doors that open on bigger changes";
         island_top: Color = "#120C16", "No longer used, kept so older themes read";
         island_bottom: Color = "#050307", "The island's tint at the bottom";
-        island_strength: Number = "0.56", "How strong that tint is over the blur, 0 to 1";
+        island_strength: Number = "0.56", "No longer used, kept so older themes read";
         island_rim: Color = "#FFFFFF", "The light along its edge";
         island_sheen: Number = "0.1", "The light across its top, 0 to 1";
         island_solid: Color = "@panel", "The island where nothing shows through";
@@ -821,7 +826,7 @@ catalog! {
     "Dock" {
         dock_form: Form = "@island_form", "The dock's body: clamp, shutter, elbow or vee";
         dock_material: Material = "@island_material", "What the dock is made of: glass, frost, solid or amoled";
-        dock_strength: Number = "@island_strength", "How strong the dock's tint is over the blur, 0 to 1";
+        dock_strength: Number = "@island_strength", "No longer used, kept so older themes read";
         dock_solid: Color = "@island_solid", "The dock where nothing shows through";
         dock_border: Color = "@outline", "The line round the dock and the parts on it";
         dock_border_width: Number = "@outline_width", "How thick that line is";

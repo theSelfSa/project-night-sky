@@ -9,7 +9,7 @@ import { whileInFront } from '../front'
 import { go } from '../go'
 import { changeWords, pageName, whenWords } from '../history'
 import { PAGES, nameOf, setting, settingsOn, valueWords } from '../list'
-import { lookForProblems, problems } from '../problems'
+import { lookForProblems, problems, startNightSky } from '../problems'
 import { change, changes, get, hasDial, isChanged, keysOf, goingBack, model, putAllBack, putBack, refreshStatus, status, takeModel, tell, undoNamed, usual } from '../store'
 import { setWelcoming } from '../welcome'
 
@@ -158,6 +158,31 @@ export const Pause = () => (
   <button class="btn" disabled={!status()} onClick={async () => { await tell({ op: status()?.paused ? 'resume' : 'pause' }, status()?.paused ? 'Resumed' : 'Paused'); setTimeout(refreshStatus, 300) }}>{status()?.paused ? 'Resume' : 'Pause'}</button>
 )
 
+/** Everything closes and Windows' own desktop is back; the same button starts it again. */
+export function Close() {
+  const [busy, setBusy] = createSignal(false)
+  const close = async () => {
+    const lock = get('lock.on') ? ' Its lock screen stays: that has a switch of its own.' : ''
+    if (!(await ask({ title: 'Close Project Night Sky?', body: `Windows' own taskbar, Start, Alt+Tab and right-click menu come back now. Your settings stay as they are.${status()?.autostart ? ' It starts again when you next sign in, unless you turn off Start with Windows.' : ''}${lock}`, yes: 'Close it', no: 'Keep it on' }))) return
+    setBusy(true)
+    try {
+      await api.closeDaemon()
+      say("Closed. Windows' own desktop is back")
+    } catch (e) {
+      say(String(e), true)
+    }
+    await refreshStatus()
+    setBusy(false)
+  }
+  return (
+    <Show when={status()} fallback={<button class="btn" onClick={() => void startNightSky()}>Start it</button>}>
+      <button class="btn" disabled={busy()} onClick={() => void close()}>{busy() ? 'Closing…' : 'Close it'}</button>
+    </Show>
+  )
+}
+
+export const Remove = () => <button class="btn quiet" onClick={() => void api.open('ms-settings:appsfeatures')}>Windows' list of apps</button>
+
 export function Version() {
   const check = async () => {
     let version: string | null
@@ -286,7 +311,7 @@ export function StartOver() {
 
 /** Settings in your file that no row shows. */
 export function OnlyInFile() {
-  const ELSEWHERE = /^(controls|contexts|wheels|app|apps|mods|wallpaper_sets|launch|glass\.apps|config_version|version)(\.|$)/
+  const ELSEWHERE = /^(controls|contexts|wheels|app|apps|mods|wallpaper_sets|launch|config_version|version)(\.|$)/
   const extra = () => (model().mine ?? []).filter((k) => !ELSEWHERE.test(k) && !setting(k) && !setting(k.slice(0, k.lastIndexOf('.'))))
   return (
     <>

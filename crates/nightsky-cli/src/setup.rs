@@ -62,23 +62,27 @@ pub fn remove() -> ExitCode {
 }
 
 /// Brings back the taskbar, the pointers and other apps' windows as a Project Night
-/// Sky that was forced to stop left them, as its guards would have. A running one
+/// Sky that was forced to stop left them, as its guard would have. A running one
 /// has them that way on purpose.
 pub fn restore() -> ExitCode {
     if nightsky_ipc::Client::connect("cli").is_ok() {
         return outcome(Err("Project Night Sky is running, and it puts the taskbar back when it stops".into()));
     }
-    if let Ok(app) = background_app() {
-        let _ = Command::new(app).arg("--put-back").status();
-    }
-    match nightsky_win::dock::taskbar_original() {
-        Some(autohid) if !nightsky_win::dock::put_taskbar_back(autohid) => outcome(Err("Windows' taskbar isn't up yet: try again once it is".into())),
-        Some(_) => ExitCode::SUCCESS,
-        None => {
-            nightsky_win::dock::show_taskbars();
-            ExitCode::SUCCESS
-        }
-    }
+    back_to_windows("--put-back")
+}
+
+/// Closes Project Night Sky, however stuck it is, and gives Windows its own
+/// desktop back.
+pub fn close() -> ExitCode {
+    back_to_windows("--close")
+}
+
+fn back_to_windows(how: &str) -> ExitCode {
+    outcome(background_app().and_then(|app| match Command::new(app).arg(how).status() {
+        Ok(done) if done.success() => Ok(()),
+        Ok(_) => Err("Windows' taskbar isn't up yet: try again once it is".into()),
+        Err(e) => Err(e.to_string()),
+    }))
 }
 
 /// Through the task when there is one, so it belongs to nothing that's running

@@ -29,7 +29,6 @@ nightsky-theme.workspace = true
 nightsky-win = { path = "../nightsky-win" }
 nightsky-lock.workspace = true
 nightsky-lockart.workspace = true
-nightsky-glass.workspace = true
 nightsky-widgets.workspace = true
 windows-core = "0.62"
 windows-numerics = "0.3"

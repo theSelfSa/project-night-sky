@@ -53,7 +53,7 @@ pub struct Known {
 pub const KNOWN: [Known; 14] = [
     Known { id: "windows-animations", also: &[], name: "Windows Animations", builtins: &["nightsky-window-motion"], leaves: "minimize, close, maximize and snap, open and switch effects" },
     Known { id: "slick-window-arrangement", also: &[], name: "Slick Window Arrangement", builtins: &["nightsky-arrangement"], leaves: "snapping and the glide" },
-    Known { id: "translucent-windows", also: &[], name: "Translucent Windows", builtins: &["nightsky-glass"], leaves: "Glass" },
+    Known { id: "translucent-windows", also: &[], name: "Translucent Windows", builtins: &[], leaves: "other apps' windows, which Project Night Sky never changes" },
     Known { id: "windows-11-notification-center-styler", also: &[], name: "Windows 11 Notification Center Styler", builtins: &["nightsky-panels"], leaves: "Win+A and Win+N, so Windows' styled panels open" },
     Known { id: "windows-11-start-menu-styler", also: &[], name: "Windows 11 Start Menu Styler", builtins: &["nightsky-start", "nightsky-win-key"], leaves: "the Win key and the dock's Start, so Windows' styled Start opens" },
     Known { id: "windows-11-taskbar-styler", also: &[], name: "Windows 11 Taskbar Styler", builtins: &["nightsky-dock"], leaves: "the taskbar: the dock steps aside for Windows' styled one" },
@@ -96,7 +96,7 @@ pub fn held(on: &[&str]) -> BTreeMap<&'static str, Vec<String>> {
 /// The built-in features whose hold-off is made in the settings the daemon
 /// runs on (the file is never written): the dock off, Win+A and Win+N left to
 /// Windows, the Win key and the dock's Start opening Windows' Start. The
-/// others hold off where they run (window motion, snapping, Glass, Alt+Tab
+/// others hold off where they run (window motion, snapping, Alt+Tab
 /// and the island each watch Windhawk themselves).
 pub const HELD_IN_SETTINGS: [&str; 4] = ["nightsky-dock", "nightsky-panels", "nightsky-start", "nightsky-win-key"];
 
@@ -264,15 +264,6 @@ impl Rows<'_> {
         }
     }
 
-    /// Marks settings as seen without reading them.
-    fn seen(&mut self, keys: &[&str]) -> bool {
-        let mut any = false;
-        for key in keys {
-            any |= self.raw(key).is_some();
-        }
-        any
-    }
-
     fn to(&mut self, from: &[&str], was: impl Into<String>, path: &[&str], value: impl Into<Value>, label: &str, why: &str) {
         self.out.push(Row {
             id: String::new(),
@@ -437,105 +428,10 @@ fn capital(s: &str) -> String {
     c.next().map_or(String::new(), |f| f.to_uppercase().chain(c).collect())
 }
 
-/// Windhawk's background types as Project Night Sky's backdrops.
-fn backdrop(kind: &str) -> Option<(&'static str, &'static str)> {
-    Some(match kind {
-        "acrylicblur" => ("acrylic", "Blur (AccentBlurBehind)"),
-        "acrylicsystem" => ("acrylic", "Acrylic"),
-        "mica" => ("mica", "Mica"),
-        "mica_tabbed" => ("tabbed", "Mica Alt"),
-        "none" | "" => ("leave", "Default"),
-        _ => return None,
-    })
-}
-
-/// The settings of older versions of translucent-windows that 1.8 no longer reads.
-const TRANSLUCENT_OLD: [&str; 18] = [
-    "type",
-    "AccentBlurBehind",
-    "ImmersiveDarkTitle",
-    "ExtendFrame",
-    "CornerOption",
-    "RainbowSpeed",
-    "TitlebarColor.ColorTitlebar",
-    "TitlebarColor.RainbowTitlebar",
-    "TitlebarColor.titlerbarstyles_active",
-    "TitlebarColor.titlerbarstyles_inactive",
-    "TitlebarTextColor.ColorTitlebarText",
-    "TitlebarTextColor.RainbowTextColor",
-    "TitlebarTextColor.titlerbarcolorstyles_active",
-    "TitlebarTextColor.titlerbarcolorstyles_inactive",
-    "BorderColor.ColorBorder",
-    "BorderColor.RainbowBorder",
-    "BorderColor.borderstyles_active",
-    "BorderColor.borderstyles_inactive",
-];
-
 fn translucent(r: &mut Rows) {
-    const OLD: &str = "Left over from an older version of the mod: the one installed no longer reads it";
-    // The mod reached every window, so Glass and its rule for every other window go on.
-    r.to(&[], "the mod", &["glass", "on"], true, "Glass › Glass", "Glass was off unless you turned it on");
-    r.to(&[], "every window", &["glass", "default", "on"], true, "Glass › Every other window", "The mod reached every window; Project Night Sky's rule for every other window does the same");
-    if let Some(kind) = r.text("BackgroundEffects.type") {
-        match backdrop(&kind) {
-            Some((to, words)) => r.to(&["BackgroundEffects.type"], words, &["glass", "default", "backdrop"], to, "Glass › Backdrop", ""),
-            None => r.none(&["BackgroundEffects.type"], &kind, "Project Night Sky has no such backdrop, so acrylic stays"),
-        }
-    }
-    r.skip("BackgroundEffects.AccentBlurBehind", "Project Night Sky's backdrops take Windows' own tint; a colour blend over the blur has no setting yet");
-    r.skip("RenderingMod.ThemeBackground", "Project Night Sky's inside layer goes only into apps you pick, never every app: turn it on for an app on the Glass page");
-    r.skip("RenderingMod.SysColors", "Project Night Sky never changes the system colours for every app; the inside layer makes an app you pick dark on its own");
-    r.skip("RenderingMod.AccentColorControls", "No equivalent: Project Night Sky leaves an app's controls their own colours");
-    r.skip("FlyoutsEffects", "No equivalent: Project Night Sky leaves menus and tooltips as Windows draws them");
-    // Each app's rule.
-    for n in 0.. {
-        let target_key = format!("RuledPrograms[{n}].target");
-        let Some(target) = r.text(&target_key) else { break };
-        let key = |rest: &str| format!("RuledPrograms[{n}].{rest}");
-        let (kind_key, tint_key, back_key, accent_key) = (key("BackgroundEffects.type"), key("BackgroundEffects.AccentBlurBehind"), key("RenderingMod.ThemeBackground"), key("RenderingMod.AccentColorControls"));
-        if target.is_empty() {
-            r.seen(&[&kind_key, &tint_key, &back_key, &accent_key]);
-            continue;
-        }
-        if target.contains('\\') && !target.to_ascii_lowercase().ends_with(".exe") {
-            let rule: Vec<String> = r.found.settings.keys().filter(|k| k.starts_with(&format!("RuledPrograms[{n}]."))).cloned().collect();
-            r.seen(&rule.iter().map(String::as_str).collect::<Vec<_>>());
-            r.none(&rule.iter().map(String::as_str).collect::<Vec<_>>(), &target, "Project Night Sky's rules are per app, not per folder: add each app of that folder on the Glass page");
-            continue;
-        }
-        // As the mod reads it: no type is Default, and the inside off unless set.
-        let kind = r.text(&kind_key).unwrap_or_default();
-        let inside = r.flag(&back_key).unwrap_or(false);
-        let label = format!("Glass › {target}");
-        let app = target.as_str();
-        match backdrop(&kind) {
-            Some(("leave", _)) if !inside => {
-                r.seen(&[&kind_key, &back_key]);
-                r.to(&[&target_key, &kind_key, &back_key], "no effect", &["glass", "apps", app, "on"], false, &label, "The mod's rule left this app alone: Project Night Sky's rule leaves it alone too");
-            }
-            Some((to, words)) => {
-                r.to(&[&target_key, &kind_key], words, &["glass", "apps", app, "backdrop"], to, &label, "");
-                if inside {
-                    r.to(&[&back_key], "theme rendering on", &["glass", "apps", app, "inside"], true, &label, "The inside layer goes into this app only, under Project Night Sky's safety rules");
-                }
-            }
-            None => r.none(&[&target_key, &kind_key], &kind, "Project Night Sky has no such backdrop"),
-        }
-        r.skip(&tint_key, "No equivalent: Project Night Sky's backdrops take Windows' own tint");
-        r.skip(&accent_key, "No equivalent: Project Night Sky leaves an app's controls their own colours");
-        // What older versions kept on a rule.
-        let old: Vec<String> = r.found.settings.keys().filter(|k| k.starts_with(&format!("RuledPrograms[{n}]."))).filter(|k| !r.used.contains(*k)).cloned().collect();
-        for k in old {
-            r.skip(&k, OLD);
-        }
-    }
-    for k in TRANSLUCENT_OLD {
-        r.skip(k, OLD);
-    }
-    // The other list entries the mod kept for an empty rule.
-    let leftover: Vec<String> = r.found.settings.keys().filter(|k| k.starts_with("RuledPrograms[") && !r.used.contains(*k)).cloned().collect();
-    for k in leftover {
-        r.skip(&k, OLD);
+    let keys: Vec<String> = r.found.settings.keys().cloned().collect();
+    for key in keys {
+        r.skip(&key, "Not taken over: Project Night Sky leaves other apps' windows as they are, so keep this mod for them");
     }
 }
 
@@ -939,7 +835,6 @@ fn now_value(c: &Config, path: &[String]) -> Option<Value> {
         "switcher" => Value::try_from(&c.switcher).ok()?,
         "start" => Value::try_from(&c.start).ok()?,
         "panels" => Value::try_from(&c.panels).ok()?,
-        "glass" => Value::try_from(&c.glass).ok()?,
         "appearance" if rest.len() == 1 && rest[0] == "switcher" => return Some(Value::String(c.appearance.switcher.clone().unwrap_or_default())),
         "island" if rest.len() == 1 => return island_value(&c.island, &rest[0]),
         _ => return None,

@@ -99,7 +99,7 @@ pub(crate) fn body(g: &Gfx, b: &SheetBox) {
     let Some(shape) = g.polygon(&points) else { return };
     g.fill(&shape, tk.plate_shade, solid(tk.plate_opacity));
     if let Some(lit) = g.polygon(&lit_part(&points)) {
-        g.fill(&lit, tk.plate_lit, tk.plate_lit_mix);
+        g.fill(&lit, tk.plate_lit, tk.plate_light());
     }
     if b.form == Form::Elbow {
         // A coloured column down the left joined to a bar of blocks along the top.

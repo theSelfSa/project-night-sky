@@ -77,7 +77,7 @@ impl Theme {
         t.signal = signal;
         t.accent = signal;
         t.on_accent = readable_on(signal);
-        t
+        t.worded()
     }
 }
 

@@ -1,13 +1,15 @@
 // The top of Themes: your desktop as it looks now, what to change (everything
 // or one part), and its colours, light and font. The themes come under it.
 import { For, Show, createMemo, onCleanup, onMount, type JSX } from 'solid-js'
+import { Slider } from '../components/fields'
 import { Seg, Select, TextBox, Toggle, follows } from '../components/ui'
+import { api } from '../api'
 import { go } from '../go'
 import { lookOf } from '../look'
-import { coloured, lookWords, picked, type Worn } from '../lookrules'
+import { CLEAR, FROSTED, coloured, glassAt, glassOf, lookWords, picked, seen, type Worn } from '../lookrules'
 import { styleCalled } from '../menu'
 import { START_STYLES, styleName } from '../model'
-import { PARTS, changeLook, colourFrom, isLight, nameOfTheme, ownOf, owners, ownersSay, partCalled, sameForAll, scope, setOwn, setScope, valuesOf, wornBy, type PartId } from '../own'
+import { PARTS, changeLook, colourFrom, isLight, nameOfTheme, ownOf, owners, ownersSay, partCalled, sameForAll, scope, setHolding, setOwn, setScope, valuesOf, wornBy, type PartId } from '../own'
 import { FontFor } from '../parts/own'
 import { themes } from '../parts/themes'
 import { change, get, model } from '../store'
@@ -46,7 +48,7 @@ function Now() {
   const words = () => lookWords(wornBy(of()), nameOfTheme(wornBy(of()).theme || 'graphite'))
   const said = () => (!part() ? `${words()}. ${ownersSay() || 'Every part follows it'}.` : own() ? `${words()}. Stays like this when the rest changes.` : 'Looks like everything else. Change anything here and it gets a look of its own.')
   return (
-    <Line id={(wornBy(of()).theme || 'graphite') === 'graphite' ? '' : 'appearance.glass'} name={part()?.name ?? 'Everything'} help={said()}>
+    <Line name={part()?.name ?? 'Everything'} help={said()}>
       <Show when={!part()}><Show when={owners().length}><button class="btn" onClick={() => void sameForAll()}>Make everything the same</button></Show></Show>
       <Show when={part()}>{(p) => <button class="btn" onClick={() => void setOwn(p().id, !own())}>{own() ? 'Follow everything else' : 'Keep it as it is now'}</button>}</Show>
     </Line>
@@ -83,6 +85,26 @@ function Light() {
         <Line id="appearance.mode_windows" name="Windows changes too" help="Windows and its apps go light and dark as well."><Toggle label="Windows changes too" on={!!get('appearance.mode_windows')} onChange={(on) => void change('appearance.mode_windows', on)} /></Line>
       </Show>
     </>
+  )
+}
+
+const GLASS = [{ value: 'theme', label: "The theme's" }, { value: 'solid', label: 'Solid' }, { value: 'frosted', label: 'Frosted' }, { value: 'clear', label: 'Clear' }]
+
+/** Solid, frosted or clear, and anything between them. */
+function Glass() {
+  const chosen = () => seen(wornBy(scope()))
+  const now = () => chosen() ?? (look().solid ? 0 : Number(valuesOf(scope())['see-through']) || 0)
+  const percent = () => Math.round(now() * 100)
+  const set = (to: Worn['glass'], words: string) => changeLook(scope(), { glass: to }, `Glass: ${words}`)
+  const pick = (v: string) => (v === 'theme' ? set(null, "the theme's") : now() !== { solid: 0, frosted: FROSTED, clear: CLEAR }[v] || chosen() === null ? set(v as Worn['glass'], v) : undefined)
+  return (
+    <Line id="appearance.glass" name="Glass" help={look().solid ? 'Windows has see-through effects off, or battery saver is on, so everything is solid now.' : "How much of what's behind shows through. Words stay readable."}>
+      <span class="glass">
+        <Seg label="Glass" items={GLASS} value={chosen() === null ? 'theme' : glassOf(now())} onChange={(v) => void pick(v)} />
+        <Slider label="How see-through" min={0} max={95} value={percent()} words={(n) => `${n}%`} onMove={(n) => setHolding(n === null ? null : n / 100)} onSave={(n) => void set(glassAt(n / 100), n ? `${n}% see-through` : 'solid')} />
+      </span>
+      <Show when={look().solid}><button class="btn" onClick={() => void api.open('ms-settings:colors')}>Windows' settings</button></Show>
+    </Line>
   )
 }
 
@@ -137,11 +159,9 @@ export function LooksHero() {
             <Seg label="How much of it" items={[{ value: 'all', label: 'Everything' }, { value: 'accent', label: 'Only the highlights' }]} value={worn().colour_all ? 'all' : 'accent'} onChange={(v) => void changeLook(scope(), { colour_all: v === 'all' }, `Colours change ${v === 'all' ? 'everything' : 'only the highlights'}`)} />
           </Line>
         </Show>
+        <Glass />
         <Light />
         <Line id="appearance.font" name="Font"><FontFor of={scope()} /></Line>
-        <Show when={(worn().theme || 'graphite') === 'graphite'}>
-          <Line id="appearance.glass" name="See-through panels" help="More of your screen shows through. Only Graphite has this."><Toggle label="See-through panels" on={!!worn().glass} onChange={(on) => void changeLook(scope(), { glass: on }, `See-through panels: ${on ? 'on' : 'off'}`)} /></Line>
-        </Show>
         <Show when={style()}>
           {(s) => (
             <Line name="Style" help={s().is ? `${s().is}, in every theme.` : 'The one its theme comes with.'}>

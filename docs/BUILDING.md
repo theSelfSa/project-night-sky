@@ -50,8 +50,6 @@ A fork needs a key pair and an address of its own, under `plugins.updater` in
 | [`nightsky-live`](../crates/nightsky-live) | `nightsky-live.exe`, the live wallpapers |
 | [`nightsky-lock`](../crates/nightsky-lock) | `nightsky-lock.exe`, the optional lock screen |
 | [`nightsky-lockart`](../crates/nightsky-lockart) | The lock screen's twelve designs |
-| [`nightsky-glass`](../crates/nightsky-glass) | Glass, from outside a window |
-| [`nightsky-glass-hook`](../crates/nightsky-glass-hook) | Glass's DLL for the apps you pick |
 | [`nightsky-keys`](../crates/nightsky-keys) | `nightsky-keys.exe`, the optional administrator helper |
 | [`nightsky-ipc`](../crates/nightsky-ipc) | The [local channel](IPC.md) between Project Night Sky and its clients |
 | [`nightsky-protocol`](../crates/nightsky-protocol) | The [dial's protocol](PROTOCOL.md) |
@@ -64,7 +62,7 @@ The settings window is in [`apps/settings`](../apps/settings) (Tauri and SolidJS
 
 - `cargo test --workspace` runs the Rust tests. In `apps/settings`, `npx tsc --noEmit` checks the types and
   `npm test` runs the tests.
-- `nightsky.exe quit` stops the background app cleanly, and `nightsky.exe status` prints its state.
+- `nightsky.exe quit` stops the background app cleanly, `nightsky.exe close` does it even when it's stuck, and `nightsky.exe status` prints its state.
 - `nightsky.exe run <action>` runs one [action](ACTIONS.md). `nightsky.exe trace` shows each press and what
   Project Night Sky did with it.
 - `nightsky.exe press <key>` and `nightsky.exe turn right 3` act as the dial. They reach the window in front.

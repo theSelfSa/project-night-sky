@@ -2533,7 +2533,7 @@ fn lamp(g: &Gfx, form: Form, cx: f32, w: f32, well: D2D_RECT_F, a: f32) {
     let tk = &*g.theme;
     let r = rect(cx - w / 2.0 + 2.0, well.top + 5.0, w - 4.0, well.bottom - well.top - 10.0);
     if let Some(plate) = g.polygon(&cut_box(r)) {
-        g.fill(&plate, tk.plate_lit, tk.plate_lit_mix * a);
+        g.fill(&plate, tk.plate_lit, tk.plate_light() * a);
         g.stroke(&plate, tk.line_strong, a, 1.0);
     }
     let width = (w - 12.0) * a;

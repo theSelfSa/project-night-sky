@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
-use crate::catalog::{Form, GLASS, Material, TOKENS, Theme};
+use crate::catalog::{Form, Material, TOKENS, Theme};
 use crate::colour::{contrast, over};
 use crate::pack::{Accent, Mode, Pack, Problem, read_pack};
 
@@ -92,6 +92,10 @@ pub fn resolve(id: &str, mine: &[Pack], mode: Mode) -> (Theme, Vec<Problem>) {
             let _ = theme.set(spec.field, &fallback);
         }
     }
+    // Clear glass, from before a theme could say how clear.
+    if theme.material == Material::Glass && !raw_says(&packs, mode, "see_through") {
+        theme.see_through = crate::glass::CLEAR;
+    }
     // The green means the same in every theme, so most leave it be; made for
     // dark screens, it may not read on theirs. One a theme chose is its own.
     let chose = |p: &&Pack| p.tokens.contains_key("good") || if mode == Mode::Dark { p.dark.contains_key("good") } else { p.light.contains_key("good") };
@@ -117,6 +121,11 @@ pub fn resolve_for(id: &str, mine: &[Pack], prefers: Mode) -> (Theme, Vec<Proble
     resolve(id, mine, mode)
 }
 
+/// Whether any of `packs` sets `field` in `mode`.
+fn raw_says(packs: &[&Pack], mode: Mode, field: &str) -> bool {
+    packs.iter().any(|p| p.tokens.contains_key(field) || if mode == Mode::Dark { p.dark.contains_key(field) } else { p.light.contains_key(field) })
+}
+
 /// A token's value after following any `@other`, or `None` in a loop.
 fn follow(field: &str, raw: &BTreeMap<String, String>) -> Option<String> {
     let mut at = field;
@@ -132,7 +141,7 @@ fn follow(field: &str, raw: &BTreeMap<String, String>) -> Option<String> {
 
 /// A built-in or default theme by id, in the dark.
 pub fn by_id(id: &str) -> Theme {
-    resolve(id, &[], Mode::Dark).0
+    resolve(id, &[], Mode::Dark).0.glazed(None)
 }
 
 /// One text and surface pair of a theme, measured.
@@ -191,33 +200,16 @@ pub fn readability(t: &Theme) -> Vec<Reading> {
             Reading { what: "A slot's colour on its plate", token: "slot-palette", text: colour, on: t.plate_shade, ratio: contrast(colour, t.plate_shade), least: 3.0 }
         });
     }
-    // The screen behind glass can be anything: hold every see-through surface
-    // to the worst it can get, a white page or a black one, blurred.
-    let tinted = |material: Material, strength: f32, tint: u32, behind: u32| match material {
-        Material::Glass => over(tint, strength * GLASS, behind),
-        Material::Frost => over(tint, strength, behind),
-        Material::Solid => tint,
-        Material::Amoled => 0,
-    };
-    for (behind, plate_what, plate_lit_what, screen_what, panel_what, island_what) in [
-        (0xFFFFFF, "Plate text over a white page", "Lit plate text over a white page", "Names over a white page", "Panel text over a white page", "Island text over a white page"),
-        (0x000000, "Plate text over a black page", "Lit plate text over a black page", "Names over a black page", "Panel text over a black page", "Island text over a black page"),
-    ] {
-        let disc = tinted(t.wheel_material, t.frost_strength, t.frost, behind);
-        let plate = over(t.plate_shade, t.plate_opacity, disc);
-        let plate_lit = over(t.plate_lit, t.plate_lit_mix, plate);
-        let screen = over(t.screen, t.screen_opacity, disc);
-        let panel = tinted(t.panel_material, t.panel_opacity, t.panel, behind);
-        let island = tinted(t.island_material, t.island_strength + 0.12, t.island_bottom, behind);
-        for (what, token, text, on) in [(plate_what, "plate-opacity", t.plate_ink, plate), (plate_lit_what, "plate-opacity", t.plate_ink, plate_lit), (screen_what, "screen-opacity", t.ink, screen), (panel_what, "panel-opacity", t.ink, panel), (island_what, "island-strength", t.ink, island)] {
-            out.push(Reading { what, token, text, on, ratio: contrast(text, on), least: 4.5 });
-        }
-    }
+    // The screen behind glass can be anything: its words are held to the worst
+    // it can get, a white page or a black one.
+    let glazed;
+    let t = if t.glass.is_some() { t } else { glazed = t.clone().glazed(None); &glazed };
+    out.extend(t.words_on_glass().into_iter().map(|(what, token, text, on, least)| Reading { what, token, text, on, ratio: contrast(text, on), least }));
     out
 }
 
 /// Changes as little as it can so a theme reads: text moves toward black or
-/// white, and see-through surfaces become more solid. Returns tokens to write
+/// white. Returns tokens to write
 /// over the theme's own.
 pub fn fix(id: &str, mine: &[Pack], mode: Mode) -> BTreeMap<String, String> {
     let mut tokens: BTreeMap<String, String> = BTreeMap::new();
@@ -230,13 +222,7 @@ pub fn fix(id: &str, mine: &[Pack], mode: Mode) -> BTreeMap<String, String> {
         all.push(pack);
         let (theme, _) = resolve(id, &all, mode);
         let Some(bad) = readability(&theme).into_iter().find(|r| !r.passes()) else { break };
-        if bad.token.ends_with("opacity") || bad.token.ends_with("strength") {
-            let now = theme.values().into_iter().find(|(k, _)| k == bad.token).and_then(|(_, v)| v.parse::<f32>().ok()).unwrap_or(0.8);
-            tokens.insert(bad.token.to_string(), format!("{:.2}", (now + 0.05).min(1.0)));
-            if now >= 1.0 {
-                break;
-            }
-        } else if bad.token == "slot-palette" {
+        if bad.token == "slot-palette" {
             // Only the colour that doesn't show changes; the rest stay.
             let moved = crate::colour::mix(bad.text, crate::colour::readable_on(bad.on), 0.16);
             let palette: Vec<String> = theme.slot_palette.iter().map(|&c| crate::colour::hex(if c == bad.text { moved } else { c })).collect();
@@ -278,7 +264,7 @@ mod tests {
         let (solid, glass) = (by_id("graphite"), by_id("crystal"));
         assert_eq!(glass.material, Material::Glass);
         assert_ne!(solid.material, glass.material);
-        assert_eq!(solid.signal, glass.signal);
+        assert!(glass.see_through > solid.see_through);
         assert_eq!(solid.switcher_style, glass.switcher_style);
         assert!(readability(&glass).iter().all(|r| r.passes()));
     }

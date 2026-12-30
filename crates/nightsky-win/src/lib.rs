@@ -7,6 +7,7 @@
 
 pub mod admin_keys;
 pub mod alt_tab;
+pub mod answers;
 pub mod app_pointers;
 pub mod apps;
 pub mod audio;

@@ -3,7 +3,6 @@
 //! private pointers apps carry follow the same switch, set by set.
 
 use std::path::{Path, PathBuf};
-use std::process::Child;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Sender};
@@ -30,8 +29,6 @@ pub struct Pointers {
     failed: Arc<AtomicBool>,
     /// Asked once what to show.
     told: bool,
-    /// Puts Windows' pointers back if Project Night Sky stops unexpectedly.
-    guard: Option<Child>,
 }
 
 /// Every role's result, or the first that failed.
@@ -110,7 +107,7 @@ impl Pointers {
                 }
             }
         });
-        Self { jobs, shown: None, theme: None, failed, told: false, guard: None }
+        Self { jobs, shown: None, theme: None, failed, told: false }
     }
 
     /// Shows `theme`'s pointers, or Windows' own when `on` is false. `again`
@@ -127,18 +124,11 @@ impl Pointers {
         if !on {
             if self.shown.take().is_some() || first {
                 let _ = self.jobs.send(Job::Windows);
-                if let Some(mut guard) = self.guard.take() {
-                    let _ = guard.kill();
-                    let _ = guard.wait();
-                }
             }
             return;
         }
         let key = pointer::key(theme);
         if again || self.shown.as_ref() != Some(&key) {
-            if self.guard.is_none() {
-                self.guard = std::env::current_exe().ok().and_then(|exe| nightsky_win::process::spawn_beyond_job(std::process::Command::new(exe).arg("--guard-pointers").arg(std::process::id().to_string())).ok());
-            }
             self.shown = Some(key);
             let _ = self.jobs.send(Job::Show(theme.clone()));
         }
@@ -151,10 +141,10 @@ impl Pointers {
         }
     }
 
-    /// Project Night Sky is stopping. The guard sees that and acts; without one it's done here.
+    /// Project Night Sky is stopping.
     pub fn end(&mut self) {
         nightsky_win::app_pointers::stop();
-        if self.shown.is_some() && self.guard.is_none() {
+        if self.shown.is_some() {
             nightsky_win::pointers::restore();
         }
     }

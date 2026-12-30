@@ -16,7 +16,6 @@ Fixes go into the newest version. Older ones aren't kept up.
 - With Start on the Windows key, a DLL of its own is loaded into Explorer. It hands over that key, Win+S, Win+N and
   Win with a number, and does nothing else. To keep it out, switch off **Take the key inside Explorer** under
   Settings › Keys and mouse › Windows' own shortcuts: Start still opens, though Windows' own may show now and then.
-  Glass can load a DLL into apps you pick.
 - The weather, online wallpapers and lyrics are off until you turn them on. The
   [privacy page](docs/PRIVACY.md) lists every address it ever asks.
 - The lock screen is a picture above Windows' own. It never sees your PIN or password.

@@ -101,9 +101,10 @@ impl Pen<'_> {
     fn cel(&self, p: &[(f32, f32)], hot: bool) {
         let t = self.t();
         let shadow: Points = p.iter().map(|q| (q.0 + 4.0, q.1 + 6.0)).collect();
-        self.fill(&shadow, SHADOW, 0.32);
-        self.fill(p, if hot { t.hot_shade } else { t.plate_shade }, 1.0);
-        self.fill(&lit_part(p), if hot { t.hot_lit } else { t.plate_lit }, 0.8);
+        self.g.shadow(&shadow, p, SHADOW, 0.32);
+        let (solid, light) = if hot || !clear(t, self.s.form) { (1.0, 0.8) } else { (t.face(), t.plate_light()) };
+        self.fill(p, if hot { t.hot_shade } else { t.plate_shade }, solid);
+        self.fill(&lit_part(p), if hot { t.hot_lit } else { t.plate_lit }, light);
         // Its panel line, and a rivet in each outer corner.
         let n = p.len() as f32;
         let mid = p.iter().fold((0.0, 0.0), |m, q| (m.0 + q.0 / n, m.1 + q.1 / n));
@@ -222,6 +223,28 @@ pub(super) fn inner(s: &Shape, i: usize) -> f32 {
 }
 
 /// An option's plate as one shape, for light over all of it.
+/// Whether what the menu is made of shows what's behind it: ink and paper
+/// never do, nor a console's blocks of colour.
+pub(super) fn clear(t: &Theme, form: MenuForm) -> bool {
+    t.sees_through(t.panel_material) && !matches!(form, MenuForm::Ink | MenuForm::Console)
+}
+
+/// How solid a face of the menu's is, `usual` where nothing shows through.
+fn face_of(t: &Theme, form: MenuForm, usual: f32) -> f32 {
+    if clear(t, form) { t.face() } else { usual }
+}
+
+/// The bed under all the options in the forms that have one, for the blur
+/// behind it, `share` of it laid.
+pub(super) fn bed(s: &Shape, share: f32) -> Option<Points> {
+    let to = mixed(s.from + SWEEP.0, s.to + SWEEP.1, share).min(s.to);
+    (matches!(s.form, MenuForm::Scope | MenuForm::Trails) && to > s.from + 1.0).then(|| {
+        let n = ((to - s.from) / PIECE).ceil().max(1.0) as usize;
+        let d = |k: usize| mixed(s.from, to, k as f32 / n as f32);
+        (0..=n).map(|k| s.at(s.outer(d(k)), d(k))).chain((0..=n).rev().map(|k| s.at(INNER, d(k)))).collect()
+    })
+}
+
 pub(super) fn plate(g: &Gfx, s: &Shape, i: usize, hot: bool) -> Points {
     let (q, h) = (s.angle(i), s.step / 2.0);
     match s.form {
@@ -272,7 +295,7 @@ pub(super) fn under(g: &Gfx, s: &Shape) {
         }
         MenuForm::Trails => {
             let mut dice = Dice(41);
-            d.fill(&d.band(|_| INNER + 2.0, |q| s.outer(q) - 2.0, from - 3.0, to), t.panel, 0.78);
+            d.fill(&d.band(|_| INNER + 2.0, |q| s.outer(q) - 2.0, from - 3.0, to), t.panel, if clear(t, s.form) { t.panel_opacity * 0.5 } else { 0.78 });
             for k in 0..13 {
                 let u = k as f32 / 12.0;
                 let (a, b) = (from - 8.0 - dice.roll() * 18.0, to + 12.0 + dice.roll() * 70.0);
@@ -290,8 +313,18 @@ pub(super) fn under(g: &Gfx, s: &Shape) {
             }
         }
         MenuForm::Reactor => {
-            d.fill(&d.band(|_| INNER - 3.0, |q| s.outer(q) - 8.0, from - 1.0, to + 1.0), t.signal, 0.3);
-            d.fill(&d.band(|_| INNER + 4.0, |q| s.outer(q) - 16.0, from, to), t.signal, 0.75);
+            if !clear(t, s.form) {
+                d.fill(&d.band(|_| INNER - 3.0, |q| s.outer(q) - 8.0, from - 1.0, to + 1.0), t.signal, 0.3);
+            }
+            if clear(t, s.form) {
+                // Through glass it would colour the options: only between them.
+                for i in 0..=s.n {
+                    let q = if i < s.n { s.angle(i) - s.step / 2.0 } else { s.angle(s.n - 1) + s.step / 2.0 };
+                    d.fill(&d.band(|_| INNER + 4.0, |q| s.outer(q) - 16.0, q - 1.6, q + 1.6), t.signal, 0.75);
+                }
+            } else {
+                d.fill(&d.band(|_| INNER + 4.0, |q| s.outer(q) - 16.0, from, to), t.signal, 0.75);
+            }
             // Its scale: a tick every couple of degrees.
             let ticks: Vec<_> = (0..=((to - from) / 2.1) as usize)
                 .map(|k| {
@@ -315,7 +348,9 @@ pub(super) fn under(g: &Gfx, s: &Shape) {
             }
         }
         MenuForm::Scope => {
-            d.fill(&d.band(|_| INNER, |q| s.outer(q), from, to), t.panel, 0.6);
+            if !clear(t, s.form) {
+                d.fill(&d.band(|_| INNER, |q| s.outer(q), from, to), t.panel, 0.6);
+            }
             d.rim(3.0, (from, to), t.signal, 1.0, 1.4);
             d.fill(&d.slash(|q| s.outer(q) + 21.0, (from + 50.0, to + 8.0), 1.4, 0.5), t.ink, 0.5);
         }
@@ -350,7 +385,7 @@ fn tone(t: &Theme, i: usize) -> u32 {
 
 /// The brush's red, deep enough for white on it.
 fn vermilion(t: &Theme) -> u32 {
-    let ink = |k: i32| mix(t.signal, SHADOW, k as f32 * 0.03);
+    let ink = |k: i32| mix(t.stamp(), SHADOW, k as f32 * 0.03);
     (0..12).map(ink).find(|c| contrast(PAPER, *c) >= 4.5).unwrap_or(ink(12))
 }
 
@@ -443,7 +478,7 @@ fn body(d: &Pen, i: usize, hot: bool) {
         MenuForm::Trails => {
             let (x, y) = s.at(s.middle(i), q);
             let (ring, width) = if hot { (t.ink, 2.2) } else { (t.signal, 1.4) };
-            g.circle(x, y, 29.0, if hot { t.hot_lit } else { t.screen }, 1.0);
+            g.circle(x, y, 29.0, if hot { t.hot_lit } else { t.screen }, if hot { 1.0 } else { face_of(t, s.form, 1.0).max(0.86) });
             g.stroke_round(rect(x - 29.0, y - 29.0, 58.0, 58.0), 29.0, ring, 1.0, width);
             if hot && t.hazard_stripes {
                 let round = |k: f32, q: f32| {
@@ -483,7 +518,7 @@ fn body(d: &Pen, i: usize, hot: bool) {
         }
         MenuForm::Scope => {
             let p = d.band(|_| INNER + 1.0, |r| s.outer(r), q - h + 0.8, q + h - 0.8);
-            d.fill(&p, t.panel, 1.0);
+            d.fill(&p, t.panel, if hot { 1.0 } else { face_of(t, s.form, 1.0) });
             d.stroke(&p, t.signal, 0.45, 1.0);
             for k in 0..=8 {
                 let (r, long) = (mixed(q - h + 1.6, q + h - 1.6, k as f32 / 8.0), k % 4 == 0);
@@ -564,7 +599,7 @@ pub(super) fn option(g: &Gfx, s: &Shape, i: usize, line: &Line, hot: bool, bitma
     words(g, &name, face, Rect::new(at.name.0 - 60.0, at.name.1 - 8.0, 120.0, 16.0), ink, 1.0, DWRITE_TEXT_ALIGNMENT_CENTER);
     if line.count > 0 {
         let rgb = match (s.form, hot) {
-            (MenuForm::Ink, false) => t.signal,
+            (MenuForm::Ink, false) => t.stamp(),
             (MenuForm::Console, _) | (_, true) => ink,
             _ => t.accent,
         };
@@ -575,7 +610,7 @@ pub(super) fn option(g: &Gfx, s: &Shape, i: usize, line: &Line, hot: bool, bitma
     if line.main && !hot {
         // What letting go without choosing does.
         let (q, h) = (s.angle(i), s.step / 2.0);
-        let rgb = if s.form == MenuForm::Ink { t.signal } else { read(t.accent, on) };
+        let rgb = if s.form == MenuForm::Ink { t.stamp() } else { read(t.accent, on) };
         let mark = match s.form {
             MenuForm::Field => d.band(|_| s.middle(i) + 38.0, |_| s.middle(i) + 42.0, q - 9.0, q + 9.0),
             // Its plates have a bar there already.
@@ -640,7 +675,7 @@ pub(super) fn name_ms(style: Digits, n: usize) -> f32 {
 /// The middle: a card with the name of what's chosen, or of what it's all for.
 pub(super) fn middle(g: &Gfx, s: &Shape, m: Middle, scan: f32) {
     let t = &g.theme;
-    g.circle(0.0, 0.0, MIDDLE, t.screen, 1.0);
+    g.circle(0.0, 0.0, MIDDLE, t.screen, face_of(t, s.form, 1.0));
     // A screen: its faint grid.
     for k in -2..=2 {
         let x = k as f32 * 16.0;
@@ -750,16 +785,22 @@ fn in_two(name: &str) -> Vec<String> {
 pub(super) const FACE: Type = Type::ui(14.0);
 pub(super) const HINT: Type = Type::ui(12.0);
 
+/// A list's drawer as far `out` as it has come.
+pub(super) fn drawn_out(whole: &Bow, out: f32) -> Bow {
+    let mut b = *whole;
+    b.w = (whole.w + LIP) * out - LIP;
+    b
+}
+
 /// The drawer a list stands on: `out` as far as it has come, `flash` the light
 /// as it slams.
 pub(super) fn panel(g: &Gfx, s: &Shape, whole: &Bow, out: f32, flash: f32, (above, below): (bool, bool)) {
     let (d, t) = (Pen { g, s }, &g.theme);
-    let mut b = *whole;
-    b.w = (whole.w + LIP) * out - LIP;
-    let b = &b;
+    let b = &drawn_out(whole, out);
     let p = b.outline();
-    d.fill(&p.iter().map(|q| (q.0 + 5.0, q.1 + 7.0)).collect::<Points>(), SHADOW, 0.3);
-    d.fill(&p, t.panel, 0.98);
+    g.shadow(&p.iter().map(|q| (q.0 + 5.0, q.1 + 7.0)).collect::<Points>(), &p, SHADOW, 0.3);
+    // Over the options, on a narrow screen, it hides them.
+    d.fill(&p, t.panel, if b.inset > 0.0 { 0.98 } else { face_of(t, s.form, 0.98) });
     d.fill(&p, t.impact, 0.35 * flash);
     d.stroke(&p, t.outline, 1.0, 1.6);
     // Its front: a steel lip along the far edge, bolted on.
@@ -830,7 +871,12 @@ pub(super) fn row(g: &Gfx, s: &Shape, b: &Bow, k: usize, line: &Line, (label, hi
         (true, _) => read(if s.form == MenuForm::Ink { PAPER } else { t.hot_ink }, lit),
         _ => t.ink,
     };
-    let soft = if hot { ink } else { mix(t.panel, t.ink, if line.off { 0.45 } else { 0.72 }) };
+    let soft = if hot { ink } else { mix(t.panel, t.ink, match (line.off, clear(t, s.form)) {
+            (true, false) => 0.45,
+            (true, true) => 0.6,
+            (false, false) => 0.72,
+            (false, true) => 0.85,
+        }) };
     let (cx, cy) = (r.x + 19.0, r.y + r.h / 2.0);
     match (line.mark, &line.icon) {
         (Mark::Tick, _) => glyph(g, "check", (cx, cy), 15.0, ink, a),

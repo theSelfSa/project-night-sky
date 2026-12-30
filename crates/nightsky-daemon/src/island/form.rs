@@ -159,8 +159,8 @@ fn armour(g: &Gfx, form: Form, r: D2D_RECT_F, flip: Option<f32>, flash: f32, ala
         return;
     }
     let shifted: Vec<(f32, f32)> = pts.iter().map(|p| (p.0, p.1 + 6.0)).collect();
-    if let Some(shadow) = g.polygon(&shifted) {
-        g.fill(&shadow, BLACK, 0.3 * a);
+    if s.blurred || tk.glass.is_none() {
+        g.shadow(&shifted, &pts, BLACK, 0.3 * a);
     }
     let Some(shape) = g.polygon(&pts) else { return };
     if form == Form::Clamp && mounted {
@@ -169,7 +169,7 @@ fn armour(g: &Gfx, form: Form, r: D2D_RECT_F, flip: Option<f32>, flash: f32, ala
     g.fill(&shape, tk.plate_shade, solidity(s, tk.plate_opacity) * a);
     if !(form == Form::Shutter && flip.is_some()) {
         if let Some(lit) = g.polygon(&lit_part(&pts)) {
-            g.fill(&lit, tk.plate_lit, tk.plate_lit_mix * a);
+            g.fill(&lit, tk.plate_lit, tk.plate_light() * a);
         }
     }
 
@@ -205,7 +205,7 @@ fn armour(g: &Gfx, form: Form, r: D2D_RECT_F, flip: Option<f32>, flash: f32, ala
     }
 }
 
-/// The light across the top of a body that's glass or frost, gone by its
+/// The light across the top of a body that's glass or could be, gone by its
 /// middle. A still blend: nothing moves, so nothing is drawn for it at rest.
 fn sheen(g: &Gfx, shape: &super::gfx::Geometry, r: D2D_RECT_F, upside_down: bool, a: f32) {
     use nightsky_theme::Material;
@@ -229,7 +229,8 @@ fn console(g: &Gfx, r: D2D_RECT_F, flash: f32, alarm: bool, a: f32) {
     let Some(shape) = g.polygon(&outline(form, r)) else { return };
     let (w, h) = (r.right - r.left, r.bottom - r.top);
     let c = chrome(form);
-    g.fill(&shape, if alarm { tk.signal } else { tk.plate_shade }, a);
+    let s = surface(g, tk.island_material, tk.island_solid, tk.island_strength);
+    g.fill(&shape, if alarm { tk.signal } else { tk.plate_shade }, solidity(s, if alarm { 0.9 } else { tk.plate_opacity }) * a);
     g.push_shape(&shape);
     // A second block at the far end, and a third round the bottom of the cap.
     let end = (w * 0.2).clamp(36.0, 96.0);
@@ -247,7 +248,7 @@ fn console(g: &Gfx, r: D2D_RECT_F, flash: f32, alarm: bool, a: f32) {
     }
     g.pop_shape();
     if let Some(screen) = g.polygon(&well_outline(form, well_rect(form, r))) {
-        g.fill(&screen, tk.screen, a);
+        g.fill(&screen, tk.screen, solidity(s, tk.screen_opacity) * a);
         if h - c.top - c.bottom > 64.0 {
             screen_lines(g, &screen, well_rect(form, r), a);
         }
@@ -298,7 +299,7 @@ fn shoulders(g: &Gfx, r: D2D_RECT_F, a: f32) {
     for points in [[(r.left - size, r.top), (r.left + 1.0, r.top), (r.left + 1.0, r.top + size)], [(r.right + size, r.top), (r.right - 1.0, r.top), (r.right - 1.0, r.top + size)]] {
         if let Some(part) = g.polygon(&points) {
             g.fill(&part, tk.plate_shade, a);
-            g.fill(&part, tk.plate_lit, tk.plate_lit_mix * a);
+            g.fill(&part, tk.plate_lit, tk.plate_light() * a);
             g.stroke(&part, tk.outline, a, tk.outline_width);
         }
     }

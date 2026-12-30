@@ -175,28 +175,26 @@ mod tests {
         let picks = [
             format!("windows-animations/{}", row("windows-animations", "motion.close")),
             format!("windows-animations/{}", row("windows-animations", "motion.minimize_ms")),
-            format!("translucent-windows/{}", row("translucent-windows", "glass.apps.notepad.exe.on")),
             format!("taskbar-icon-size/{}", row("taskbar-icon-size", "dock.height")),
             // Gone, or carrying nothing: passed over.
             "taskbar-icon-size/99:nothing".to_string(),
             "not-a-pick".to_string(),
         ];
         let written = import_of(&found, &mut doc, &picks, &path).unwrap();
-        assert_eq!(written, 4);
+        assert_eq!(written, 3);
         let text = doc.to_string();
         let config = Config::parse(&text).unwrap();
         assert_eq!((config.motion.close.as_str(), config.motion.minimize_ms, config.dock.height), ("tv", 420, 56));
-        assert_eq!(config.glass.apps["notepad.exe"].on, Some(false));
         // What wasn't ticked stays as Project Night Sky had it.
         assert_eq!(config.motion.minimize, Config::defaults().motion.minimize);
         assert_eq!(config.dock.icon, Config::defaults().dock.icon);
         assert!(!text.contains("snap"), "{text}");
         let record = read_record(&path);
-        assert_eq!(record["written"], 4);
-        assert_eq!(record["mods"], json!(["windows-animations", "translucent-windows", "taskbar-icon-size"]));
+        assert_eq!(record["written"], 3);
+        assert_eq!(record["mods"], json!(["windows-animations", "taskbar-icon-size"]));
         // Run again by hand: the sheet now shows those as already so.
         let again = scan_of(Some(found), &doc, &path);
-        assert_eq!(again["record"]["written"], 4);
+        assert_eq!(again["record"]["written"], 3);
         let close = again["mods"][0]["rows"].as_array().unwrap().iter().find(|r| r["to"]["path"] == json!(["motion", "close"])).unwrap().clone();
         assert_eq!(close["to"]["same"], true);
         let _ = std::fs::remove_file(&path);

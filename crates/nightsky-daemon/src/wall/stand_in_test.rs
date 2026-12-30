@@ -3,11 +3,13 @@
 //! and the desktop layer's own windows in it.
 
 use std::ffi::c_void;
-use std::sync::atomic::{AtomicIsize, Ordering};
+use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
 use std::sync::mpsc::channel;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use nightsky_win::desktop_layer::{Host, Layer, Note, Rect, Wanted};
+use serde_json::{Value, json};
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::*;
@@ -65,6 +67,81 @@ fn finder() -> (isize, isize) {
     let p = PROGMAN.load(Ordering::Acquire);
     // SAFETY: a lookup among our own windows.
     (p, unsafe { FindWindowExW(Some(hwnd(p)), None, w!("SHELLDLL_DefView"), None).unwrap_or_default() }.0 as isize)
+}
+
+/// What a test says Wallpaper Engine is doing, over what it really does.
+static ENGINE: Mutex<Option<Value>> = Mutex::new(None);
+/// The paper goes on the stand-in desktop, not the real one.
+static HERE: AtomicBool = AtomicBool::new(false);
+
+pub(super) fn engine() -> Option<Value> {
+    ENGINE.lock().unwrap_or_else(|p| p.into_inner()).clone()
+}
+
+pub(super) fn finder_for_the_paper() -> fn() -> (isize, isize) {
+    if HERE.load(Ordering::Acquire) { finder } else { nightsky_win::desktop_layer::find_shell }
+}
+
+/// Says whether a stand-in Wallpaper Engine runs, with an item on every screen.
+fn engine_is(running: bool) {
+    // SAFETY: COM for the shell's wallpaper object on this test thread.
+    let _com = unsafe { windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_APARTMENTTHREADED) };
+    let screens: Vec<Value> = nightsky_win::wallpaper::monitors().iter().map(|m| json!({ "screen": m.id, "location": "Monitor0", "item": "1", "kind": "scene" })).collect();
+    *ENGINE.lock().unwrap() = Some(json!({ "installed": true, "running": running, "screens": screens, "target": null }));
+}
+
+/// The wall on the stand-in desktop.
+fn wall_here() -> super::Wall {
+    desktop();
+    HERE.store(true, Ordering::Release);
+    super::Wall::start(super::Look::default(), Box::new(|_| {}))
+}
+
+/// How long until the paper shows `what`; it fails if it doesn't `within` this.
+fn until(wall: &super::Wall, what: &str, within: Duration, why: &str) -> Duration {
+    let from = Instant::now();
+    loop {
+        let paper = wall.status_json()["paper"].to_string();
+        if paper.contains(what) {
+            println!("{why}: {what} after {:?}", from.elapsed());
+            return from.elapsed();
+        }
+        assert!(from.elapsed() < within, "{why}: {paper}");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}
+
+/// Sign in, Project Night Sky up first and Wallpaper Engine a few seconds
+/// later, as its own startup entry starts it: the still we show until then
+/// must go, or it lies over the live wallpaper for good (found 2026-12-30).
+/// Wallpaper Engine writes no config.json when it starts, so nothing here
+/// says that it did. On a stand-in desktop, with a stand-in Wallpaper Engine.
+#[test]
+#[ignore = "live: shows a small window of its own behind the others"]
+fn a_wallpaper_engine_started_after_us_is_seen() {
+    engine_is(false);
+    let wall = wall_here();
+    until(&wall, "a still", Duration::from_secs(1), "before Wallpaper Engine runs");
+    engine_is(true);
+    until(&wall, "see-through", Duration::from_secs(16), "Wallpaper Engine started");
+    engine_is(false);
+    until(&wall, "a still", Duration::from_secs(4), "Wallpaper Engine gone");
+}
+
+/// Project Night Sky started again while Wallpaper Engine plays: never a
+/// still over it, not even for a moment.
+#[test]
+#[ignore = "live: shows a small window of its own behind the others"]
+fn a_wallpaper_engine_already_there_is_never_covered() {
+    engine_is(true);
+    let wall = wall_here();
+    until(&wall, "see-through", Duration::from_secs(1), "started again");
+    let from = Instant::now();
+    while from.elapsed() < Duration::from_secs(5) {
+        let paper = wall.status_json()["paper"].to_string();
+        assert!(!paper.contains("a still"), "after {:?}: {paper}", from.elapsed());
+        std::thread::sleep(Duration::from_millis(20));
+    }
 }
 
 /// The box round the desktop clock during a change (2026-12-19): the paper

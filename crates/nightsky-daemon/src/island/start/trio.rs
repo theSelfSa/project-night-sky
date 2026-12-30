@@ -75,7 +75,7 @@ fn rows(main: Rect, view: &View) -> usize {
 fn face(g: &Gfx, m: &Module, number: &str, name: &str, aside: &str, landed: Option<&ID2D1Bitmap1>) {
     let tk = g.theme.clone();
     let Some(shape) = g.polygon(&m.layout_outline()) else { return };
-    g.fill(&shape, tk.screen, FACE);
+    g.fill(&shape, tk.screen, FACE.min(tk.face()));
     tier::received(g, m, landed);
     haze(g, m);
     top_edge(g, m);

@@ -820,6 +820,17 @@ fn worker(rx: Receiver<Ask>, status: Arc<Mutex<Status>>, hwnd: isize, message: u
     }
 }
 
+/// Windows lets anything be see-through now: its "Transparency effects" switch
+/// is on, and battery saver, which turns them off, isn't.
+pub fn see_through() -> bool {
+    transparency_on() && !crate::power::saver_on()
+}
+
+/// Windows' "Transparency effects" switch.
+pub fn transparency_on() -> bool {
+    crate::registry::dword("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "EnableTransparency") != Some(0)
+}
+
 /// The accent colour chosen in Windows, as 0xRRGGBB.
 pub fn accent_colour() -> Option<u32> {
     // Kept the other way round: 0xAABBGGRR.

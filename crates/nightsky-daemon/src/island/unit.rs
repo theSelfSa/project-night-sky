@@ -1186,13 +1186,11 @@ impl Unit {
             // It warms as it comes under the marker.
             let hot = clamp01((near - 0.35) / 0.5);
             let cell_ink = mix(d.p.plate_ink, d.p.hot_ink, hot);
-            if let Some(s) = g.polygon(&pts.map(|p| (p.0 + 5.0, p.1 + 7.0))) {
-                g.fill(&s, BLACK, 0.3 * ia);
-            }
+            g.shadow(&pts.map(|p| (p.0 + 5.0, p.1 + 7.0)), &pts, BLACK, 0.3 * ia);
             if let Some(shape) = g.polygon(&pts) {
                 g.fill(&shape, mix(d.p.plate_shade, d.p.hot_shade, hot), (d.p.plate_opacity + (d.p.hot_opacity - d.p.plate_opacity) * hot) * ia);
                 if let Some(lit) = g.polygon(&lit_part(&pts)) {
-                    g.fill(&lit, mix(d.p.plate_lit, d.p.hot_lit, hot), d.p.plate_lit_mix * ia);
+                    g.fill(&lit, mix(d.p.plate_lit, d.p.hot_lit, hot), (d.p.plate_light() + (d.p.plate_lit_mix - d.p.plate_light()) * hot) * ia);
                 }
                 let cell = rect(cx - hw + 4.0, cy - hh + 4.0, cw - 8.0, ch - 8.0);
                 match item.art.as_ref().and_then(|key| pictures(g, key)) {

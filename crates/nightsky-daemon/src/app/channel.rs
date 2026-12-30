@@ -187,7 +187,6 @@ impl App {
             "desk": self.desk.status_json(),
             "cutout": crate::desk::cutout::status_json(),
             "wallpapers": self.everyday.service.as_ref().map(crate::everyday::Service::status),
-            "glass": self.glass.status_json(),
             // Project Night Sky's switcher holds off its keys while Windhawk's Flip 3D mod is on.
             "switcher": self.switcher_status(),
             // Windhawk's taskbar mods that are on: while one is, the dock holds off for Windows' taskbar.
@@ -456,13 +455,6 @@ impl App {
                 what => self.start(crate::island::StartSource::Asked, None, what == "toggle"),
             },
             "pause" => self.pause(),
-            // Glass: `{"op": "glass", "do": "kill" | "revive" | "allow", "app": path}`.
-            "glass" => match text("do").as_str() {
-                "kill" => self.glass.kill(),
-                "revive" => self.glass.revive(),
-                "allow" => self.glass.allow(text("app")),
-                _ => {}
-            },
             "resume" => self.resume(),
             "panel" => self.island.show(Show::Dock(crate::island::DockShow::Check(text("do") == "nightsky"))),
             "timer" => {
@@ -504,7 +496,6 @@ impl App {
                 self.island.show(Show::Chip { icon: text("icon"), label: text("label"), tone });
             }
             "mod_window" if kind.starts_with("mod:") => self.mod_window(kind, message),
-            "mod_glass" if kind.starts_with("mod:") => self.mod_glass(kind, message),
             "mods_listen" if kind == "mod:" => self.mods_listen(message.get("bits").and_then(Value::as_u64).unwrap_or(0) as u32),
             // Each mod running, stopped or busy, for Settings' Mods page.
             "mods_status" => {

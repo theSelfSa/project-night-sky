@@ -22,12 +22,16 @@ use super::super::surface::hide_window;
 /// How strong the dim is over a dark theme's stage, and over a light one's.
 const DIM_DARK: f32 = 0.60;
 const DIM_LIGHT: f32 = 0.45;
+const DIM_GLASS: f32 = 0.35;
 
 /// The tint the stage dims with in `theme`, and how strongly: the colour
-/// its screens show text on, at 60% (45% for a light theme's paper).
+/// its screens show text on, at 60% (45% for a light theme's paper), and
+/// about a third of that under glass.
 pub(crate) fn tint(theme: &Theme) -> (u32, f32) {
     let c = theme.screen;
-    (c, if luminance(c) > 0.5 { DIM_LIGHT } else { DIM_DARK })
+    let dim = if luminance(c) > 0.5 { DIM_LIGHT } else { DIM_DARK };
+    // Glass over it does its own holding back.
+    (c, if theme.glass.is_some() { dim * DIM_GLASS } else { dim })
 }
 
 /// How far in the stage is `ms` (real time) after Start began to open, or
@@ -69,7 +73,7 @@ impl Backdrop {
         root.Children()?.InsertAtTop(&face)?;
         target.SetRoot(&root)?;
         let mut made = Self { hwnd, compositor, _target: target, root, blur: None, dim, opacity: 0.0, shown: false };
-        made.blurred(super::super::gfx::transparency_on());
+        made.blurred(nightsky_win::system::see_through());
         Ok(made)
     }
 
@@ -107,7 +111,7 @@ impl Backdrop {
     /// island and the dock stay over it; dimmed in `theme`'s tint.
     pub(crate) fn show(&mut self, (x, y, w, h): (i32, i32, i32, i32), under: Option<HWND>, theme: &Theme) {
         use windows::Win32::UI::WindowsAndMessaging::{HWND_TOPMOST, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowPos, ShowWindow};
-        self.blurred(super::super::gfx::transparency_on());
+        self.blurred(nightsky_win::system::see_through());
         let (c, a) = tint(theme);
         let _ = self.dim.SetColor(windows::UI::Color { A: (a * 255.0).round() as u8, R: (c >> 16) as u8, G: (c >> 8) as u8, B: c as u8 });
         self.fade(0.0);

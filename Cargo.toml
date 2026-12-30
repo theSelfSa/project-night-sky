@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*", "apps/settings/src-tauri"]
 
 [workspace.package]
-version = "1.1.0"
+version = "1.0.0"
 edition = "2024"
 rust-version = "1.87"
 license = "MIT"
@@ -15,7 +15,6 @@ nightsky-protocol = { path = "crates/nightsky-protocol" }
 nightsky-theme = { path = "crates/nightsky-theme" }
 nightsky-device = { path = "crates/nightsky-device" }
 nightsky-engine = { path = "crates/nightsky-engine" }
-nightsky-glass = { path = "crates/nightsky-glass" }
 nightsky-ipc = { path = "crates/nightsky-ipc" }
 nightsky-search = { path = "crates/nightsky-search" }
 nightsky-lock = { path = "crates/nightsky-lock" }

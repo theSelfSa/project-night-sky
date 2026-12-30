@@ -6,7 +6,8 @@ use std::time::{Duration, Instant};
 use nightsky_engine::Hand;
 use nightsky_protocol::Command;
 use nightsky_win::{input, power};
-use windows::Win32::UI::WindowsAndMessaging::{DestroyWindow, SetTimer};
+use windows::Win32::Foundation::{LPARAM, WPARAM};
+use windows::Win32::UI::WindowsAndMessaging::{PostMessageW, SetTimer, WM_CLOSE};
 
 use super::sound::hush_volume;
 use super::switcher::VK_ALT;
@@ -148,7 +149,6 @@ impl App {
                 self.desk.update(super::desk_settings(&config, &options));
                 crate::desk::idle::set(super::idle_settings(&config, &options), &self.desk);
                 crate::lock::tell(crate::lock::Tell::Settings(Box::new(crate::lock::settings_of(&config, options.calm))));
-                self.glass.update(super::modding::with_mods(&config.glass, &self.modding.glass));
                 crate::mod_overlays::set_theme(options.looks.all().clone());
                 self.mods.send(crate::mods::Event::Theme { dark: crate::paths::mode(&config) == nightsky_theme::Mode::Dark, accent: format!("#{:06X}", options.looks.all().accent & 0xFF_FFFF) });
                 self.island.show(Show::Options(options));
@@ -216,8 +216,6 @@ impl App {
         self.let_sleep("paused");
         input::key_up(VK_ALT);
         self.device.pause();
-        // Glass's DLL leaves every app while paused.
-        self.glass.pause(true);
         self.sync_look();
         self.sync_shortcuts();
         self.sync_win_drag();
@@ -233,7 +231,6 @@ impl App {
 
     pub(super) fn resume(&mut self) {
         self.device.resume();
-        self.glass.pause(false);
         self.sync_look();
         self.sync_shortcuts();
         self.sync_win_drag();
@@ -398,12 +395,8 @@ impl App {
                 autostart::set(!autostart::enabled());
                 self.update_tip();
             }
-            Some(tray::Command::Quit) => {
-                // SAFETY: destroying our own window ends the message loop.
-                unsafe {
-                    let _ = DestroyWindow(self.hwnd);
-                }
-            }
+            // SAFETY: closes our own window; the loop then ends, and Windows' own comes back.
+            Some(tray::Command::Quit) => _ = unsafe { PostMessageW(Some(self.hwnd), WM_CLOSE, WPARAM(crate::landing::FOR_GOOD), LPARAM(0)) },
             None => {}
         }
     }

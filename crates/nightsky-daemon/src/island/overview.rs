@@ -1394,7 +1394,7 @@ impl Overview {
         for (k, (c, r)) in cards.iter().enumerate() {
             let a = clamp01(wide(*r) / wide(c.edges.target()).max(1.0) * 2.0 - 1.0) * if c.leaving { 0.5 } else { 1.0 };
             if !pictured(c) {
-                g.fill_round(*r, 2.0, tk.screen, tk.screen_opacity * a);
+                g.fill_round(*r, 2.0, tk.screen, tk.screen_opacity.max(0.86) * a);
             }
             let here = !c.leaving && k == state.current;
             let target = over == Some(DropTo::Desk(c.desk.id));

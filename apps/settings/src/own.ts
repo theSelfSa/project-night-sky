@@ -7,7 +7,7 @@ import { same } from './list'
 import { lookOf, saveLook } from './look'
 import { coloured, keepable, listed, lookWords, wearing, type Worn } from './lookrules'
 import { model, takeModel } from './store'
-import { lightness, tokensOf } from './theme'
+import { lightness, solidity, tokensOf } from './theme'
 
 /** Each part: its page, and what it's called there and in a sentence. */
 export const PARTS = [
@@ -39,8 +39,13 @@ export const wornBy = (of: Scope): Worn => (of === 'all' ? look() : ownOf(of) ??
 /** What a part is drawn with: its own values, or everyone's. */
 export const valuesOf = (of: Scope): Record<string, string> => (of !== 'all' && ownOf(of) && look().own?.[of]) || look().values
 export const themeOf = (part: PartId) => ownOf(part)?.theme || look().theme || 'graphite'
+/** How much would show through, while the slider for it is held. */
+export const [holding, setHolding] = createSignal<number | null>(null)
 /** For a small drawing of a part that isn't in the window's own look. */
-export const dressOf = (part: PartId) => (ownOf(part) ? tokensOf(valuesOf(part)) : {})
+export const dressOf = (part: PartId) => ({
+  ...(ownOf(part) ? tokensOf(valuesOf(part)) : {}),
+  ...(holding() !== null && (scope() === part || (scope() === 'all' && !ownOf(part))) ? { '--solid': solidity({ 'see-through': String(holding()) }) } : {}),
+})
 /** The part a style is for, which may have a theme of its own to come from. */
 export const partOfStyle = (id: string): PartId | undefined => ({ 'appearance.menu': 'menu', 'appearance.start': 'start', 'appearance.switcher': 'switcher' } as const)[id]
 export const nameOfTheme = (id: string) => id.split('-').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')

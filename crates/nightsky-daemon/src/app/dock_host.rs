@@ -292,7 +292,6 @@ pub(super) struct DockHost {
     /// The taskbar auto-hid before the dock took over.
     taskbar_was: Option<bool>,
     /// Brings the taskbar back if Project Night Sky stops without doing so.
-    taskbar_guard: Option<std::process::Child>,
     taskbar_hook: Option<HWINEVENTHOOK>,
     /// Explorer's main taskbar when it was last taken, to tell a new one (after
     /// Explorer starts over) from our own tray announcing itself.
@@ -519,9 +518,6 @@ impl App {
             log::warn(format!("couldn't note how the taskbar was: {e}"));
         }
         self.dock.taskbar_was = Some(was);
-        self.dock.taskbar_guard = std::env::current_exe().ok().and_then(|exe| {
-            nightsky_win::process::spawn_beyond_job(std::process::Command::new(exe).arg("--guard").arg(std::process::id().to_string()).arg(if was { "1" } else { "0" })).ok()
-        });
         nightsky_win::dock::set_taskbar_autohide(true);
         nightsky_win::dock::hide_taskbars(HIDE_OTHERS.load(Ordering::Acquire));
         nightsky_win::tray::set(true, self.hwnd.0 as isize, WM_APP_ICONS);
@@ -599,10 +595,6 @@ impl App {
             }
             nightsky_win::tray::set(false, 0, 0);
             self.dock.taskbar_seen = None;
-            if let Some(mut guard) = self.dock.taskbar_guard.take() {
-                let _ = guard.kill();
-                let _ = guard.wait();
-            }
         }
     }
 

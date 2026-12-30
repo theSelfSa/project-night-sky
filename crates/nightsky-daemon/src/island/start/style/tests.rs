@@ -5644,7 +5644,7 @@ fn draws_styles_in_a_wallpapers_colours() {
     let _ = unsafe { windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_APARTMENTTHREADED) };
     let none = std::collections::BTreeMap::new();
     for (name, seed, mode) in [("pink", 0xE59AB8, Mode::Light), ("gold", 0xD3A04E, Mode::Dark)] {
-        let look = Look { theme: "sortie", layers: &none, source: Source::Follow(nightsky_theme::AccentSource::Wallpaper), all: true, turn: true };
+        let look = Look { theme: "sortie", layers: &none, source: Source::Follow(nightsky_theme::AccentSource::Wallpaper), all: true, turn: true, glass: None };
         for id in [StartStyle::Deck, StartStyle::Tribunal] {
             let mut t = in_our_fonts(draw(look, &[], mode, |_| Some(seed)).0);
             t.start_style = id;

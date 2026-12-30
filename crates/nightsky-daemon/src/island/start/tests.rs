@@ -2710,6 +2710,98 @@ mod spike {
         (Own::at(x, y, w as i32, h as i32), w, h)
     }
 
+    /// Windows' live blur comes through as the theme's glass says it does,
+    /// read back over colours of the test's own: white, black, grey, orange
+    /// and fine stripes (an even grey, blurred).
+    #[test]
+    #[ignore = "live: shows a small window of its own for a second, never taking the keyboard"]
+    fn live_glass_bends_what_it_blurs() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let (mon, _) = screen();
+        let _queue = dispatcher_queue();
+        let (w, h, band) = (1200u32, 260u32, 240u32);
+        let (x, y) = (mon.left + 40, mon.bottom - 700);
+        let under = Own::at(x, y, w as i32, h as i32);
+        let ug = parts(&under, w, h, 1.0);
+        let colours = [0xFFFFFF, 0x000000, 0x808080, 0xE67828];
+        let mut held: Vec<_> = colours.iter().enumerate().map(|(i, c)| solid(&ug, (i as u32 * band) as f32, 0.0, band, h, *c)).collect();
+        held.push(drawn(&ug, (4 * band) as f32, 0.0, band, h, |g, dw, dh| {
+            g.fill_round(rect(0.0, 0.0, dw, dh), 0.0, 0, 1.0);
+            (0..dw as i32 / 4).for_each(|k| g.fill_round(rect(k as f32 * 4.0, 0.0, 2.0, dh), 0.0, 0xFFFFFF, 1.0));
+        }));
+        ug.commit();
+        let over = Own::at(x, y, w as i32, h as i32);
+        let mut g = parts(&over, w, h, 1.0);
+        assert!(g.glassy(), "Windows' transparency effects are off");
+        for (id, mode) in [("graphite", nightsky_theme::Mode::Dark), ("mobile-suit", nightsky_theme::Mode::Dark), ("washi", nightsky_theme::Mode::Light)] {
+            g.set_theme(std::sync::Arc::new(nightsky_theme::resolve(id, &[], mode).0.glazed(None)));
+            let pane = g.theme.glass.expect("glass");
+            for deep in [false, true] {
+                let glass = g.glass.as_ref().unwrap();
+                let all = vec![(0.0, 0.0), (w as f32, 0.0), (w as f32, h as f32), (0.0, h as f32)];
+                glass.tier(0, 0.0, std::slice::from_ref(&all), if deep { 0.0 } else { 1.0 });
+                glass.tier(1, 20.0, &[all], if deep { 1.0 } else { 0.0 });
+                g.commit();
+                pump_for(180);
+                let shot = super::live::grab(x, y, w as i32, h as i32);
+                for (i, behind) in colours.into_iter().chain([0x808080]).enumerate() {
+                    let p = ((h / 2 * w + i as u32 * band + band / 2) * 4) as usize;
+                    let (seen, says) = ([shot[p + 2], shot[p + 1], shot[p]], pane.through(behind));
+                    let far = (0..3).map(|c| (seen[c] as i32 - (says >> (16 - 8 * c) & 255) as i32).abs()).max().unwrap();
+                    assert!(far <= 4, "{id}, more blurred {deep}, band {i}: {seen:?} on the screen, {says:06X} worked out");
+                }
+            }
+        }
+        drop(held);
+    }
+
+    /// What Windows' compositor spends on glass of Start's size: none, the
+    /// blur alone (as it was in the early builds) and with the theme's curve, over
+    /// something that keeps still and something that moves.
+    #[test]
+    #[ignore = "live: shows windows of its own for a minute, never taking the keyboard"]
+    fn live_what_glass_costs_the_compositor() {
+        let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+        let (mon, _) = screen();
+        let _queue = dispatcher_queue();
+        let (w, h) = (1600u32, 960u32);
+        let (x, y) = (mon.left + 480, mon.top + 320);
+        let under = Own::at(x, y, w as i32, h as i32);
+        let ug = parts(&under, w, h, 1.0);
+        let stripes = drawn(&ug, -200.0, 0.0, w + 200, h, |g, dw, dh| {
+            g.fill_round(rect(0.0, 0.0, dw, dh), 0.0, 0x203050, 1.0);
+            (0..dw as i32 / 80).for_each(|k| g.fill_round(rect(k as f32 * 80.0, 0.0, 40.0, dh), 0.0, 0xE67828, 1.0));
+        });
+        ug.commit();
+        let over = Own::at(x, y, w as i32, h as i32);
+        let mut g = parts(&over, w, h, 1.0);
+        assert!(g.glassy(), "Windows' transparency effects are off");
+        let c = ug.glass.as_ref().unwrap().compositor();
+        let spent = || {
+            let script = "$p=(Get-Process dwm).Id; $s=(Get-Counter '\\GPU Engine(*)\\Utilization Percentage' -MaxSamples 5 -SampleInterval 1 -EA Ignore).CounterSamples | ? InstanceName -like \"pid_$($p)_*engtype_3d\"; '{0:n2}' -f (($s | measure CookedValue -Sum).Sum/5)";
+            let child = std::process::Command::new("powershell").args(["-NoProfile", "-Command", script]).stdout(std::process::Stdio::piped()).spawn().unwrap();
+            let done = std::thread::spawn(move || String::from_utf8_lossy(&child.wait_with_output().unwrap().stdout).trim().to_string());
+            while !done.is_finished() {
+                pump_for(30);
+            }
+            done.join().unwrap()
+        };
+        let all = vec![(0.0, 0.0), (w as f32, 0.0), (w as f32, h as f32), (0.0, h as f32)];
+        for moving in [false, true] {
+            if moving {
+                stripes.visual().StartAnimation(&HSTRING::from("Offset"), &offset_loop(c, &[(0.0, (-200.0, 0.0)), (1.0, (-40.0, 0.0))], 2000)).unwrap();
+            }
+            for (name, see) in [("no glass", None), ("the blur alone", Some(0.0)), ("frosted", Some(nightsky_theme::FROSTED)), ("clear", Some(nightsky_theme::CLEAR))] {
+                g.set_theme(std::sync::Arc::new(nightsky_theme::resolve("graphite", &[], nightsky_theme::Mode::Dark).0.glazed(see)));
+                let glass = g.glass.as_ref().unwrap();
+                glass.tier(0, 0.0, std::slice::from_ref(&all), if see.is_some() { 1.0 } else { 0.0 });
+                g.commit();
+                pump_for(400);
+                println!("{} {name}: {} % of the graphics' 3D engine", if moving { "moving," } else { "still, " }, spent());
+            }
+        }
+    }
+
     /// Flight Deck's eight modules in pixels at `scale`, from the sheet's
     /// corner: crown, main, two wings, four stations.
     fn modules(scale: f32) -> [(f32, f32, f32, f32); 8] {
@@ -3312,7 +3404,7 @@ mod spike {
     /// What's behind the window, blurred by Windows (the brush pane 0 has),
     /// and with `extra` pixels more of Gaussian blur over it when given.
     fn backdrop(c: &Compositor, extra: Option<f32>) -> CompositionBrush {
-        super::super::super::gfx::backdrop_brush(c, extra).unwrap()
+        super::super::super::gfx::backdrop_brush(c, extra, None).unwrap()
     }
 
     /// A blurred pane of the test's own, under every part, cut to outlines.
@@ -5242,7 +5334,7 @@ mod spike {
                 }
                 assert_eq!(under, Some(stage), "the stage lies under Start's window");
             }
-            assert_eq!(bd.blurs(), super::super::super::gfx::transparency_on(), "it blurs while transparency effects are on");
+            assert_eq!(bd.blurs(), nightsky_win::system::see_through(), "it blurs while transparency effects are on");
             if calm {
                 assert_eq!(bd.opacity(), 1.0, "Calm: the stage is there at once");
             }
@@ -5622,150 +5714,150 @@ fn fingerprint(pixels: &[u8]) -> u64 {
 /// Tribunal's as first drawn, its leaning modules upright. Set `NIGHTSKY_FINGERPRINTS=print` to print the
 /// table again, only when a style's look changes on purpose.
 const BEFORE_MODULES: &[(&str, u64)] = &[
-    ("start-deck-washi-dark-1366", 0xf332d7339df5c008),
-    ("start-deck-washi-dark-2560x1600@125", 0xca0e35cd81414c8d),
-    ("start-deck-washi-dark-2560x1600@125@120", 0x932520591192e1c8),
-    ("start-deck-washi-dark-portrait@150", 0xe402f1567786c499),
-    ("start-deck-washi-dark-portrait@150@120", 0xbe0f5337b184b9ee),
-    ("start-deck-washi-light-1366", 0xa7c98ffdbe14a0de),
-    ("start-deck-graphite-dark-1366", 0xcb219626c8851c04),
-    ("start-deck-graphite-dark-2560x1600@125", 0x153151628aef407f),
-    ("start-deck-graphite-dark-2560x1600@125@120", 0x2130406051027d74),
-    ("start-deck-graphite-dark-portrait@150", 0x23ace05cdf39d96e),
-    ("start-deck-graphite-dark-portrait@150@120", 0xce42452a8b3c6362),
-    ("start-deck-section-dark-1366", 0x7438a62b1e98d810),
-    ("start-deck-neo-tokyo-dark-1366", 0x822e6ab1bf61a19c),
-    ("start-deck-arc-dark-1366", 0xcf1aa7f3d0069dd7),
-    ("start-deck-sortie-dark-1366", 0x0d4feb0d2044bf8b),
+    ("start-deck-washi-dark-1366", 0xcdf6f5f8e6717ead),
+    ("start-deck-washi-dark-2560x1600@125", 0x2fdb6e24e7d6f15b),
+    ("start-deck-washi-dark-2560x1600@125@120", 0x61265badcb6bf08f),
+    ("start-deck-washi-dark-portrait@150", 0x8a333e40ccaa679e),
+    ("start-deck-washi-dark-portrait@150@120", 0xf7645e85d6f5bf0f),
+    ("start-deck-washi-light-1366", 0x9532ac02475c5c53),
+    ("start-deck-graphite-dark-1366", 0x781d46a35f3bd694),
+    ("start-deck-graphite-dark-2560x1600@125", 0x8aa4eaf4ebb91e5a),
+    ("start-deck-graphite-dark-2560x1600@125@120", 0x0cf9943902ab9bf9),
+    ("start-deck-graphite-dark-portrait@150", 0x659f5a63b3615fbe),
+    ("start-deck-graphite-dark-portrait@150@120", 0x3b484ec97119c2bc),
+    ("start-deck-section-dark-1366", 0x7ab37392831111e1),
+    ("start-deck-neo-tokyo-dark-1366", 0xacb8b4a9bdb6df54),
+    ("start-deck-arc-dark-1366", 0x742ba0e310907dc5),
+    ("start-deck-sortie-dark-1366", 0x8141165edc700b0e),
     ("start-deck-bridge-dark-1366", 0x165271a17a276243),
     ("start-deck-bridge-dark-2560x1600@125", 0x9f4149537047af70),
     ("start-deck-bridge-dark-2560x1600@125@120", 0x6c4ad27147b507ee),
     ("start-deck-bridge-dark-portrait@150", 0xce42b3c421c1112a),
     ("start-deck-bridge-dark-portrait@150@120", 0x11326d0fbef63c9a),
     ("start-deck-bridge-light-1366", 0xdbdd1be49529608b),
-    ("start-deck-mobile-suit-dark-1366", 0x71b85e3cd6ed333a),
-    ("start-deck-mobile-suit-dark-2560x1600@125", 0x49765be9ae25710b),
-    ("start-deck-mobile-suit-dark-2560x1600@125@120", 0xbd624ff688c94730),
-    ("start-deck-mobile-suit-dark-portrait@150", 0xafc88abd1f4bf4ad),
-    ("start-deck-mobile-suit-dark-portrait@150@120", 0xfcf58b7b6703f7ac),
-    ("start-deck-mobile-suit-light-1366", 0x8d03f34ab7ab667d),
-    ("start-deck-divergence-dark-1366", 0x5151ef0e38b32b76),
-    ("start-deck-rampart-dark-1366", 0x62cbb11ffcd751e5),
-    ("start-deck-rampart-light-1366", 0x059d23ec5503853d),
-    ("start-deck-glitch-dark-1366", 0xea8f4a7e72fcf4af),
-    ("start-deck-off-world-dark-1366", 0x7289a65285f5372e),
-    ("start-deck-lensing-dark-1366", 0x0f002e063ea0a4a9),
-    ("start-deck-lensing-light-1366", 0x6780a2034c9eef75),
-    ("start-deck-vanguard-dark-1366", 0x3d6bda4bc18c1fad),
-    ("start-deck-positron-light-1366", 0x8f5400907aca74e4),
-    ("start-deck-grid-dark-1366", 0x71075f43786cbba4),
-    ("start-deck-mother-dark-1366", 0x392c6fc214b62c7f),
-    ("start-deck-refinement-light-1366", 0x5504c7d2e80cb098),
-    ("start-deck-dusk-light-1366", 0xba3eb676fc21a7aa),
-    ("start-deck-drift-dark-1366", 0x96b5ef9af6bacbd1),
-    ("start-deck-halftone-dark-1366", 0xd8f7bbda260c15d7),
-    ("start-deck-halftone-light-1366", 0xa3e7e1e32620ce6c),
-    ("start-deck-spiral-dark-1366", 0x47e7883512938b06),
-    ("start-deck-ledger-dark-1366", 0x4eef709acd98f8db),
-    ("start-deck-undercity-dark-1366", 0x348cde7654889a5b),
-    ("start-deck-wildmetal-dark-1366", 0xb6b0c573df4ac11b),
-    ("start-deck-wildmetal-light-1366", 0xefce279b6af0ba85),
-    ("start-placeholder-washi-dark-1366", 0xdecdcc1ae5e2969a),
-    ("start-placeholder-washi-dark-2560x1600@125", 0x6b55489f4d1c52c9),
-    ("start-placeholder-washi-dark-2560x1600@125@120", 0xa5e484e84a8fa5b6),
-    ("start-placeholder-washi-dark-portrait@150", 0x2727bffae72f59d9),
-    ("start-placeholder-washi-dark-portrait@150@120", 0x0d3e87942cd01ee2),
-    ("start-placeholder-washi-light-1366", 0xaf56745c3a343437),
-    ("start-placeholder-graphite-dark-1366", 0x7af74e8c5a2b3445),
-    ("start-placeholder-graphite-dark-2560x1600@125", 0x5d4303c4846493a7),
-    ("start-placeholder-graphite-dark-2560x1600@125@120", 0x1774b60b89e2c0bd),
-    ("start-placeholder-graphite-dark-portrait@150", 0x42504fbe624e225b),
-    ("start-placeholder-graphite-dark-portrait@150@120", 0x56d391682cd40299),
-    ("start-placeholder-section-dark-1366", 0x394d460b416a8f9b),
-    ("start-placeholder-neo-tokyo-dark-1366", 0xf5fadbc04e211c0e),
-    ("start-placeholder-arc-dark-1366", 0xaa04410fe4903710),
-    ("start-placeholder-sortie-dark-1366", 0xda123c85447800f8),
+    ("start-deck-mobile-suit-dark-1366", 0x5b291d4d5a63f9d8),
+    ("start-deck-mobile-suit-dark-2560x1600@125", 0x1cfd87e4798399c3),
+    ("start-deck-mobile-suit-dark-2560x1600@125@120", 0x6db443a608585545),
+    ("start-deck-mobile-suit-dark-portrait@150", 0xcd36c74fa37eb00d),
+    ("start-deck-mobile-suit-dark-portrait@150@120", 0x68ccbdca2bfa0d0c),
+    ("start-deck-mobile-suit-light-1366", 0xc5d2b6d59d9f65f6),
+    ("start-deck-divergence-dark-1366", 0x080f2ce8448af047),
+    ("start-deck-rampart-dark-1366", 0x39d53cb30f46b0cf),
+    ("start-deck-rampart-light-1366", 0xd9e0405eab058401),
+    ("start-deck-glitch-dark-1366", 0x37706d1acebd41aa),
+    ("start-deck-off-world-dark-1366", 0x2a1657ce0b36846f),
+    ("start-deck-lensing-dark-1366", 0xb8971659b6fed2d2),
+    ("start-deck-lensing-light-1366", 0xf0109b7b8909260b),
+    ("start-deck-vanguard-dark-1366", 0x84b60f649e342b36),
+    ("start-deck-positron-light-1366", 0x33af8c66a18f6684),
+    ("start-deck-grid-dark-1366", 0x3bf6ad902e4060bc),
+    ("start-deck-mother-dark-1366", 0x7d4d4fc82cafb61b),
+    ("start-deck-refinement-light-1366", 0xa389596b9d51cc46),
+    ("start-deck-dusk-light-1366", 0x0825878df9486923),
+    ("start-deck-drift-dark-1366", 0xfbd9e97637c12f29),
+    ("start-deck-halftone-dark-1366", 0xcb970e1602d08ce6),
+    ("start-deck-halftone-light-1366", 0x8a7d6fc0d73b2313),
+    ("start-deck-spiral-dark-1366", 0x305b287778dff5f6),
+    ("start-deck-ledger-dark-1366", 0x56dea1998f886686),
+    ("start-deck-undercity-dark-1366", 0x6f0d143aef283b9a),
+    ("start-deck-wildmetal-dark-1366", 0x1a029a503c6db675),
+    ("start-deck-wildmetal-light-1366", 0x0f5c247d8edfe189),
+    ("start-placeholder-washi-dark-1366", 0x746bf4b9b3c42263),
+    ("start-placeholder-washi-dark-2560x1600@125", 0x8e91b2dcfe334a95),
+    ("start-placeholder-washi-dark-2560x1600@125@120", 0x88e8bee8e05507f2),
+    ("start-placeholder-washi-dark-portrait@150", 0x1312f41068ab7017),
+    ("start-placeholder-washi-dark-portrait@150@120", 0xdcee70f3493e7484),
+    ("start-placeholder-washi-light-1366", 0x2888cc589e0ef0ad),
+    ("start-placeholder-graphite-dark-1366", 0xd5d3182a3cd857ae),
+    ("start-placeholder-graphite-dark-2560x1600@125", 0x1973ff1fe9d482bf),
+    ("start-placeholder-graphite-dark-2560x1600@125@120", 0x8cfcf070618f0f7b),
+    ("start-placeholder-graphite-dark-portrait@150", 0x2a0e97dcdbc06898),
+    ("start-placeholder-graphite-dark-portrait@150@120", 0x6a26628388a8ab15),
+    ("start-placeholder-section-dark-1366", 0x06a7cb6161fa5fce),
+    ("start-placeholder-neo-tokyo-dark-1366", 0x64c7b7d49c6b3569),
+    ("start-placeholder-arc-dark-1366", 0xd9a118813ee414e3),
+    ("start-placeholder-sortie-dark-1366", 0x567873d0e7284621),
     ("start-placeholder-bridge-dark-1366", 0x21dcdc3670deaa32),
     ("start-placeholder-bridge-dark-2560x1600@125", 0xf623d2766352ba19),
     ("start-placeholder-bridge-dark-2560x1600@125@120", 0xc6b039f2c7cb1b76),
     ("start-placeholder-bridge-dark-portrait@150", 0x9212ad1b64395591),
     ("start-placeholder-bridge-dark-portrait@150@120", 0xc2b1c008110757e2),
     ("start-placeholder-bridge-light-1366", 0x8a25cfcaa080beae),
-    ("start-placeholder-mobile-suit-dark-1366", 0x1dee13647cdaf46b),
-    ("start-placeholder-mobile-suit-dark-2560x1600@125", 0xa19439fec925a3b0),
-    ("start-placeholder-mobile-suit-dark-2560x1600@125@120", 0x7d58336e237b4913),
-    ("start-placeholder-mobile-suit-dark-portrait@150", 0x9b95ec1eb90baebb),
-    ("start-placeholder-mobile-suit-dark-portrait@150@120", 0x0dd116eac9b90caf),
-    ("start-placeholder-mobile-suit-light-1366", 0x70c7721164dde397),
-    ("start-placeholder-divergence-dark-1366", 0x11bde634faa9637c),
-    ("start-placeholder-rampart-dark-1366", 0xecc10dec7e2a33ec),
-    ("start-placeholder-rampart-light-1366", 0xfdc39e0040fc5a5d),
-    ("start-placeholder-glitch-dark-1366", 0x286156baa0b0a540),
-    ("start-placeholder-off-world-dark-1366", 0xcfd1115e57656a4e),
-    ("start-placeholder-lensing-dark-1366", 0x1cade5fa93bd05f7),
-    ("start-placeholder-lensing-light-1366", 0x02a3456751eeae93),
-    ("start-placeholder-vanguard-dark-1366", 0xc88d2f7808c9411b),
-    ("start-placeholder-positron-light-1366", 0x2f212cd0483a80de),
-    ("start-placeholder-grid-dark-1366", 0x403dc44b80108bb9),
-    ("start-placeholder-mother-dark-1366", 0xbdf883a3a4f2e8a0),
-    ("start-placeholder-refinement-light-1366", 0x04f8f364d6a4c1b7),
-    ("start-placeholder-dusk-light-1366", 0x725f837620c52666),
-    ("start-placeholder-drift-dark-1366", 0x4eec6184457fed0a),
-    ("start-placeholder-halftone-dark-1366", 0xd5fef42d335c59e9),
-    ("start-placeholder-halftone-light-1366", 0x54b96a5a2ee11653),
-    ("start-placeholder-spiral-dark-1366", 0x2c37c4d5dbb3ad5b),
-    ("start-placeholder-ledger-dark-1366", 0xd07e3882330bf146),
-    ("start-placeholder-undercity-dark-1366", 0x4e874bd779fb2b8f),
-    ("start-placeholder-wildmetal-dark-1366", 0x1a1f6c4612c56bf1),
-    ("start-placeholder-wildmetal-light-1366", 0x462e96f7a5107731),
-    ("start-tribunal-washi-dark-1366", 0xebce0520d3ed0289),
-    ("start-tribunal-washi-dark-2560x1600@125", 0x09f17daf49f38ac6),
-    ("start-tribunal-washi-dark-2560x1600@125@120", 0x53be23ae0b07344c),
-    ("start-tribunal-washi-dark-portrait@150", 0x322800819b3ff8b6),
-    ("start-tribunal-washi-dark-portrait@150@120", 0x7a4f2f3a82bc6457),
-    ("start-tribunal-washi-light-1366", 0x98b70565d0fad141),
-    ("start-tribunal-graphite-dark-1366", 0xf90aa24f20a7791f),
-    ("start-tribunal-graphite-dark-2560x1600@125", 0x3dd6effaf700f871),
-    ("start-tribunal-graphite-dark-2560x1600@125@120", 0xe2cb75173c18bc51),
-    ("start-tribunal-graphite-dark-portrait@150", 0x8dbb6d4515eb66f1),
-    ("start-tribunal-graphite-dark-portrait@150@120", 0xf24310366bc125b5),
-    ("start-tribunal-section-dark-1366", 0x64b3cd8ba6e2b05f),
-    ("start-tribunal-neo-tokyo-dark-1366", 0x5e30fe83170185e9),
-    ("start-tribunal-arc-dark-1366", 0x973c0356a99134d7),
-    ("start-tribunal-sortie-dark-1366", 0x71a4bc1cd2db93c4),
+    ("start-placeholder-mobile-suit-dark-1366", 0xca10f6c1e56022dc),
+    ("start-placeholder-mobile-suit-dark-2560x1600@125", 0x878f397e032e3f2a),
+    ("start-placeholder-mobile-suit-dark-2560x1600@125@120", 0x3ff201b7ca6b2615),
+    ("start-placeholder-mobile-suit-dark-portrait@150", 0x3177ed77f544ad03),
+    ("start-placeholder-mobile-suit-dark-portrait@150@120", 0xccaea1583d2f3fd5),
+    ("start-placeholder-mobile-suit-light-1366", 0xa4bd3c9b174d3c0c),
+    ("start-placeholder-divergence-dark-1366", 0x7d9d69864b506bcf),
+    ("start-placeholder-rampart-dark-1366", 0x3c76b702e4744bab),
+    ("start-placeholder-rampart-light-1366", 0x7fcbcdf420e7f726),
+    ("start-placeholder-glitch-dark-1366", 0x71063b26d9090771),
+    ("start-placeholder-off-world-dark-1366", 0xb9f0338155f8c486),
+    ("start-placeholder-lensing-dark-1366", 0x5b04923ff28475b9),
+    ("start-placeholder-lensing-light-1366", 0x477fdebcaa88e19b),
+    ("start-placeholder-vanguard-dark-1366", 0xf4fa7adad8515614),
+    ("start-placeholder-positron-light-1366", 0x15a41b4e7825f026),
+    ("start-placeholder-grid-dark-1366", 0x46ce3aa5038c4ee4),
+    ("start-placeholder-mother-dark-1366", 0x8111961e0cab3bd7),
+    ("start-placeholder-refinement-light-1366", 0x88e84ab9c5464236),
+    ("start-placeholder-dusk-light-1366", 0x0aaa2cfba2fd658c),
+    ("start-placeholder-drift-dark-1366", 0xc30272a732a9e912),
+    ("start-placeholder-halftone-dark-1366", 0xec30a48f75cfd6c8),
+    ("start-placeholder-halftone-light-1366", 0x38190783963b864a),
+    ("start-placeholder-spiral-dark-1366", 0x73922022e53e08ea),
+    ("start-placeholder-ledger-dark-1366", 0x267dc0699ae2246b),
+    ("start-placeholder-undercity-dark-1366", 0x2a975ab15634d5c9),
+    ("start-placeholder-wildmetal-dark-1366", 0x06481ffc98ddd5b0),
+    ("start-placeholder-wildmetal-light-1366", 0xf2732aabe2e367f3),
+    ("start-tribunal-washi-dark-1366", 0x0664ddae179fa81a),
+    ("start-tribunal-washi-dark-2560x1600@125", 0x7df2114cbc22f8a0),
+    ("start-tribunal-washi-dark-2560x1600@125@120", 0xce4e818449540b71),
+    ("start-tribunal-washi-dark-portrait@150", 0x66f621fc66c51c9f),
+    ("start-tribunal-washi-dark-portrait@150@120", 0xd45be9893006f9bd),
+    ("start-tribunal-washi-light-1366", 0xc8cb327e14c95ce9),
+    ("start-tribunal-graphite-dark-1366", 0x99f23cc6f0c04f99),
+    ("start-tribunal-graphite-dark-2560x1600@125", 0x0584fa00f7c03097),
+    ("start-tribunal-graphite-dark-2560x1600@125@120", 0x71bc3fa71d488210),
+    ("start-tribunal-graphite-dark-portrait@150", 0x63a8c5d62990220c),
+    ("start-tribunal-graphite-dark-portrait@150@120", 0x3518c8a52526ee35),
+    ("start-tribunal-section-dark-1366", 0x36af02a07a2a5b82),
+    ("start-tribunal-neo-tokyo-dark-1366", 0xe6c8788ce6baa02d),
+    ("start-tribunal-arc-dark-1366", 0xa9c14a56827569c8),
+    ("start-tribunal-sortie-dark-1366", 0xcccd76020aaa07c6),
     ("start-tribunal-bridge-dark-1366", 0xd9437e2cf3baec1f),
     ("start-tribunal-bridge-dark-2560x1600@125", 0x1318cac62f435dab),
     ("start-tribunal-bridge-dark-2560x1600@125@120", 0x44a287a20afacf62),
     ("start-tribunal-bridge-dark-portrait@150", 0xbce883e2f0da0fb4),
     ("start-tribunal-bridge-dark-portrait@150@120", 0xd0d6ebd6bf1407e2),
     ("start-tribunal-bridge-light-1366", 0x0cc33f51bf69f3a5),
-    ("start-tribunal-mobile-suit-dark-1366", 0x029ee23345df4685),
-    ("start-tribunal-mobile-suit-dark-2560x1600@125", 0x3ae5dfdc941a1699),
-    ("start-tribunal-mobile-suit-dark-2560x1600@125@120", 0xa41a7042ae4638fd),
-    ("start-tribunal-mobile-suit-dark-portrait@150", 0x821a29ff6daf26c6),
-    ("start-tribunal-mobile-suit-dark-portrait@150@120", 0x385829470cdead9f),
-    ("start-tribunal-mobile-suit-light-1366", 0x1035b796e30b7a53),
-    ("start-tribunal-divergence-dark-1366", 0xe2a06babf4786498),
-    ("start-tribunal-rampart-dark-1366", 0x1cd87d3ea945dc1d),
-    ("start-tribunal-rampart-light-1366", 0x37aaa5190a707a95),
-    ("start-tribunal-glitch-dark-1366", 0x31ebb44eb11a1cba),
-    ("start-tribunal-off-world-dark-1366", 0x38d24b337a811bfe),
-    ("start-tribunal-lensing-dark-1366", 0x18056c074fa36191),
-    ("start-tribunal-lensing-light-1366", 0x301428faf35de803),
-    ("start-tribunal-vanguard-dark-1366", 0xe01359232ac1ffa4),
-    ("start-tribunal-positron-light-1366", 0x4da50dc33f47a82b),
-    ("start-tribunal-grid-dark-1366", 0x3febd1e69bd05894),
-    ("start-tribunal-mother-dark-1366", 0xd2e8f31cebcd933c),
-    ("start-tribunal-refinement-light-1366", 0x8791e80966fde7c9),
-    ("start-tribunal-dusk-light-1366", 0x2e22df7fa7820a7f),
-    ("start-tribunal-drift-dark-1366", 0x39b3998289022d59),
-    ("start-tribunal-halftone-dark-1366", 0x78e30dcc8a50addb),
-    ("start-tribunal-halftone-light-1366", 0xb426479019fb156f),
-    ("start-tribunal-spiral-dark-1366", 0x584806fbb9641ef1),
-    ("start-tribunal-ledger-dark-1366", 0x92284bd3ecb89719),
-    ("start-tribunal-undercity-dark-1366", 0x5465d10dc222b76a),
-    ("start-tribunal-wildmetal-dark-1366", 0x54cb89342c1bb6a4),
-    ("start-tribunal-wildmetal-light-1366", 0x9bfc7f0d4615e981),
+    ("start-tribunal-mobile-suit-dark-1366", 0xc02fa2ce482bd4ea),
+    ("start-tribunal-mobile-suit-dark-2560x1600@125", 0x8a88fd3f00255b9d),
+    ("start-tribunal-mobile-suit-dark-2560x1600@125@120", 0xcdbb02da398e0eaf),
+    ("start-tribunal-mobile-suit-dark-portrait@150", 0xba67e813a53f1b9f),
+    ("start-tribunal-mobile-suit-dark-portrait@150@120", 0xaf9ff967f0dcbfa2),
+    ("start-tribunal-mobile-suit-light-1366", 0xfa2c253afb550d21),
+    ("start-tribunal-divergence-dark-1366", 0xdc87e3849f0d78ed),
+    ("start-tribunal-rampart-dark-1366", 0x2775535bca4e4c1a),
+    ("start-tribunal-rampart-light-1366", 0x02b7e7baddd7d8a8),
+    ("start-tribunal-glitch-dark-1366", 0x631afb9cce23aace),
+    ("start-tribunal-off-world-dark-1366", 0xfa4d3dbc4c9a1b8e),
+    ("start-tribunal-lensing-dark-1366", 0x10e5e53e188ce527),
+    ("start-tribunal-lensing-light-1366", 0xf15834ec79434c39),
+    ("start-tribunal-vanguard-dark-1366", 0xef82c9997ef6d62d),
+    ("start-tribunal-positron-light-1366", 0x843c4ba3cc92ae9c),
+    ("start-tribunal-grid-dark-1366", 0x3d7e9e2974f9a91f),
+    ("start-tribunal-mother-dark-1366", 0xe2afadd412ced9e8),
+    ("start-tribunal-refinement-light-1366", 0xa8b9b4204f90f0f0),
+    ("start-tribunal-dusk-light-1366", 0x959680a66ea486c3),
+    ("start-tribunal-drift-dark-1366", 0xd073d92151c4578b),
+    ("start-tribunal-halftone-dark-1366", 0x6bc23d5426aa9373),
+    ("start-tribunal-halftone-light-1366", 0xb9912d2d8f306db1),
+    ("start-tribunal-spiral-dark-1366", 0xc0079c98816075ff),
+    ("start-tribunal-ledger-dark-1366", 0xf70d5aefe47d93d3),
+    ("start-tribunal-undercity-dark-1366", 0x6427fb3a92c5257f),
+    ("start-tribunal-wildmetal-dark-1366", 0x1b9b2a63e185851f),
+    ("start-tribunal-wildmetal-light-1366", 0xcfb2dd5c7bd8b38d),
 ];
 
 /// Every preview `style` (named `id`) draws over the shots, against the
@@ -5855,8 +5947,8 @@ fn tribunals_side_slabs_are_drawn_at_their_lean() {
             let mut sum = [0.0f32; 3];
             for (dy, dx) in (0..5).flat_map(|dy| (0..5).map(move |dx| (dy, dx))) {
                 let at = ((py + dy) * p.w as usize + px + dx) * 4;
-                for c in 0..3 {
-                    sum[c] += f32::from(p.pixels[at + c]) / 25.0;
+                for (c, sum) in sum.iter_mut().enumerate() {
+                    *sum += f32::from(p.pixels[at + c]) / 25.0;
                 }
             }
             sum

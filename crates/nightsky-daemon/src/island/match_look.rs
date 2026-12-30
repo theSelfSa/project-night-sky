@@ -45,7 +45,7 @@ fn draws_the_look_in_each_wallpapers_colours() {
     for file in files {
         let Ok(p) = nightsky_win::picture::decode(&file.display().to_string(), |_, _| (w, h)) else { continue };
         let key = crate::vibe::colours::key_of(&file).expect("a key");
-        let look = Look { theme: &id, layers: &none, source: Source::Follow(AccentSource::Wallpaper), all: true, turn: true };
+        let look = Look { theme: &id, layers: &none, source: Source::Follow(AccentSource::Wallpaper), all: true, turn: true, glass: None };
         let (theme, _) = nightsky_theme::look::draw(look, &[], key.mode(), |_| Some(key.colour.unwrap_or(0x808080)));
         let theme = Arc::new(theme);
         let (mut out, size) = (p.pixels, (p.width, p.height));

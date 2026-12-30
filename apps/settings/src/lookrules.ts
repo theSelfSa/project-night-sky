@@ -2,12 +2,28 @@
 // A choice always shows: a theme brings all of itself, and what it took the
 // place of can be kept with one click.
 
+import type { Glass } from './api'
+
 /** A look as it's chosen: everything's, or a part's own. */
-export type Worn = { theme?: string | null; colour?: string | null; colour_all?: boolean | null; layers?: Record<string, string> | null; glass?: boolean | null; mode?: string | null; font?: string | null }
+export type Worn = { theme?: string | null; colour?: string | null; colour_all?: boolean | null; layers?: Record<string, string> | null; glass?: Glass; mode?: string | null; font?: string | null }
 
 const mixed = (look: Worn) => Object.values(look.layers ?? {}).some(Boolean)
 const fixed = (mode?: string | null) => mode === 'light' || mode === 'dark'
 export const picked = (look: Worn) => (look.colour?.startsWith('#') ? look.colour : null)
+
+/** How much shows through each kind of glass (nightsky_theme::FROSTED and CLEAR). */
+export const FROSTED = 0.55
+export const CLEAR = 0.88
+
+/** How much shows through, 0 to 1; nothing where the theme says. */
+export function seen(look: Worn): number | null {
+  const g = look.glass
+  return typeof g === 'number' ? g : g === 'solid' ? 0 : g === 'frosted' ? FROSTED : g === 'clear' || (g === true && (look.theme || 'graphite') === 'graphite') ? CLEAR : null
+}
+/** The kind of glass that comes nearest. */
+export const glassOf = (see: number) => (see < 0.05 ? 'solid' : see < 0.72 ? 'frosted' : 'clear')
+/** An amount as it's kept: by its name where it has one. */
+export const glassAt = (see: number): Glass => (see <= 0 ? 'solid' : see === FROSTED ? 'frosted' : see === CLEAR ? 'clear' : see)
 
 /** Another theme, in its own colours. Light or dark stays as you have it,
  * unless it was the wallpaper's, or the theme comes only the other way. */
@@ -43,7 +59,9 @@ export function lookWords(look: Worn, theme: string): string {
     : look.colour === 'windows' ? 'in Windows’ colour'
     : look.colour === 'cover' ? 'with the colour of what’s playing'
     : mixed(look) ? 'mixed with other themes' : 'in its own colours'
-  return [`${theme} ${colours}`, fixed(look.mode) ? `always ${look.mode}` : '', look.font ? `in ${look.font}` : ''].filter(Boolean).join(', ')
+  const see = seen(look)
+  const glass = see === null ? '' : { solid: 'solid', frosted: 'as frosted glass', clear: 'as clear glass' }[glassOf(see)]
+  return [`${theme} ${colours}`, glass, fixed(look.mode) ? `always ${look.mode}` : '', look.font ? `in ${look.font}` : ''].filter(Boolean).join(', ')
 }
 
 /** `the dock, the island and Start` */

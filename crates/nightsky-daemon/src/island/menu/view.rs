@@ -1325,8 +1325,14 @@ fn paint(g: &Gfx, c: &Card, lines: &[Line], at: Option<usize>, fade: f32, bitmap
     let h = (c.at.h * (0.4 + 0.6 * open)).round();
     let card = Rect::new(ROOM, if c.up { ROOM + c.at.h - h } else { ROOM }, c.at.w, h);
     let a = fade * (0.35 + 0.65 * open);
-    g.fill_round(rect(card.x + 2.0, card.y + 4.0, card.w, card.h), 4.0, kit.shadow.rgb, 0.35 * kit.shadow.alpha.min(1.0) * a);
-    g.fill_round(rect(card.x, card.y, card.w, card.h), 4.0, tk.screen, 0.97 * a);
+    let clear = tk.sees_through(tk.panel_material);
+    if let Some(glass) = &g.glass {
+        let k = g.scale;
+        glass.place(card.x * k, card.y * k, card.w * k, card.h * k, 4.0 * k, if clear { a } else { 0.0 });
+    }
+    let corners = |dx: f32, dy: f32| [(card.x + dx, card.y + dy), (card.right() + dx, card.y + dy), (card.right() + dx, card.bottom() + dy), (card.x + dx, card.bottom() + dy)];
+    g.shadow(&corners(2.0, 4.0), &corners(0.0, 0.0), kit.shadow.rgb, 0.35 * kit.shadow.alpha.min(1.0) * a);
+    g.fill_round(rect(card.x, card.y, card.w, card.h), 4.0, tk.screen, if clear { tk.face() } else { 0.97 } * a);
     g.stroke_round(rect(card.x + 0.5, card.y + 0.5, card.w - 1.0, card.h - 1.0), 4.0, kit.rim.1, a, kit.rim.0);
     let inner = rect(card.x + 1.0, card.y + place::PAD, card.w - 2.0, (card.h - 2.0 * place::PAD).max(0.0));
     g.push_clip(inner);

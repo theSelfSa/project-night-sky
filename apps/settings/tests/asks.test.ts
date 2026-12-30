@@ -43,9 +43,7 @@ test('what a request says to do is known', () => {
   // One line of code each, so an op and its `do` are read together.
   const todo = (op: string) => all(source, new RegExp(`op: '${op}', do: '(\\w+)'`, 'g'))
   const part = (op: string) => arms(channel.slice(channel.indexOf(`            "${op}" =>`)).split(/\n {12}"/, 2).join('\n'))
-  // Stop it, and turn it back on.
-  assert.deepEqual(all(read('../src/parts/glass.tsx'), /\bgo\('(\w+)'/g).filter((what) => !part('glass').has(what)), [])
-  for (const op of ['widgets', 'cutout', 'glass']) for (const what of todo(op)) assert.ok(part(op).has(what), `${op} ${what}`)
+  for (const op of ['widgets', 'cutout']) for (const what of todo(op)) assert.ok(part(op).has(what), `${op} ${what}`)
   // What's asked of the desk itself, and what's done to its widgets.
   const say = arms(daemon('desk/host/say.rs'))
   const desk = [...all(source, /\baskDesk\(\{ do: '(\w+)'/g)]

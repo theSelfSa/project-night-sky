@@ -76,7 +76,8 @@ fn the_table_has_the_fourteen_mods_each_to_a_built_in() {
     let unique: BTreeSet<&str> = KNOWN.iter().map(|k| k.id).collect();
     assert_eq!(unique.len(), 14, "no mod twice");
     for k in KNOWN {
-        assert!(!k.builtins.is_empty(), "{} holds something off", k.id);
+        // What Project Night Sky has no like of is left to it, on or off.
+        assert_eq!(k.builtins.is_empty(), k.id == "translucent-windows", "{} holds something off", k.id);
         for b in k.builtins {
             assert!(crate::mods::Builtin::find(b).is_some(), "{} names {b}, which isn't a built-in", k.id);
         }
@@ -169,53 +170,12 @@ fn slick_window_arrangement_comes_in_as_snapping() {
 }
 
 #[test]
-fn translucent_windows_comes_in_as_glass_rules() {
-    let s = [
-        ("RenderingMod.ThemeBackground", n(1)),
-        ("RenderingMod.SysColors", n(0)),
-        ("RenderingMod.AccentColorControls", n(1)),
-        ("BackgroundEffects.type", t("mica_tabbed")),
-        ("BackgroundEffects.AccentBlurBehind", t("40112233")),
-        ("FlyoutsEffects", n(1)),
-        // A rule leaving an app alone, as an older version wrote it.
-        ("RuledPrograms[0].target", t("notepad.exe")),
-        ("RuledPrograms[0].type", t("none")),
-        ("RuledPrograms[0].ExtendFrame", n(0)),
-        // A rule with its own backdrop and the inside layer.
-        ("RuledPrograms[1].target", t("calc.exe")),
-        ("RuledPrograms[1].BackgroundEffects.type", t("mica")),
-        ("RuledPrograms[1].BackgroundEffects.AccentBlurBehind", t("20AABBCC")),
-        ("RuledPrograms[1].RenderingMod.ThemeBackground", n(1)),
-        ("RuledPrograms[1].RenderingMod.AccentColorControls", n(0)),
-        // A folder.
-        ("RuledPrograms[2].target", t(r"C:\Tools")),
-        ("RuledPrograms[2].BackgroundEffects.type", t("acrylicblur")),
-        // Left over from an older version.
-        ("type", t("acrylicblur")),
-        ("CornerOption", t("default")),
-        ("TitlebarColor.ColorTitlebar", n(0)),
-    ];
+fn translucent_windows_stays_with_windhawk() {
+    let s = [("BackgroundEffects.type", t("mica_tabbed")), ("RuledPrograms[0].target", t("notepad.exe")), ("CornerOption", t("default"))];
     let p = plan_of("translucent-windows", &s);
     every_setting_named(&p, &s);
-    assert_eq!(value(&p, "glass.on"), Value::from(true));
-    assert_eq!(value(&p, "glass.default.on"), Value::from(true));
-    assert_eq!(value(&p, "glass.default.backdrop"), Value::from("tabbed"));
-    assert_eq!(value(&p, "glass.apps.notepad.exe.on"), Value::from(false));
-    assert_eq!(value(&p, "glass.apps.calc.exe.backdrop"), Value::from("mica"));
-    assert_eq!(value(&p, "glass.apps.calc.exe.inside"), Value::from(true));
-    assert!(why(&p, r"RuledPrograms[2].target").contains("per app, not per folder"));
-    assert!(why(&p, "RenderingMod.ThemeBackground").contains("never every app"));
-    assert!(why(&p, "CornerOption").contains("older version"));
-    assert!(why(&p, "BackgroundEffects.AccentBlurBehind").contains("tint"));
-    let c = reads_back(&p);
-    assert!(c.glass.on && c.glass.default.on == Some(true));
-    assert_eq!(c.glass.apps["notepad.exe"].on, Some(false));
-    assert_eq!(c.glass.apps["calc.exe"].backdrop.as_deref(), Some("mica"));
-    assert_eq!(c.glass.apps["calc.exe"].inside, Some(true));
-    // Each of the mod's backdrops.
-    for (kind, to) in [("acrylicblur", "acrylic"), ("acrylicsystem", "acrylic"), ("mica", "mica"), ("none", "leave")] {
-        assert_eq!(value(&plan_of("translucent-windows", &[("BackgroundEffects.type", t(kind))]), "glass.default.backdrop"), Value::from(to));
-    }
+    assert!(p.rows.iter().all(|r| r.to.is_none()));
+    assert!(why(&p, "BackgroundEffects.type").contains("keep this mod"));
 }
 
 #[test]
@@ -526,7 +486,7 @@ fn each_mod_holds_off_its_own_built_in() {
     let expect = [
         ("windows-animations", &["nightsky-window-motion"][..]),
         ("slick-window-arrangement", &["nightsky-arrangement"]),
-        ("translucent-windows", &["nightsky-glass"]),
+        ("translucent-windows", &[]),
         ("windows-11-notification-center-styler", &["nightsky-panels"]),
         ("windows-11-start-menu-styler", &["nightsky-start", "nightsky-win-key"]),
         ("windows-11-taskbar-styler", &["nightsky-dock"]),

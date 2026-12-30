@@ -133,7 +133,7 @@ without it.
 | `input.dial` | see dial presses and turns |
 | `media` | see what's playing |
 | `overlay` | draw small panels on the screen |
-| `glass` | ask Glass to change how the apps listed on its page look |
+| `glass` | nothing any more; still taken, so an older mod runs |
 
 ## Events
 
@@ -201,7 +201,7 @@ goes on, then carries on from that line.
 | `input.send` | `nightsky.keys("ctrl+s")`, `nightsky.text("hello")` |
 | `media` | `nightsky.media()`: what's playing, as the `media` event gives it |
 | `overlay` | `nightsky.overlay.new{…}` (below) |
-| `glass` | `nightsky.glass.backdrop(app, {…})`, `.recipe(app, name)`, `.clear(app)` (below) |
+| `glass` | `nightsky.glass.backdrop` and `.recipe` answer `false` and why: Glass for other apps is gone |
 
 Everything a mod shows is labelled with its name: a chip reads `Focus chime · Now in Code`.
 Windows running as administrator can be activated and closed, nothing else, and Project Night Sky's own
@@ -246,26 +246,6 @@ local w, h = o:size()     -- an overlay over a window takes the window's size
 deep) for your mod alone, in `%LOCALAPPDATA%\Project Night Sky\mods\<id>\store.json`. It's written 2 s after
 the last change and when the mod stops. 256 KB at most: a `set` past that raises. `set(key, nil)`
 removes a key.
-
-## Glass
-
-With `glass`, a mod can ask Project Night Sky's Glass to style **apps listed in one of the mod's own
-`app_list` settings** — so every app a mod changes is one the user typed in.
-
-```lua
-nightsky.glass.backdrop("notepad.exe", { kind = "acrylic", dark_title = true, corners = "round" })
-nightsky.glass.recipe("notepad.exe", "alpha-text")
-nightsky.glass.clear("notepad.exe")
-```
-
-- `backdrop` options: `kind` (`acrylic`, `mica`, `tabbed`, `none`), `dark_title`, `corners`
-  (`round`, `small`, `square`), `border` (`#RRGGBB` or `none`), `title` (`#RRGGBB`), `extend`.
-- Recipes are Project Night Sky's own: `transparent-classic`, `alpha-text`, `dark-colours`, `keep-backdrop`.
-  A recipe needs the app switched on for Glass's inside layer in Settings › Windows › Glass, which a mod can't
-  do; the inside layer then applies its recipes together.
-- The user's own rule for an app always wins; Glass's safety rules (no games, administrator or
-  protected apps, browsers; see [GLASS.md](GLASS.md)) still apply. Both return `false` and why when Glass is off.
-- What a mod asked for ends with it: off, stopped or removed, Glass forgets it.
 
 ## Budgets: a broken mod never breaks Project Night Sky
 

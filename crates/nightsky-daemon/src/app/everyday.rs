@@ -377,6 +377,12 @@ impl App {
     pub(super) fn on_engine_config(&mut self) {
         // The wall reads what it plays where again, for the next change.
         self.wall.engine_changed();
+        self.engine_plays_anew();
+    }
+
+    /// What Wallpaper Engine plays may be another now (chosen in it, or it
+    /// started or stopped): the dock and the widgets look again.
+    pub(super) fn engine_plays_anew(&mut self) {
         self.everyday_menu();
         self.desk.repaint();
     }

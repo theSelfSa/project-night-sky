@@ -2,7 +2,7 @@
 //! Project Night Sky's features does is on, that feature holds off, so only one of them
 //! does it. The table is `nightsky_engine::windhawk::KNOWN`, all fourteen mods.
 //!
-//! Window motion, snapping, Glass, Alt+Tab and the island watch Windhawk
+//! Window motion, snapping, Alt+Tab and the island watch Windhawk
 //! where they run. The dock, Win+A and Win+N, the Win key and the dock's
 //! Start are held here, in the settings the daemon runs on (the file is
 //! never written): the dock off, so Windows' taskbar is back for the taskbar
@@ -123,7 +123,6 @@ mod tests {
         let own = [
             (nightsky_win::window_motion::WINDOWS_ANIMATIONS, "nightsky-window-motion"),
             (nightsky_win::window_motion::SLICK_ARRANGEMENT, "nightsky-arrangement"),
-            (nightsky_glass::WINDHAWK_MOD, "nightsky-glass"),
             (super::super::switcher::WINDHAWK_ALT_TAB, "nightsky-switcher"),
         ];
         for (id, builtin) in own {

@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 
 use nightsky_engine::Action;
 use nightsky_engine::mods::toml;
-use mlua::{Function, LightUserData, Lua, Table, UserData, UserDataMethods, Value as LuaValue, VmState};
+use mlua::{Function, LightUserData, Lua, MultiValue, Table, UserData, UserDataMethods, Value as LuaValue, VmState};
 use serde_json::{Value, json};
 
 use super::overlay::{self, Order, Place};
@@ -48,10 +48,6 @@ static WAIT_MARK: u8 = 0;
 pub fn wait_mark() -> LightUserData {
     LightUserData(std::ptr::addr_of!(WAIT_MARK) as *mut std::ffi::c_void)
 }
-/// Inside-layer recipes Glass has, by name.
-pub const RECIPES: [&str; 4] = ["transparent-classic", "alpha-text", "dark-colours", "keep-backdrop"];
-const BACKDROPS: [&str; 4] = ["acrylic", "mica", "tabbed", "none"];
-const CORNERS: [&str; 3] = ["round", "small", "square"];
 
 fn err(text: impl Into<String>) -> mlua::Error {
     mlua::Error::runtime(text.into())
@@ -211,7 +207,7 @@ pub fn build(lua: &Lua, w: &Wanted, st: &Rc<ModState>, out: &Arc<Outlets>) -> ml
         nightsky.set("media", refused(lua, "media", "media")?)?;
     }
     overlays(lua, &nightsky, has("overlay"), st, out)?;
-    glass(lua, &nightsky, has("glass"), st, &send)?;
+    glass(lua, &nightsky, has("glass"))?;
 
     nightsky.set_readonly(true);
     lua.set_named_registry_value(NIGHTSKY, nightsky.clone())?;
@@ -664,109 +660,17 @@ fn overlays(lua: &Lua, nightsky: &Table, granted: bool, st: &Rc<ModState>, out: 
     nightsky.set("overlay", t)
 }
 
-/// The app, if it's in one of the mod's own app lists.
-fn listed(st: &ModState, app: &str, what: &str) -> mlua::Result<String> {
-    let app = app.trim().to_ascii_lowercase();
-    if app.is_empty() || app.contains(['/', '\\']) {
-        return Err(err(format!("nightsky.glass.{what}: an app is its file name, like notepad.exe")));
-    }
-    let listed = nightsky_engine::mods::listed_apps(&st.manifest, &st.settings.borrow());
-    if !listed.iter().any(|a| a.eq_ignore_ascii_case(&app)) {
-        return Err(err(format!("nightsky.glass.{what}: {app} isn't in one of this mod's app lists, so the user didn't pick it")));
-    }
-    Ok(app)
-}
-
-fn glass(lua: &Lua, nightsky: &Table, granted: bool, st: &Rc<ModState>, send: &Send) -> mlua::Result<()> {
+/// Glass on other apps' windows, which Project Night Sky no longer does: a mod
+/// that asks hears so, and goes on.
+fn glass(lua: &Lua, nightsky: &Table, granted: bool) -> mlua::Result<()> {
     if !granted {
         return nightsky.set("glass", refused_table(lua, "glass", &["backdrop", "recipe", "clear"], "glass")?);
     }
     let t = lua.create_table()?;
-    let (s, sent) = (st.clone(), send.clone());
-    t.set(
-        "backdrop",
-        lua.create_function(move |_, (app, options): (String, Option<Table>)| -> mlua::Result<(bool, Option<String>)> {
-            let app = listed(&s, &app, "backdrop")?;
-            let mut rule = serde_json::Map::new();
-            if let Some(o) = &options {
-                for pair in o.pairs::<String, LuaValue>() {
-                    let (key, value) = pair?;
-                    let text = |v: &LuaValue| -> mlua::Result<String> {
-                        match v {
-                            LuaValue::String(s) => Ok(s.to_string_lossy().to_ascii_lowercase()),
-                            _ => Err(err(format!("nightsky.glass.backdrop: {key} is text"))),
-                        }
-                    };
-                    let colour = |v: &str| v.len() == 7 && v.starts_with('#') && v[1..].chars().all(|c| c.is_ascii_hexdigit());
-                    match key.as_str() {
-                        "kind" => match text(&value)? {
-                            k if BACKDROPS.contains(&k.as_str()) => drop(rule.insert("backdrop".into(), json!(k))),
-                            k => return Err(err(format!("nightsky.glass.backdrop: no kind \"{k}\" ({})", BACKDROPS.join(", ")))),
-                        },
-                        "dark_title" => match value {
-                            LuaValue::Boolean(b) => drop(rule.insert("dark".into(), json!(if b { "on" } else { "off" }))),
-                            _ => return Err(err("nightsky.glass.backdrop: dark_title is true or false")),
-                        },
-                        "corners" => match text(&value)? {
-                            c if CORNERS.contains(&c.as_str()) => drop(rule.insert("corners".into(), json!(c))),
-                            c => return Err(err(format!("nightsky.glass.backdrop: no corners \"{c}\" ({})", CORNERS.join(", ")))),
-                        },
-                        "border" => match text(&value)? {
-                            b if b == "none" || colour(&b) => drop(rule.insert("border".into(), json!(b))),
-                            _ => return Err(err("nightsky.glass.backdrop: border is #rrggbb or none")),
-                        },
-                        "title" => match text(&value)? {
-                            c if colour(&c) => drop(rule.insert("title".into(), json!(c))),
-                            _ => return Err(err("nightsky.glass.backdrop: title is #rrggbb")),
-                        },
-                        "extend" => match value {
-                            LuaValue::Boolean(b) => drop(rule.insert("extend".into(), json!(b))),
-                            _ => return Err(err("nightsky.glass.backdrop: extend is true or false")),
-                        },
-                        other => return Err(err(format!("nightsky.glass.backdrop: no option \"{other}\" (kind, dark_title, corners, border, title, extend)"))),
-                    }
-                }
-            }
-            if !s.context.borrow().glass_on {
-                return Ok((false, Some("Glass is off in Settings".into())));
-            }
-            s.glass.borrow_mut().insert(app.clone());
-            sent(json!({ "op": "mod_glass", "do": "backdrop", "app": app, "rule": Value::Object(rule) }))?;
-            Ok((true, None))
-        })?,
-    )?;
-    let (s, sent) = (st.clone(), send.clone());
-    t.set(
-        "recipe",
-        lua.create_function(move |_, (app, recipe): (String, String)| -> mlua::Result<(bool, Option<String>)> {
-            let app = listed(&s, &app, "recipe")?;
-            if !RECIPES.contains(&recipe.as_str()) {
-                return Err(err(format!("nightsky.glass.recipe: no recipe \"{recipe}\" ({})", RECIPES.join(", "))));
-            }
-            let context = s.context.borrow();
-            if !context.glass_on {
-                return Ok((false, Some("Glass is off in Settings".into())));
-            }
-            if !context.glass_inside.iter().any(|a| a.eq_ignore_ascii_case(&app)) {
-                return Ok((false, Some(format!("the inside layer is off for {app} in Settings › Windows › Glass"))));
-            }
-            drop(context);
-            s.glass.borrow_mut().insert(app.clone());
-            sent(json!({ "op": "mod_glass", "do": "recipe", "app": app, "recipe": recipe }))?;
-            Ok((true, None))
-        })?,
-    )?;
-    let (s, sent) = (st.clone(), send.clone());
-    t.set(
-        "clear",
-        lua.create_function(move |_, app: String| {
-            let app = listed(&s, &app, "clear")?;
-            if s.glass.borrow_mut().remove(&app) {
-                sent(json!({ "op": "mod_glass", "do": "clear", "app": app }))?;
-            }
-            Ok(())
-        })?,
-    )?;
+    for name in ["backdrop", "recipe"] {
+        t.set(name, lua.create_function(|_, _: MultiValue| Ok((false, "Glass for other apps is no longer available")))?)?;
+    }
+    t.set("clear", lua.create_function(|_, _: MultiValue| Ok(()))?)?;
     t.set_readonly(true);
     nightsky.set("glass", t)
 }

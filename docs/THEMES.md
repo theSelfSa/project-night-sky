@@ -6,13 +6,13 @@ their motion are in the code, so a theme can't break them.
 
 Project Night Sky comes with twenty-five themes. The one it starts on is Graphite. Older ones are kept in the
 source under [`themes/set-aside`](../crates/nightsky-theme/themes/set-aside), and Settings can add any of
-those files as it is. Crystal is now Graphite's See-through panels switch. Yours live in
+those files as it is. Crystal is now Glass on Clear. Yours live in
 `%APPDATA%\Project Night Sky\themes`, a folder each, and take effect the moment a file is saved. Settings › Themes
 shows them all, and Make your own makes and edits them without touching a file.
 
 Each theme also sets the mouse pointer: `pointer` picks one of eight designs, painted in the
 theme's own colours. Pointers are replaced in memory and Windows' pointer settings are never
-written, so turning Mouse pointers off, quitting or a crash all land back on your own. The
+written, so turning Mouse pointers off, closing it or a crash all land back on your own. The
 same switch covers the private pointers apps carry for common jobs, such as dragging a panel divider.
 
 ## A theme file
@@ -104,6 +104,7 @@ light_from = "07:00"     # for "hours"
 dark_from = "19:00"
 mode_windows = true      # Windows goes light and dark with Project Night Sky
 font = "Segoe UI"        # for words and titles; unset, the theme's
+glass = "clear"          # "solid", "frosted", "clear" or how much shows through, 0 to 1; unset, the theme's own
 
 [appearance.layers]      # parts of other themes: colour, glass, shape, motion, type, pointer, effects
 motion = "sumi"
@@ -185,8 +186,9 @@ nightskyd's own offline previews and writes a page to `target/gallery/index.html
 | `wheel-material` | material | `@material` | The wheel's disc |
 | `island-material` | material | `@material` | The island |
 | `panel-material` | material | `@material` | Panels, and tools that float over your work |
+| `see-through` | number | `0.55` | How much of what's behind shows through, 0 to 1 |
 | `frost` | colour | `#0E0911` | The tint over the blurred screen |
-| `frost-strength` | number | `0.5` | How strong that tint is, 0 to 1 |
+| `frost-strength` | number | `0.5` | How strong that tint is where nothing shows through, 0 to 1 |
 
 ### Armour
 
@@ -196,7 +198,7 @@ nightskyd's own offline previews and writes a page to `target/gallery/index.html
 | `plate-lit` | colour | `#4A3748` | The tone laid over plates where light falls |
 | `plate-lit-mix` | number | `0.5` | How strong that tone is, 0 to 1 |
 | `plate-ink` | colour | `@ink` | Text and icons on plates |
-| `plate-opacity` | number | `0.82` | How solid plates are, 0 to 1 |
+| `plate-opacity` | number | `0.82` | How solid plates are where nothing shows through, 0 to 1 |
 | `hot-shade` | colour | `#4A0D18` | The chosen plate in shadow |
 | `hot-lit` | colour | `#8E1A2C` | The chosen plate in light |
 | `hot-ink` | colour | `#FFFFFF` | Text and icons on the chosen plate |
@@ -212,7 +214,7 @@ nightskyd's own offline previews and writes a page to `target/gallery/index.html
 | `machine` | colour | `#0C080D` | The bearing ring and dark machinery |
 | `bolt` | colour | `#3A2B38` | Bolts and rivets |
 | `screen` | colour | `#09060B` | Screens that show text |
-| `screen-opacity` | number | `0.86` | How solid screens are, 0 to 1 |
+| `screen-opacity` | number | `0.86` | How solid screens are where nothing shows through, 0 to 1 |
 | `blade-shade` | colour | `#1D141C` | Shutter blades, one tone |
 | `blade-lit` | colour | `#2A1E28` | Shutter blades, the other |
 
@@ -221,7 +223,7 @@ nightskyd's own offline previews and writes a page to `target/gallery/index.html
 | Value | Kind | Default | What it changes |
 | --- | --- | --- | --- |
 | `panel` | colour | `#050307` | Panels and floating tools |
-| `panel-opacity` | number | `0.72` | How solid they are, 0 to 1 |
+| `panel-opacity` | number | `0.72` | How solid they are where nothing shows through, 0 to 1 |
 | `panel-edge` | colour | `@ink` | Their hairline rim |
 
 ### Island
@@ -232,7 +234,7 @@ nightskyd's own offline previews and writes a page to `target/gallery/index.html
 | `island-doors` | true or false | `true` | Doors that open on bigger changes |
 | `island-top` | colour | `#120C16` | No longer used, kept so older themes read |
 | `island-bottom` | colour | `#050307` | The island's tint at the bottom |
-| `island-strength` | number | `0.56` | How strong that tint is over the blur, 0 to 1 |
+| `island-strength` | number | `0.56` | No longer used, kept so older themes read |
 | `island-rim` | colour | `#FFFFFF` | The light along its edge |
 | `island-sheen` | number | `0.1` | The light across its top, 0 to 1 |
 | `island-solid` | colour | `@panel` | The island where nothing shows through |
@@ -243,7 +245,7 @@ nightskyd's own offline previews and writes a page to `target/gallery/index.html
 | --- | --- | --- | --- |
 | `dock-form` | form | `@island_form` | The dock's body: clamp, shutter, elbow or vee |
 | `dock-material` | material | `@island_material` | What the dock is made of: glass, frost, solid or amoled |
-| `dock-strength` | number | `@island_strength` | How strong the dock's tint is over the blur, 0 to 1 |
+| `dock-strength` | number | `@island_strength` | No longer used, kept so older themes read |
 | `dock-solid` | colour | `@island_solid` | The dock where nothing shows through |
 | `dock-border` | colour | `@outline` | The line round the dock and the parts on it |
 | `dock-border-width` | number | `@outline_width` | How thick that line is |

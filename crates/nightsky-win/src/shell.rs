@@ -48,6 +48,14 @@ pub fn alert(title: &str, text: &str) {
     unsafe { MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(title), MB_OK | MB_ICONERROR) };
 }
 
+/// A plain Windows question, for when nothing else can ask one. True for Yes;
+/// No is what Enter and Esc give.
+pub fn question(title: &str, text: &str) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{IDYES, MB_DEFBUTTON2, MB_ICONINFORMATION, MB_SETFOREGROUND, MB_TOPMOST, MB_YESNO, MessageBoxW};
+    // SAFETY: both strings outlive the call.
+    unsafe { MessageBoxW(None, &HSTRING::from(text), &HSTRING::from(title), MB_YESNO | MB_DEFBUTTON2 | MB_ICONINFORMATION | MB_SETFOREGROUND | MB_TOPMOST) == IDYES }
+}
+
 /// Runs `program` as administrator, unseen, after Windows has asked you, and
 /// waits for it. Gives its exit code, or why it didn't run.
 pub fn run_as_admin(program: &str, args: &str) -> Result<u32, String> {

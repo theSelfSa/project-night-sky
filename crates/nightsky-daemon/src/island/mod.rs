@@ -467,9 +467,9 @@ pub fn sample_wheel(config: &nightsky_engine::Config) -> WheelView {
     WheelView { title: "System".into(), items, index: Some(1), sticky: true, ..Default::default() }
 }
 
-/// Windows' "Transparency effects" switch.
+/// Windows lets anything be see-through now.
 pub fn windows_glass() -> bool {
-    gfx::transparency_on()
+    nightsky_win::system::see_through()
 }
 
 /// Windows' "Animation effects" switch.

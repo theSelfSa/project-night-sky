@@ -249,7 +249,7 @@ mod tests {
     fn a_built_in_switch_is_the_feature_s_own_setting() {
         let mut doc = DocumentMut::new();
         let on = |doc: &DocumentMut, id: &str| builtins(doc).into_iter().find(|b| b["id"] == id).unwrap()["on"].as_bool().unwrap();
-        assert_eq!(builtins(&doc).len(), 9);
+        assert_eq!(builtins(&doc).len(), 8);
         assert!(on(&doc, "nightsky-island"));
         set_builtin(&mut doc, "nightsky-island", false).unwrap();
         assert!(doc.to_string().contains("enabled = false"), "{doc}");

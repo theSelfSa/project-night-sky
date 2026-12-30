@@ -460,7 +460,7 @@ mod tests {
 
     #[test]
     fn a_change_goes_back_to_exactly_what_the_file_had() {
-        let text = "[dock]\nheight = 48 # just right\n\n[glass.apps.\"a.exe\"]\non = true\n";
+        let text = "[dock]\nheight = 48 # just right\n\n[apps.\"a.exe\"]\non = true\n";
         let mut b = Bench::new("exact", text);
         b.set(100, "dock.height", json!(60));
         b.set(100, "dock.icon", json!(30));
@@ -613,7 +613,7 @@ when = "hourly"
             ("a number", set("dock.height", json!(60))),
             ("taken out", set("dock.height", Value::Null)),
             ("a new one", set("dock.gap", json!(4))),
-            ("a new table", set("glass.on", json!(true))),
+            ("a new table", set("quick_look.on", json!(true))),
             ("a list", set("dock.hide_except", json!(["mpv", "x"]))),
             ("the only one in a table", set("island.size", Value::Null)),
             ("a key on a line", Box::new(|d| config::set_mapping(d, "", "ctrl+alt+l", Some(&json!("keys:c"))).unwrap())),

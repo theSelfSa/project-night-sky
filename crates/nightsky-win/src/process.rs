@@ -217,6 +217,23 @@ unsafe extern "system" fn on_crash(info: *const EXCEPTION_POINTERS) -> i32 {
     CONTINUE_SEARCH
 }
 
+/// Writes a small dump of another process of yours to `path`: what each of its
+/// threads is doing.
+pub fn dump(pid: u32, path: &std::path::Path) -> Result<(), String> {
+    use windows::Win32::System::Threading::{OpenProcess, PROCESS_DUP_HANDLE, PROCESS_QUERY_INFORMATION, PROCESS_VM_READ};
+    // SAFETY: both handles are closed here.
+    unsafe {
+        let process = OpenProcess(PROCESS_QUERY_INFORMATION | PROCESS_VM_READ | PROCESS_DUP_HANDLE, false, pid).map_err(|e| e.message())?;
+        let done = CreateFileW(&HSTRING::from(path.as_os_str()), FILE_GENERIC_WRITE.0, FILE_SHARE_NONE, None, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, None).and_then(|file| {
+            let done = MiniDumpWriteDump(process, pid, file, MiniDumpNormal, None, None, None);
+            let _ = CloseHandle(file);
+            done
+        });
+        let _ = CloseHandle(process);
+        done.map_err(|e| e.message())
+    }
+}
+
 /// Your account as Windows names it, `PC\you`.
 pub fn user() -> Option<String> {
     let mut name = [0u16; 512];

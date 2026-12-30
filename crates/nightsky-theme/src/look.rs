@@ -25,7 +25,7 @@ pub const LAYERS: &[(&str, &str)] = &[
 fn layer_of(spec: &Spec) -> Option<&'static str> {
     Some(match (spec.kind, spec.group, spec.field) {
         (Kind::Color | Kind::Palette, ..) | (_, _, "plate_lit_mix") => "colour",
-        (Kind::Material, ..) | (_, _, "frost_strength" | "plate_opacity" | "hot_opacity" | "screen_opacity" | "panel_opacity" | "island_strength" | "island_sheen" | "dock_strength") => "glass",
+        (Kind::Material, ..) | (_, _, "see_through" | "frost_strength" | "plate_opacity" | "hot_opacity" | "screen_opacity" | "panel_opacity" | "island_strength" | "island_sheen" | "dock_strength") => "glass",
         (Kind::Form, ..) | (_, _, "island_doors" | "outline_width" | "dock_border_width") => "shape",
         (Kind::Motion, ..) => "motion",
         (Kind::Font, ..) => "type",
@@ -71,6 +71,9 @@ pub struct Look<'a> {
     /// Any theme goes as light or dark as asked, even one that comes only the
     /// other way: for Dark, Light, and light and dark with the wallpaper.
     pub turn: bool,
+    /// How much of what's behind shows through, 0 (solid) to 1; none: as much
+    /// as the theme asks for.
+    pub glass: Option<f32>,
 }
 
 /// The theme this look comes to. `colour` gives the wallpaper's and Windows'
@@ -116,7 +119,7 @@ pub fn draw(look: Look, mine: &[Pack], mode: Mode, colour: impl Fn(Source) -> Op
     if mixed {
         theme = theme.settled();
     }
-    (theme, problems)
+    (theme.glazed(look.glass), problems)
 }
 
 impl Theme {
@@ -135,7 +138,7 @@ mod tests {
     use crate::{builtins, by_id, readability, resolve};
 
     fn look<'a>(theme: &'a str, layers: &'a BTreeMap<String, String>) -> Look<'a> {
-        Look { theme, layers, source: Source::Theme, all: false, turn: false }
+        Look { theme, layers, source: Source::Theme, all: false, turn: false, glass: None }
     }
 
     #[test]
@@ -145,7 +148,7 @@ mod tests {
             for mode in [Mode::Dark, Mode::Light] {
                 let (drawn, problems) = draw(look(&pack.id, &none), &[], mode, |_| panic!("no colour is asked for"));
                 assert!(problems.is_empty());
-                assert_eq!(drawn, resolve_for(&pack.id, &[], mode).0);
+                assert_eq!(drawn, resolve_for(&pack.id, &[], mode).0.glazed(None));
             }
         }
     }
@@ -162,7 +165,7 @@ mod tests {
                 let now = &drawn.values()[i].1;
                 if layer_of(spec) == Some(layer) {
                     changed += usize::from(*now != base[i].1);
-                } else if spec.kind != Kind::Color && !spec.field.ends_with("opacity") && !spec.field.ends_with("strength") {
+                } else if spec.kind != Kind::Color && !spec.field.ends_with("opacity") && !spec.field.ends_with("strength") && spec.field != "island_sheen" {
                     // The last gate may move colours and tints, and nothing else.
                     assert_eq!(*now, base[i].1, "{layer} changed {}", spec.field);
                 }
@@ -195,25 +198,25 @@ mod tests {
     #[test]
     fn where_the_colours_come_from_and_how_far_they_go() {
         let none = BTreeMap::new();
-        let ask = |source: Source, all: bool| draw(Look { theme: "graphite", layers: &none, source, all, turn: false }, &[], Mode::Dark, |s| if s == Source::Windows { Some(0x2F6FD8) } else { Some(0x3E8E41) }).0;
-        let base = by_id("graphite");
+        let ask = |source: Source, all: bool| draw(Look { theme: "graphite", layers: &none, source, all, turn: false, glass: None }, &[], Mode::Dark, |s| if s == Source::Windows { Some(0x2F6FD8) } else { Some(0x3E8E41) }).0;
+        let base = resolve("graphite", &[], Mode::Dark).0;
         assert_eq!(Source::read("wallpaper"), Source::Follow(AccentSource::Wallpaper));
         assert_eq!((Source::read("#2F6FD8"), Source::read("theme"), Source::read("purple")), (Source::Picked(0x2F6FD8), Source::Theme, Source::Theme));
-        assert_eq!(ask(Source::Windows, false).signal, base.with_accent(0x2F6FD8).signal);
+        assert_eq!(ask(Source::Windows, false).signal, base.with_accent(0x2F6FD8).glazed(None).signal);
         assert_eq!(ask(Source::Windows, false).panel, base.panel, "only the accent");
         assert_ne!(ask(Source::Windows, true).bezel_lit, base.bezel_lit, "all of it");
         let wall = ask(Source::Follow(AccentSource::Wallpaper), true);
         assert_eq!((wall.accent_from, wall.accent_all), (Some(AccentSource::Wallpaper), true));
-        assert_eq!(wall.signal, base.with_palette(0x3E8E41).signal);
+        assert_eq!(wall.signal, base.with_palette(0x3E8E41).glazed(None).signal);
         // A cover is known only to the island, and lights only the accent.
         let cover = ask(Source::Follow(AccentSource::Cover), true);
-        assert_eq!((cover.accent_from, cover.accent_all, cover.signal), (Some(AccentSource::Cover), false, base.signal));
+        assert_eq!((cover.accent_from, cover.accent_all, cover.signal), (Some(AccentSource::Cover), false, by_id("graphite").signal));
     }
 
     #[test]
     fn a_look_with_the_wallpaper_goes_light_and_dark_in_its_colours() {
         let none = BTreeMap::new();
-        let ask = |turn: bool, mode: Mode| draw(Look { theme: "sortie", layers: &none, source: Source::Follow(AccentSource::Wallpaper), all: true, turn }, &[], mode, |_| Some(0xE59AB8)).0;
+        let ask = |turn: bool, mode: Mode| draw(Look { theme: "sortie", layers: &none, source: Source::Follow(AccentSource::Wallpaper), all: true, turn, glass: None }, &[], mode, |_| Some(0xE59AB8)).0;
         assert_eq!(ask(false, Mode::Light).mode(), Mode::Dark, "Sortie comes only dark");
         let (light, dark) = (ask(true, Mode::Light), ask(true, Mode::Dark));
         assert_eq!((light.mode(), dark.mode()), (Mode::Light, Mode::Dark));
@@ -226,6 +229,6 @@ mod tests {
     fn a_theme_that_is_gone_leaves_the_rest() {
         let layers = BTreeMap::from([("motion".to_string(), "nowhere".to_string()), ("weather".to_string(), "washi".to_string())]);
         let (t, problems) = draw(look("graphite", &layers), &[], Mode::Dark, |_| None);
-        assert_eq!((t, problems.len()), (resolve("graphite", &[], Mode::Dark).0, 1));
+        assert_eq!((t, problems.len()), (by_id("graphite"), 1));
     }
 }

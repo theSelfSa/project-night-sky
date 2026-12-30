@@ -7,8 +7,6 @@ use std::collections::BTreeMap;
 
 use crate::catalog::Material;
 use crate::colour::{contrast, hex, luminance, mix, over, readable_on};
-use crate::pack::{Mode, Pack};
-use crate::resolve::{Reading, readability, resolve};
 
 /// The few choices a theme can be made from.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -121,38 +119,14 @@ pub fn derive(s: Simple) -> BTreeMap<String, String> {
     ] {
         put(name, hex(value));
     }
-    solid_enough(out)
-}
-
-/// Raises the tints until text reads over the worst screens, white and black.
-/// Clear glass goes as far as it can, then its island and panels turn to frost.
-fn solid_enough(mut tokens: BTreeMap<String, String>) -> BTreeMap<String, String> {
-    let reads = |tokens: &BTreeMap<String, String>| {
-        let pack = Pack { id: "derived".into(), tokens: tokens.iter().map(|(k, v)| (k.replace('-', "_"), v.clone())).collect(), ..Pack::default() };
-        let (theme, _) = resolve("derived", &[pack], Mode::Dark);
-        readability(&theme).iter().all(Reading::passes)
-    };
-    for frosted in [false, true] {
-        if frosted {
-            tokens.insert("island-material".to_string(), "frost".to_string());
-            tokens.insert("panel-material".to_string(), "frost".to_string());
-        }
-        for step in 0..12 {
-            let up = step as f32 * 0.04;
-            for (name, base) in [("frost-strength", 0.5), ("plate-opacity", 0.82), ("screen-opacity", 0.86), ("panel-opacity", 0.72), ("island-strength", 0.56)] {
-                tokens.insert(name.to_string(), format!("{:.2}", (base + up).min(0.98)));
-            }
-            if reads(&tokens) {
-                return tokens;
-            }
-        }
-    }
-    tokens
+    out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pack::{Mode, Pack};
+    use crate::resolve::{readability, resolve};
     use crate::{Theme, TOKENS};
 
     fn theme_of(s: Simple) -> Theme {

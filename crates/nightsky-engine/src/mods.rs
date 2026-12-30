@@ -30,7 +30,7 @@ pub const PERMISSIONS: [(&str, &str, bool); 11] = [
     ("overlay", "Draw small panels on top of the screen", false),
     ("input.hotkeys", "Use keyboard shortcuts you set", false),
     ("input.dial", "See dial presses and turns", false),
-    ("glass", "Ask Glass to change how apps you choose look", false),
+    ("glass", "Nothing any more: Project Night Sky leaves other apps' windows as they are", false),
     ("programs", "Open programs, files and web pages", true),
     ("input.send", "Press keys and type in any app, which is as strong as running programs", true),
 ];
@@ -948,7 +948,7 @@ pub enum Flip {
 
 /// The features from phases B–H, Start and the Win key, in the order the
 /// Mods page lists them.
-pub const BUILTINS: [Builtin; 9] = [
+pub const BUILTINS: [Builtin; 8] = [
     Builtin {
         id: "nightsky-window-motion",
         name: "Window motion",
@@ -1003,14 +1003,6 @@ pub const BUILTINS: [Builtin; 9] = [
         keys: &[("island.enabled", Flip::Bool)],
     },
     Builtin {
-        id: "nightsky-glass",
-        name: "Glass",
-        about: "Other apps' windows see-through, with acrylic or mica, for the apps you choose.",
-        page: "windows/glass#glass.on",
-        windhawk: "translucent-windows",
-        keys: &[("glass.on", Flip::Bool)],
-    },
-    Builtin {
         id: "nightsky-start",
         name: "Start",
         about: "The dock's Start button opens Project Night Sky's Start, with search, in place of Windows' Start menu.",
@@ -1043,7 +1035,6 @@ fn builtin_value(path: &str, c: &crate::Config) -> Option<Value> {
         "start.win_n" => Value::Boolean(c.start.win_n),
         "start.win_key" => Value::Boolean(c.start.win_key),
         "start.button" => Value::String(c.start.button.clone()),
-        "glass.on" => Value::Boolean(c.glass.on),
         _ => return None,
     })
 }
@@ -1097,19 +1088,6 @@ pub fn trigger_keys(m: &Manifest, values: &Table) -> Vec<(String, String)> {
         .iter()
         .filter(|f| matches!(f.kind, Kind::Hotkey { trigger: true }))
         .filter_map(|f| values.get(&f.key).and_then(Value::as_str).filter(|s| !s.is_empty()).map(|s| (f.key.clone(), s.to_string())))
-        .collect()
-}
-
-/// The `app_list` values of a mod's settings, together: every app a mod may ask
-/// Glass about .
-pub fn listed_apps(m: &Manifest, values: &Table) -> Vec<String> {
-    m.settings
-        .iter()
-        .filter(|f| matches!(f.kind, Kind::AppList { .. }))
-        .filter_map(|f| values.get(&f.key).and_then(Value::as_array))
-        .flatten()
-        .filter_map(Value::as_str)
-        .map(str::to_string)
         .collect()
 }
 
@@ -1370,17 +1348,16 @@ mod tests {
             assert!(!off.is_empty() || !b.is_on(&c), "{}", b.id);
         }
         // Nothing to write when it's already as asked.
-        let glass = Builtin::find("nightsky-glass").unwrap();
-        assert!(glass.flip(&c, false).is_empty());
-        assert_eq!(glass.flip(&c, true), vec![(vec!["glass", "on"], Value::Boolean(true))]);
+        let key = Builtin::find("nightsky-win-key").unwrap();
+        assert!(key.flip(&c, key.is_on(&c)).is_empty());
+        assert_eq!(key.flip(&c, !key.is_on(&c)), vec![(vec!["start", "win_key"], Value::Boolean(!key.is_on(&c)))]);
     }
 
     #[test]
-    fn trigger_keys_and_listed_apps_come_from_the_schema() {
+    fn trigger_keys_come_from_the_schema() {
         let tint = Manifest::parse(TINT, "app-tint").unwrap();
         let values = tint.values(None).values;
         assert_eq!(trigger_keys(&tint, &values), [("toggle".to_string(), "ctrl+alt+t".to_string())]);
-        assert_eq!(listed_apps(&tint, &values), ["mspaint.exe"]);
         let mut cleared = values.clone();
         cleared.insert("toggle".into(), Value::String(String::new()));
         assert!(trigger_keys(&tint, &cleared).is_empty());

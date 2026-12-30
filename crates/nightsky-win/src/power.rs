@@ -160,13 +160,13 @@ pub fn seconds_left() -> Option<u64> {
     unsafe { GetSystemPowerStatus(&mut s) }.is_ok().then_some(s.BatteryLifeTime).filter(|t| *t != u32::MAX).map(u64::from)
 }
 
-/// Asks Windows to tell `hwnd` (WM_POWERBROADCAST) about the charger and the
-/// battery level as they change.
+/// Asks Windows to tell `hwnd` (WM_POWERBROADCAST) about the charger, the
+/// battery level and battery saver as they change.
 pub fn listen(hwnd: isize) {
     use windows::Win32::System::Power::RegisterPowerSettingNotification;
-    use windows::Win32::System::SystemServices::{GUID_ACDC_POWER_SOURCE, GUID_BATTERY_PERCENTAGE_REMAINING};
+    use windows::Win32::System::SystemServices::{GUID_ACDC_POWER_SOURCE, GUID_BATTERY_PERCENTAGE_REMAINING, GUID_POWER_SAVING_STATUS};
     use windows::Win32::UI::WindowsAndMessaging::DEVICE_NOTIFY_WINDOW_HANDLE;
-    for guid in [GUID_ACDC_POWER_SOURCE, GUID_BATTERY_PERCENTAGE_REMAINING] {
+    for guid in [GUID_ACDC_POWER_SOURCE, GUID_BATTERY_PERCENTAGE_REMAINING, GUID_POWER_SAVING_STATUS] {
         // SAFETY: registers our own window for notifications Windows sends to it.
         unsafe {
             let _ = RegisterPowerSettingNotification(windows::Win32::Foundation::HANDLE(hwnd as *mut _), &guid, DEVICE_NOTIFY_WINDOW_HANDLE);

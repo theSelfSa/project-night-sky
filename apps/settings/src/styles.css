@@ -318,7 +318,10 @@ kbd, .kcap, .cap { display: inline-block; min-width: 30px; padding: 3px 9px; bor
 .stand.top { align-items: flex-start; }
 .stand.middle { align-items: center; }
 .scene.dimmed .stand { opacity: 0.25; }
-.mini-dock, .mini-pill, .mini-start, .mini-window { background: color-mix(in srgb, var(--void) 84%, transparent); border: 1px solid var(--line-2); color: var(--ink); }
+.mini-dock, .mini-pill, .mini-start { background: color-mix(in srgb, var(--void) var(--solid, 84%), transparent); }
+.mini-dock, .mini-pill, .mini-start, .mini-wheel { backdrop-filter: blur(5px) saturate(1.5); }
+.mini-window { background: color-mix(in srgb, var(--void) 84%, transparent); }
+.mini-dock, .mini-pill, .mini-start, .mini-window { border: 1px solid var(--line-2); color: var(--ink); }
 .mini-dock { display: inline-flex; align-items: center; }
 .slot-app { position: relative; display: grid; place-items: center; height: 100%; }
 .slot-app i, .mini-start i { display: block; }
@@ -459,9 +462,9 @@ svg.mm .mm-core { stroke: var(--signal); stroke-width: 3; }
 .looks-map .p-wheel { left: 54%; top: 21%; width: 116px; height: 116px; border-radius: 50%; }
 .looks-map .p-menu { left: 76%; right: auto; top: 15%; width: 132px; aspect-ratio: 0.94; }
 .looks-map .p-dock { bottom: 9px; }
-.mini-wheel { display: block; width: 100%; height: 100%; }
+.mini-wheel { display: block; width: 100%; height: 100%; border-radius: 50%; }
 .mini-wheel circle { fill: var(--raise); stroke: var(--line-2); stroke-width: 1.5; }
-.mini-wheel .disc { fill: color-mix(in srgb, var(--void) 90%, transparent); }
+.mini-wheel .disc { fill: color-mix(in srgb, var(--void) var(--solid, 90%), transparent); }
 .mini-wheel .hub { fill: var(--void); stroke: var(--signal); stroke-width: 3; }
 .mini-wheel .hot { fill: var(--signal); stroke: var(--signal); }
 .mini-wheel path { stroke: var(--ink); stroke-width: 4; }
@@ -473,6 +476,8 @@ svg.mm .mm-core { stroke: var(--signal); stroke-width: 3; }
 .scope > span { font-weight: 600; }
 .has-own { width: 13px; height: 13px; border: 3px solid; border-radius: 50%; outline: 1px solid var(--line-2); }
 .looks { padding: 4px 0; }
+.looks .glass { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px 16px; }
+.looks .glass .slider input { width: 120px; }
 .looks .line { flex-wrap: wrap; min-height: 46px; padding-block: 4px; }
 .looks .says { flex-basis: 220px; }
 .looks .field { width: 210px; flex: none; }

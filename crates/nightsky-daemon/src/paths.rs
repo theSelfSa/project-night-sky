@@ -66,7 +66,7 @@ fn themed(appearance: &nightsky_engine::Appearance, extra: Option<nightsky_theme
     if let Some(pack) = extra {
         mine.insert(0, pack);
     }
-    let look = Look { theme: id, layers: &appearance.layers, source: Source::read(appearance.colour.as_deref().unwrap_or_default()), all: appearance.colour_all, turn: appearance.turns() };
+    let look = Look { theme: id, layers: &appearance.layers, source: Source::read(appearance.colour.as_deref().unwrap_or_default()), all: appearance.colour_all, turn: appearance.turns(), glass: if nightsky_win::system::see_through() { appearance.see() } else { Some(0.0) } };
     let (theme, problems) = nightsky_theme::look::draw(look, &mine, mode, |source| colour_from(source, appearance.colour_all));
     for p in problems {
         crate::log::warn(format!("theme {id}: {}: {}", p.at, p.message));
@@ -237,6 +237,12 @@ pub fn last_good_config() -> Option<Config> {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn frosted_and_clear_are_the_same_in_the_settings_and_the_themes() {
+        use nightsky_engine::vibe_config as kept;
+        assert_eq!((kept::FROSTED, kept::CLEAR), (nightsky_theme::FROSTED, nightsky_theme::CLEAR));
+    }
+
+    #[test]
     fn the_mode_is_yours_to_choose_and_otherwise_windows() {
         use nightsky_theme::Mode;
         use nightsky_engine::vibe_config::LightDark;
@@ -258,9 +264,9 @@ mod tests {
         let light = nightsky_theme::resolve_for("dusk", &[], Mode::Light).0;
         assert_eq!((light.mode(), &nightsky_theme::resolve_for("dusk", &[], Mode::Dark).0), (Mode::Light, &light));
         let whole = super::theme(&dusk);
-        assert_eq!((whole.mode(), &*whole), (Mode::Dark, &light.turned(Mode::Dark).lettered("Outfit")));
+        assert_eq!((whole.mode(), &*whole), (Mode::Dark, &light.clone().turned(Mode::Dark).lettered("Outfit").glazed(None)));
         let menu = super::part_theme(&dusk, super::Part::Menu).unwrap();
-        assert_eq!(*menu, light);
+        assert_eq!(*menu, light.glazed(None));
         assert!(super::part_theme(&dusk, super::Part::Dock).is_none());
     }
 

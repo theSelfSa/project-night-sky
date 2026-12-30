@@ -79,7 +79,6 @@ fn rig() -> Rig {
         running: Vec::new(),
         failed: Vec::new(),
         out: Arc::new(out),
-        context: Context::default(),
         gate: Gate::default(),
         sleeping: false,
         locked: false,
@@ -96,13 +95,9 @@ impl Drop for Rig {
     }
 }
 
-fn glass_context() -> Context {
-    Context { glass_on: true, glass_inside: vec!["notepad.exe".into()] }
-}
-
 impl Rig {
     fn sync(&mut self, wanted: Vec<Wanted>) {
-        self.host.sync(wanted, glass_context());
+        self.host.sync(wanted);
         self.host.turn(Instant::now());
     }
 
@@ -905,45 +900,21 @@ fn overlays_are_described_checked_and_drawn_by_nightsky() {
 }
 
 #[test]
-fn glass_is_only_for_apps_the_user_listed_and_ends_with_the_mod() {
+fn a_mod_that_asks_for_glass_hears_its_gone_and_goes_on() {
     let mut rig = rig();
-    let toml = manifest("tester", &["island", "glass"], "[[settings]]\nkey = \"apps\"\ntype = \"app_list\"\nlabel = \"Apps\"\ndefault = [\"notepad.exe\", \"mspaint.exe\"]\n");
+    let toml = manifest("tester", &["island", "glass"], "[[settings]]\nkey = \"apps\"\ntype = \"app_list\"\nlabel = \"Apps\"\ndefault = [\"notepad.exe\"]\n");
     let source = r##"
-        local function try(name, f, ...)
-            local ok, a, b = pcall(f, ...)
-            nightsky.notify(name, tostring(ok) .. " " .. tostring(a) .. " " .. tostring(b))
-        end
-        try("backdrop", nightsky.glass.backdrop, "Notepad.exe", { kind = "acrylic", dark_title = true, corners = "round", border = "none" })
-        try("unlisted", nightsky.glass.backdrop, "calc.exe", { kind = "mica" })
-        try("plaid", nightsky.glass.backdrop, "notepad.exe", { kind = "plaid" })
-        try("tint", nightsky.glass.backdrop, "notepad.exe", { tint = "#000000" })
-        try("recipe", nightsky.glass.recipe, "notepad.exe", "alpha-text")
-        try("no inside", nightsky.glass.recipe, "mspaint.exe", "alpha-text")
-        try("bogus", nightsky.glass.recipe, "notepad.exe", "shaders")
-        try("clear", nightsky.glass.clear, "mspaint.exe")
+        local ok, why = nightsky.glass.backdrop("notepad.exe", { kind = "acrylic", dark_title = true })
+        nightsky.notify("backdrop", tostring(ok) .. " " .. why)
+        ok, why = nightsky.glass.recipe("notepad.exe", "alpha-text")
+        nightsky.notify("recipe", tostring(ok) .. " " .. why)
+        nightsky.glass.clear("notepad.exe")
+        nightsky.notify("after", "still here")
     "##;
     rig.sync(vec![wanted(&toml, "tester", source, &["island", "glass"], "")]);
     assert!(rig.host.failed.is_empty(), "{:?}", rig.posts());
-    let said = rig.said();
-    assert_eq!(said[0], "Tester · backdrop|true true nil");
-    assert!(said[1].contains("calc.exe isn't in one of this mod's app lists"), "{}", said[1]);
-    assert!(said[2].contains("no kind \"plaid\""), "{}", said[2]);
-    assert!(said[3].contains("no option \"tint\""), "{}", said[3]);
-    assert_eq!(said[4], "Tester · recipe|true true nil");
-    assert!(said[5].contains("false the inside layer is off for mspaint.exe"), "{}", said[5]);
-    assert!(said[6].contains("no recipe \"shaders\""), "{}", said[6]);
-    let glass: Vec<Value> = rig.posts().into_iter().filter(|m| m["op"] == "mod_glass").collect();
-    assert_eq!(glass[0], json!({ "op": "mod_glass", "do": "backdrop", "app": "notepad.exe", "rule": { "backdrop": "acrylic", "dark": "on", "corners": "round", "border": "none" } }));
-    assert_eq!(glass[1], json!({ "op": "mod_glass", "do": "recipe", "app": "notepad.exe", "recipe": "alpha-text" }));
-    assert_eq!(glass.len(), 2, "clearing an app never asked about says nothing");
-    // The rule's words are Glass's own: the app takes them as they are.
-    assert!(serde_json::from_value::<nightsky_engine::glass::GlassRule>(glass[0]["rule"].clone()).is_ok());
-    // Glass off: asked, not done.
-    rig.host.sync(vec![wanted(&toml, "tester", source, &["island", "glass"], "")], Context::default());
-    // Off: everything it asked for goes.
-    rig.clear();
-    rig.sync(Vec::new());
-    assert_eq!(rig.posts(), [json!({ "op": "mod_glass", "do": "clear_all" })]);
+    let gone = "false Glass for other apps is no longer available";
+    assert_eq!(rig.said(), [format!("Tester · backdrop|{gone}"), format!("Tester · recipe|{gone}"), "Tester · after|still here".to_string()]);
 }
 
 // --- Budgets ---

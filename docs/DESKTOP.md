@@ -36,7 +36,7 @@ reader can't read this Start.
 
 The dock takes the taskbar's place. It's off until you turn it on under Dock, or in the first steps.
 Windows' taskbar is put away while it's on, unless you choose Keep the Windows taskbar. A small guard
-brings the taskbar back if Project Night Sky ever stops.
+brings the taskbar back [if Project Night Sky ever stops](TROUBLESHOOTING.md#go-back-to-windows-own).
 
 **Apps.** One icon for each app, with live previews when you point at it.
 

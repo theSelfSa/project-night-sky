@@ -15,6 +15,7 @@ mod catalog;
 mod colour;
 pub mod desk;
 mod derive;
+mod glass;
 mod docs;
 mod hct;
 pub mod look;
@@ -28,7 +29,8 @@ mod wall;
 pub mod store;
 
 pub use accent::accent_of;
-pub use catalog::{Atmosphere, Centre, Digits, Form, GLASS, Kind, Material, Motion, PointerStyle, Spec, StartStyle, SwitchStyle, TOKENS, Theme};
+pub use glass::{CLEAR, FROSTED, Pane};
+pub use catalog::{Atmosphere, Centre, Digits, Form, Kind, Material, Motion, PointerStyle, Spec, StartStyle, SwitchStyle, TOKENS, Theme};
 pub use colour::{contrast, hex, luminance, mix, over, parse_hex, readable_on};
 pub use derive::{Simple, derive};
 pub use docs::{ai_prompt, reference};

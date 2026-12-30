@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { resolve, settingsOn } from '../src/list.ts'
-import { coloured, keepable, listed, lookWords, wearing, type Worn } from '../src/lookrules.ts'
+import { CLEAR, FROSTED, coloured, glassAt, glassOf, keepable, listed, lookWords, seen, wearing, type Worn } from '../src/lookrules.ts'
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8')
 
@@ -45,6 +45,20 @@ test('a look is said in a few words', () => {
   assert.equal(lookWords({ colour: 'wallpaper', colour_all: true, mode: 'wallpaper' }, 'Dusk'), 'Dusk in the wallpaper’s colours')
   assert.equal(lookWords({ colour: '#72262C', colour_all: true, mode: 'dark', font: 'Outfit' }, 'Graphite'), 'Graphite in one colour, always dark, in Outfit')
   assert.equal(listed(['the dock', 'the island', 'Start']), 'the dock, the island and Start')
+})
+
+test('glass is solid, frosted or clear, or anything between, as the themes have it', () => {
+  const rust = read('../../../crates/nightsky-theme/src/glass.rs')
+  const [frosted, clear] = ['FROSTED', 'CLEAR'].map((name) => Number(new RegExp(`pub const ${name}: f32 = ([\\d.]+)`).exec(rust)![1]))
+  assert.deepEqual([FROSTED, CLEAR], [frosted, clear])
+  assert.deepEqual([seen({}), seen({ glass: 'solid' }), seen({ glass: 'frosted' }), seen({ glass: 'clear' }), seen({ glass: 0.7 })], [null, 0, FROSTED, CLEAR, 0.7])
+  // The switch only Graphite had.
+  assert.deepEqual([seen({ glass: true }), seen({ glass: true, theme: 'washi' })], [CLEAR, null])
+  assert.deepEqual([0, 0.3, FROSTED, 0.8, CLEAR, 0.95].map(glassOf), ['solid', 'frosted', 'frosted', 'clear', 'clear', 'clear'])
+  assert.deepEqual([0, 0.55, 0.7, 0.88].map(glassAt), ['solid', 'frosted', 0.7, 'clear'])
+  assert.equal(lookWords({ glass: 'clear', mode: 'dark' }, 'Washi'), 'Washi in its own colours, as clear glass, always dark')
+  // It is about you and your screen: another theme leaves it as it is.
+  assert.ok(!('glass' in wearing(false, { glass: 'clear' }, 'dusk', ['light'])))
 })
 
 test('everything about the look is on the one page, whatever link leads there', () => {

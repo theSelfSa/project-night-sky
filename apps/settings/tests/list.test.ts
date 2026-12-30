@@ -5,24 +5,28 @@ import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import { type Place, PAGES, SETTINGS, met, offBy, pageOf, resolve, same, setting, settingsOn, staysWords, staysYours, subPages, valueWords, written } from '../src/list.ts'
 import { find } from '../src/find.ts'
+import { PIECES } from '../src/pieces.ts'
 
 const old: string[] = JSON.parse(readFileSync(new URL('./old-links.json', import.meta.url), 'utf8'))
 
 /** The link to a place. */
 const routeTo = (p: Place) => (p.which ? `${p.page}/one/${p.which}` : p.id ? `${p.page}#${p.id}` : p.page)
 
+/** The rows of Glass for other apps, which is gone: see-through windows are the theme's own now. */
+const GONE = [...Array.from({ length: 12 }, (_, i) => 166 + i), 291]
+
 test('every one of the 302 rows the window had has its place', () => {
   const has = new Set(SETTINGS.flatMap((s) => s.n ?? []))
-  const missing = Array.from({ length: 302 }, (_, i) => i + 1).filter((n) => !has.has(n))
+  const missing = Array.from({ length: 302 }, (_, i) => i + 1).filter((n) => !has.has(n) && !GONE.includes(n))
   assert.deepEqual(missing, [])
 })
 
 test('everything you could do that was no setting has its place', () => {
   for (const id of [
-    'app.pause', 'app.update', 'app.file', 'help.welcome', 'help.report', 'help.log', 'backup.export', 'backup.reset', 'changes.list',
+    'app.pause', 'app.close', 'app.remove', 'app.update', 'app.file', 'help.welcome', 'help.report', 'help.log', 'backup.export', 'backup.reset', 'changes.list',
     'controls.map', 'dial.keys', 'dial.typing', 'wheels.items', 'usage.list', 'launch.apps', 'launch.games', 'launch.hide', 'apps.list',
     'sound.check', 'start.files_off', 'desktops.list', 'widgets.edit', 'widgets.cutout', 'widgets.fonts', 'widgets.reset', 'keys.admin',
-    'glass.apps', 'glass.stop', 'appearance.theme', 'themes.aside', 'themes.prompt', 'themes.studio', 'look.save', 'look.back', 'appearance.plain', 'sounds.pack',
+    'appearance.theme', 'themes.aside', 'themes.prompt', 'themes.studio', 'look.save', 'look.back', 'appearance.plain', 'sounds.pack',
     'wallpaper.effect', 'wallpaper_sets', 'wallpaper.history', 'wallpaper.hidden', 'wallpaper.import', 'wallpaper.next_online', 'wallpaper.kept', 'wallpaper_engine.items',
     'lock.try', 'lock.picks', 'mods.list', 'mods.windhawk', 'hooks.coding', 'hooks.powershell', 'extensions',
   ])
@@ -59,6 +63,8 @@ test('every old link opens the setting it did', () => {
     assert.ok(pageOf(place.page), `${link} opens ${place.page}`)
   }
   assert.deepEqual(resolve('desktop#Hide the dock'), { page: 'dock/hiding', id: 'dock.hide' })
+  // What was about see-through windows opens the glass there is.
+  for (const link of ['glass', 'mods#Glass', 'windows/glass', 'glass#Backdrop', 'look/themes#Clear glass']) assert.deepEqual(resolve(link), { page: 'themes', id: 'appearance.glass' }, link)
   // A row nobody knows still opens its page.
   assert.equal(resolve('sound#Something there never was')?.page, 'sound')
   assert.equal(resolve('nowhere#at all'), undefined)
@@ -141,9 +147,6 @@ test('what is emptied is saved as what it means', () => {
   const usual = ['chrome.exe']
   assert.equal(written(setting('settings.browsers'), [], usual), null, 'no browsers at all would stop finding pages')
   assert.deepEqual(written(setting('settings.browsers'), ['zen.exe'], usual), ['zen.exe'])
-  assert.deepEqual(written(setting('glass.skip'), [], usual), [], 'none is a choice here')
-  assert.equal(written(setting('glass.kill_key'), '', 'ctrl+alt+shift+g'), '', 'no keys, rather than the usual ones')
-  assert.equal(valueWords(setting('glass.kill_key'), ''), 'none')
   assert.equal(written(setting('integrations.calendar.url'), '', ''), null)
   for (const id of ['wallpaper_sources.latitude', 'wallpaper_sources.longitude']) {
     assert.ok(setting(id)!.empty)
@@ -154,10 +157,17 @@ test('what is emptied is saved as what it means', () => {
 
 test('a page put back leaves your lists and what is private', () => {
   const stays = (id: string, value: unknown) => staysYours(setting(id)!, value)
-  for (const [id, value] of [['settings.browsers', ['a']], ['glass.skip', ['a']], ['start.files_off', []], ['integrations.calendar.url', 'https://x'], ['integrations.obs.password', ''], ['launch.apps', [{}]], ['launch.games', []], ['glass.apps', {}], ['lock.picks', ['neon']], ['integrations.govee.ips', ['1.2.3.4']], ['wallpaper_sources.folders', ['C:/']]] as [string, unknown][])
+  for (const [id, value] of [['settings.browsers', ['a']], ['start.files_off', []], ['integrations.calendar.url', 'https://x'], ['integrations.obs.password', ''], ['launch.apps', [{}]], ['launch.games', []], ['lock.picks', ['neon']], ['integrations.govee.ips', ['1.2.3.4']], ['wallpaper_sources.folders', ['C:/']]] as [string, unknown][])
     if (setting(id)) assert.ok(stays(id, value), id)
   for (const [id, value] of [['dock.height', 60], ['dock.hide', 'never'], ['motion.snap_keys', ['alt']], ['wallpaper_sources.latitude', 1]] as [string, unknown][]) assert.ok(!stays(id, value), id)
-  assert.equal(staysWords([setting('glass.skip')!, setting('integrations.calendar.url')!]), 'Your lists and calendar address stay')
+  assert.equal(staysWords([setting('dock.hide_except')!, setting('integrations.calendar.url')!]), 'Your lists and calendar address stay')
   assert.deepEqual(SETTINGS.filter((s) => s.secret && s.kind !== 'own').map((s) => s.id), ['integrations.calendar.url'])
   assert.equal(staysWords([]), '')
+})
+
+test('every part a Windhawk mod can stand in for has a name and a page', () => {
+  const known = readFileSync(new URL('../../../crates/nightsky-engine/src/windhawk.rs', import.meta.url), 'utf8')
+  const ids = new Set([...known.matchAll(/builtins: &\[([^\]]*)\]/g)].flatMap((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((n) => n[1])))
+  assert.ok(ids.size > 5)
+  for (const id of ids) assert.ok(PAGES.some((p) => p.id === PIECES[id]?.[1]), id)
 })

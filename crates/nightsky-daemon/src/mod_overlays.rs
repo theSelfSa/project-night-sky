@@ -505,7 +505,7 @@ pub fn colour(theme: &Theme, c: Colour) -> (u32, f32) {
         Colour::Token(t) => match t {
             Token::Ink => (theme.ink, 1.0),
             Token::Ink2 => (theme.soft, 1.0),
-            Token::Surface => (theme.screen, theme.screen_opacity.clamp(0.0, 1.0)),
+            Token::Surface => (theme.screen, theme.screen_opacity.clamp(0.86, 1.0)),
             Token::Line => (theme.line_strong, 1.0),
             Token::Accent | Token::Warn => (theme.accent, 1.0),
             Token::Good => (theme.good, 1.0),

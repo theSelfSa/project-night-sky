@@ -213,6 +213,10 @@ impl App {
         }
         self.desk.power();
         self.awake_battery();
+        // Battery saver makes everything solid, and gives the glass back after.
+        if std::mem::replace(&mut self.see_through, nightsky_win::system::see_through()) != self.see_through {
+            self.repaint();
+        }
         if !Signals::on(&self.signals.battery) {
             self.battery_activities(None);
             return;

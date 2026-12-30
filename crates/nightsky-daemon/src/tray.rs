@@ -181,7 +181,7 @@ pub fn lines(state: &MenuState) -> Vec<Line> {
         item(Command::Reload, "Reload settings", "refresh"),
         Line::new(Command::Autostart as u32, "Start with Windows").tick(state.autostart),
         Line::separator(),
-        item(Command::Quit, "Quit", "power"),
+        item(Command::Quit, "Close Project Night Sky", "power"),
     ]
 }
 
@@ -226,7 +226,7 @@ mod tests {
         let state = MenuState { status: "Dial R&D".into(), paused: false, autostart: true, dial: true };
         assert_eq!(
             said(&state),
-            ["Dial R&D", "", "Open Project Night Sky settings", "Pause Project Night Sky (dial uses its own shortcuts)", "Edit settings file", "Open settings folder", "Reload settings", "Start with Windows", "", "Quit"]
+            ["Dial R&D", "", "Open Project Night Sky settings", "Pause Project Night Sky (dial uses its own shortcuts)", "Edit settings file", "Open settings folder", "Reload settings", "Start with Windows", "", "Close Project Night Sky"]
         );
         let all = lines(&state);
         assert!(all[0].off && all[7].mark == Mark::Tick);

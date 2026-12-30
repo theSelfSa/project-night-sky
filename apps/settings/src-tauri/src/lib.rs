@@ -24,7 +24,7 @@ type Reply = Result<Value, String>;
 const IPC_PATIENCE: Duration = Duration::from_secs(6);
 /// What this window may ask of the background app. Never `run`: a page that
 /// went wrong must not be able to start things on your PC.
-const WINDOW_OPS: [&str; 21] = ["look", "status", "pause", "resume", "edit_mode", "autostart", "theme_try", "theme_try_end", "reload_data", "desktops", "desktop", "usage", "usage_clear", "glass", "mods_status", "mod_restart", "wallpaper", "widgets", "cutout", "lock", "menu"];
+const WINDOW_OPS: [&str; 20] = ["look", "status", "pause", "resume", "edit_mode", "autostart", "theme_try", "theme_try_end", "reload_data", "desktops", "desktop", "usage", "usage_clear", "mods_status", "mod_restart", "wallpaper", "widgets", "cutout", "lock", "menu"];
 
 fn window_may_send(message: &Value) -> bool {
     message.get("op").and_then(Value::as_str).is_some_and(|op| WINDOW_OPS.contains(&op))
@@ -124,6 +124,20 @@ fn keys(step: &str) -> Result<String, String> {
 #[tauri::command(async)]
 fn start_daemon() -> Result<(), String> {
     cli(&["start"]).map(|_| ())
+}
+
+/// Closes it, however stuck it is, and Windows' own desktop is back.
+#[tauri::command(async)]
+fn close_daemon() -> Result<(), String> {
+    cli(&["close"]).map(|_| ())
+}
+
+/// What a run that was ended by force, its guard with it, left put away: this
+/// window is the first place you'd look. Nothing happens while one runs.
+fn put_back_leftovers() {
+    if nightsky_win::dock::taskbar_original().is_some() {
+        let _ = std::thread::Builder::new().name("put-back".into()).spawn(|| cli(&["restore"]));
+    }
 }
 
 #[tauri::command(async)]
@@ -859,6 +873,7 @@ pub fn run() {
         .setup(|app| {
             let first = if asks_for_widgets(&std::env::args().collect::<Vec<_>>()) { "widgets" } else { "main" };
             window_of(app.handle(), first).ok_or("its window can't be made")?;
+            put_back_leftovers();
             let handle = app.handle().clone();
             std::thread::Builder::new().name("nightsky-listen".into()).spawn(move || listen(handle))?;
             std::thread::Builder::new().name("nightsky-obs-password".into()).spawn(move_obs_password)?;
@@ -883,6 +898,7 @@ pub fn run() {
             update_install,
             diagnostics,
             start_daemon,
+            close_daemon,
             obs_password_saved,
             set_obs_password,
             keys_state,

@@ -89,6 +89,9 @@ impl Paper {
     /// The host started (`notify` hears its notes, on its own threads); none
     /// when there is no desktop to start on.
     pub fn start(notify: impl Fn(desktop_layer::Note) + Send + Sync + 'static) -> Self {
+        #[cfg(test)]
+        let host = Host::start_with("wall", super::stand_in_test::finder_for_the_paper(), notify);
+        #[cfg(not(test))]
         let host = Host::start("wall", notify);
         let bad = host.is_none();
         Self { host, bad, sheets: Vec::new(), next_key: 1 }

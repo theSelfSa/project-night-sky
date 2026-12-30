@@ -2,6 +2,26 @@
 ; the command line tool (nightsky.exe). `nightsky setup` makes the scheduled task
 ; that starts the background app, and `nightsky quit` lets it hand the dial back.
 
+; A newer version goes straight over the one that's there. Tauri's installer would
+; ask whether to uninstall that first, with yes chosen, which reads as if your
+; settings would go. So leaving the Welcome page goes past that question, two pages
+; on. It's still asked for the same version (install again, or uninstall) and an older one.
+!ifndef NIGHTSKY_LISTED
+  !define NIGHTSKY_LISTED "Software\Microsoft\Windows\CurrentVersion\Uninstall\Project Night Sky"
+!endif
+; The first page takes this, which is Welcome.
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE NightSkyWelcomeLeave
+Function NightSkyWelcomeLeave
+  ReadRegStr $0 HKCU "${NIGHTSKY_LISTED}" "DisplayVersion"
+  StrCmp $0 "" nightsky_ask
+  ${GetFileVersion} "$EXEPATH" $1
+  ${VersionCompare} "$1" "$0" $2
+  StrCmp $2 1 0 nightsky_ask
+    SendMessage $HWNDPARENT 0x408 2 0
+    Abort
+  nightsky_ask:
+FunctionEnd
+
 !macro NIGHTSKY_STOP
   IfFileExists "$INSTDIR\nightsky.exe" nightsky_quit nightsky_wait
   nightsky_quit:
@@ -19,7 +39,7 @@
   nightsky_force:
     nsExec::Exec 'taskkill /F /IM nightskyd.exe'
     Sleep 500
-    ; The dock's guard has the same name and went too, so its job falls to this.
+    ; The guard has the same name and went too, so its job falls to this.
     IfFileExists "$INSTDIR\nightsky.exe" 0 nightsky_gone
       nsExec::Exec '"$INSTDIR\nightsky.exe" restore'
   nightsky_gone:
@@ -48,6 +68,10 @@
     Abort
   nightsky_windows11:
   !insertmacro NIGHTSKY_STOP
+  ; Glass for other apps, in the early builds. Quitting gave every window its own look back.
+  RMDir /r "$INSTDIR\glass"
+  Delete "$INSTDIR\nightsky-glass.dll"
+  Delete "$INSTDIR\glass-off.txt"
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
@@ -70,8 +94,6 @@
     nsExec::Exec '"$INSTDIR\nightsky.exe" setup remove'
     ; The copies of nightsky-shell.dll explorer loaded; one it still holds stays.
     RMDir /r "$INSTDIR\shell"
-    ; The copies of nightsky-glass.dll the apps you picked loaded.
-    RMDir /r "$INSTDIR\glass"
     StrCmp $DeleteAppDataCheckboxState 1 0 nightsky_keep_secrets
       nsExec::Exec '"$INSTDIR\nightsky.exe" setup forget'
     nightsky_keep_secrets:

@@ -508,6 +508,7 @@ impl App {
                     self.repaint();
                 }
             }
+            crate::wall::Says::Engine => self.engine_plays_anew(),
             crate::wall::Says::PreviewFrame { id, pixels, width, height } => {
                 let art = std::sync::Arc::new(crate::island::Art { pixels, width, height });
                 self.island.show(Show::WallPick(WallShow::PreviewFrame { id, art }));

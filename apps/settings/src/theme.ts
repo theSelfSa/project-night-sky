@@ -22,10 +22,14 @@ const PLAIN = 'Shippori Mincho B1'
 
 const lettering = (v: Record<string, string>) => `${v['font-ui'] ? `'${v['font-ui']}', ` : ''}'Chakra Petch', 'Segoe UI Variable Text', sans-serif`
 
+/** How solid the small drawings are, for how much shows through the real thing. */
+export const solidity = (v: Record<string, string>) => `${100 - Math.round(70 * (Number(v['see-through']) || 0))}%`
+
 /** A look's colours and font, for one drawing of something that has its own. */
 export const tokensOf = (v: Record<string, string>): Record<string, string> => ({
   ...Object.fromEntries(Object.entries(TOKENS).filter(([, token]) => v[token]).map(([css, token]) => [css, v[token]])),
   '--on-signal': readable(v.signal, [v.panel, v.ink]),
+  '--solid': solidity(v),
   'font-family': lettering(v),
 })
 
@@ -35,6 +39,7 @@ export function applyTheme(v: Record<string, string>) {
   root.dataset.scheme = (lightness(v.panel) ?? 0) > 0.3 ? 'light' : 'dark'
   for (const [css, token] of Object.entries(TOKENS)) if (v[token]) root.style.setProperty(css, v[token])
   root.style.setProperty('--on-signal', readable(v.signal, [v.panel, v.ink]))
+  root.style.setProperty('--solid', solidity(v))
   root.style.setProperty('--body', lettering(v))
   root.style.setProperty('--display', v['font-display'] && v['font-display'] !== PLAIN ? `'${v['font-display']}', 'Chakra Petch', sans-serif` : 'var(--body)')
   if (v['font-mono']) root.style.setProperty('--mono', `'${v['font-mono']}', 'Cascadia Mono', monospace`)

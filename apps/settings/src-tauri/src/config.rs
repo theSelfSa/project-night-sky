@@ -518,7 +518,6 @@ pub fn model(doc: &DocumentMut) -> Value {
         "dock": serde_json::to_value(&config.dock).unwrap_or_default(),
         "panels": serde_json::to_value(&config.panels).unwrap_or_default(),
         "switcher": serde_json::to_value(&config.switcher).unwrap_or_default(),
-        "glass": glass_json(&config),
         "wallpaper": serde_json::to_value(&config.wallpaper).unwrap_or_default(),
         "wallpaper_sets": serde_json::to_value(&config.wallpaper_sets).unwrap_or_default(),
         "wallpaper_video": serde_json::to_value(&config.wallpaper_video).unwrap_or_default(),
@@ -530,18 +529,6 @@ pub fn model(doc: &DocumentMut) -> Value {
         "awake": serde_json::to_value(&config.awake).unwrap_or_default(),
         "clipboard": serde_json::to_value(&config.clipboard).unwrap_or_default(),
     })
-}
-
-/// `[glass]`, its default rule filled in with what the engine does when a
-/// part of it isn't set.
-fn glass_json(config: &Config) -> Value {
-    let mut glass = serde_json::to_value(&config.glass).unwrap_or_default();
-    let mut rule = serde_json::to_value(nightsky_engine::GlassRule::BUILT_IN).unwrap_or_default();
-    if let (Some(rule), Some(mine)) = (rule.as_object_mut(), glass["default"].as_object()) {
-        rule.extend(mine.clone());
-    }
-    glass["default"] = rule;
-    glass
 }
 
 /// `[motion]` as the Motion page shows it: how much Project Night Sky moves, Windows'

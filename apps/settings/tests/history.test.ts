@@ -11,7 +11,7 @@ const listed = (id: string, to: unknown, usual: unknown = null) => {
 }
 
 test('a change reads the same in the message and in the list', () => {
-  assert.equal(listed('glass.on', true), 'Glass: on')
+  assert.equal(listed('appearance.pointers', true), 'Mouse pointers: on')
   assert.equal(listed('dock.height', 60), 'Dock, height: 60 px')
   assert.equal(listed('dock.height', null, 50), 'Dock, height: 50 px', 'put back, it says what it is again')
   for (const s of SETTINGS.filter((s) => s.kind !== 'action')) {
@@ -34,7 +34,7 @@ test('away from its page, no two settings have the same name', () => {
     names.set(nameOf(s).toLowerCase(), s.id)
     assert.notEqual(s.alone, s.title, s.id)
   }
-  assert.equal(nameOf(setting('glass.on')!), 'Glass', 'the page is only added when the name needs it')
+  assert.equal(nameOf(setting('appearance.glass')!), 'Glass', 'the page is only added when the name needs it')
 })
 
 test('what a page is for comes first on it', () => {

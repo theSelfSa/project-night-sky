@@ -111,6 +111,7 @@ struct Left {
 struct Face {
     plate: ID2D1Bitmap1,
     shape: Option<Geometry>,
+    outline: Vec<(f32, f32)>,
     mark: Option<ID2D1Bitmap1>,
 }
 
@@ -582,7 +583,10 @@ impl Crescent {
                     forms::option(g, &s, i, line, k == 1, bitmaps);
                     film.plate(g, &s, i, k == 1);
                 });
-                self.faces[i][k] = plate.map(|plate| Face { plate, shape: g.polygon(&forms::plate(g, &s, i, k == 1)), mark: worn::stamp(g, &s, i, line, k == 1) });
+                self.faces[i][k] = plate.map(|plate| {
+                    let outline = forms::plate(g, &s, i, k == 1);
+                    Face { plate, shape: g.polygon(&outline), outline, mark: worn::stamp(g, &s, i, line, k == 1) }
+                });
             }
         }
     }
@@ -672,6 +676,52 @@ impl Crescent {
         if over {
             self.paint_drawer(g, base, model, bitmaps);
         }
+        self.blur_behind(g, base, laid, ram);
+    }
+
+    /// Windows' blur behind every part of it that's glass, where each one is
+    /// this frame.
+    fn blur_behind(&self, g: &Gfx, base: windows_numerics::Matrix3x2, laid: f32, ram: impl Fn(usize) -> f32) {
+        let Some(glass) = &g.glass else { return };
+        let s = &self.shape;
+        if !forms::clear(&g.theme, s.form) {
+            return glass.tier(0, 0.0, &[], 0.0);
+        }
+        let on_screen = |p: &[(f32, f32)], (dx, dy): (f32, f32)| -> Vec<(f32, f32)> {
+            let k = g.scale;
+            p.iter().map(|&(x, y)| ((x + dx + base.M31) * k, (y + dy + base.M32) * k)).collect()
+        };
+        let mut parts = Vec::new();
+        let mut most = 0.0f32;
+        for (i, [rest, lit]) in self.faces.iter().enumerate().take(s.n) {
+            let (Some((far, a)), Some(face)) = (self.plate(i), rest.as_ref().or(lit.as_ref())) else { continue };
+            most = most.max(a);
+            // One that's half gone takes its blur with it.
+            if a >= 0.5 {
+                parts.push(on_screen(&face.outline, s.at(far + ram(i), s.angle(i))));
+            }
+        }
+        parts.extend(forms::bed(s, laid).filter(|_| self.under.is_some()).map(|p| on_screen(&p, (0.0, 0.0))));
+        let shut = self.left.map_or(0.0, |l| ((l.t - real(DARK)) / real(DARK_MS)).clamp(0.0, 1.0));
+        if shut < 0.5 {
+            most = most.max(1.0 - shut);
+            let round: Vec<(f32, f32)> = (0..48).map(|k| s.at(ring::MIDDLE, k as f32 * 7.5)).collect();
+            parts.push(on_screen(&round, (0.0, 0.0)));
+        }
+        if let Some(l) = self.list.as_ref().filter(|l| l.bow.inset <= 0.0) {
+            let shut = self.left.map_or(0.0, |left| run(Class::HeavyClose, SHUT, left.t - if left.fired.is_some() { real(FLASH) } else { 0.0 }));
+            let out = run(Class::HeavyOpen, DOOR, l.door) * (1.0 - shut);
+            if out > 0.02 {
+                parts.push(on_screen(&forms::drawn_out(&l.bow, out).outline(), (0.0, 0.0)));
+            }
+        }
+        if let Some((bow, t)) = &self.shutting {
+            let out = 1.0 - run(Class::HeavyClose, SHUT, *t);
+            if out > 0.02 {
+                parts.push(on_screen(&forms::drawn_out(bow, out).outline(), (0.0, 0.0)));
+            }
+        }
+        glass.tier(0, 0.0, &parts, most);
     }
 
     fn paint_plate(&self, g: &Gfx, base: windows_numerics::Matrix3x2, i: usize, hot: bool, ram: f32) {

@@ -22,7 +22,9 @@ behind.
 | --- | --- |
 | The programs and `licences` | What the installer put there |
 | `nightsky.log`, `nightsky.log.old` | The log: connections, app changes and errors, never every key |
-| `crash.dmp` | Written if the background app crashes |
+| `crash.dmp`, `frozen.dmp` | Written if the background app crashes, or stops answering |
+| `crashes` | When it last crashed, so that it stays off if it keeps on |
+| `taskbar` | Whether Windows' taskbar hid by itself, while the dock has it put away |
 | `usage.json` | Which keys and wheel items you use, for 90 days |
 | `typing.json` | Words you typed with the dial |
 | `clipboard` | Your copies, only if you chose to keep them through a restart |
@@ -37,7 +39,6 @@ behind.
 | `lock` | What the lock screen shows next, if you use it |
 | `pointers`, `thumbs`, `picture-colours.json` | Pictures and colours worked out for you |
 | `exports`, `windows-mode.json` | What to put back when other apps no longer share your colours |
-| `glass`, `glass-off.txt` | The copy of Glass's DLL, and apps it was turned off for |
 | `shell` | The copy of the DLL Explorer loads for the Windows key |
 | `native` | The browser bridge |
 | `window.json`, `look-now.json`, `plain-look` | Where the Settings window was, and the look now |

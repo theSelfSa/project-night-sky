@@ -23,7 +23,7 @@ All of these are Ctrl+Alt+Shift and a key. They are on by default.
 | Y | Keep awake, on or off |
 | F10 | The shortcut sheet |
 | Backspace | Plain look, or yours again |
-| G | Takes [Glass](GLASS.md) out of every app. Taken only while Glass is inside one |
+| Esc | Closes Project Night Sky: [Windows' own desktop is back](TROUBLESHOOTING.md#go-back-to-windows-own), even when something is stuck. Always on |
 
 Turn a key off there and it's the app's again.
 

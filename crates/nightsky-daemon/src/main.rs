@@ -12,9 +12,9 @@ mod desk;
 mod device;
 mod everyday;
 mod fullscreen;
-mod glass;
 mod integrations;
 mod island;
+mod landing;
 mod launch;
 mod log;
 mod lock;
@@ -37,18 +37,11 @@ mod wall;
 mod wallpaper;
 mod watch;
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE, WAIT_OBJECT_0};
-use windows::Win32::System::Threading::{CreateMutexW, OpenMutexW, ReleaseMutex, SYNCHRONIZATION_SYNCHRONIZE, WaitForSingleObject};
-use windows::core::{PCWSTR, w};
+use windows::Win32::Foundation::{CloseHandle, ERROR_ALREADY_EXISTS, GetLastError, HANDLE};
+use windows::Win32::System::Threading::CreateMutexW;
 
-/// One instance per user session.
-const INSTANCE: PCWSTR = w!("Local\\NightSky-background-app");
-/// Held by a guard while it puts things back.
-const GUARDING: PCWSTR = w!("Local\\NightSky-guard");
-/// A guard's work is a moment: this is more than enough to see it done.
-const GUARD_LIMIT_MS: u32 = 3000;
 /// How long the scheduled task gets to bring Project Night Sky up.
 const TASK_START_LIMIT: Duration = Duration::from_secs(5);
 /// A mark older than this is from some other run.
@@ -72,12 +65,6 @@ fn main() {
     if let [_, flag, dir] = args.as_slice() {
         if flag == "--preview" {
             preview(std::path::Path::new(dir));
-            return;
-        }
-        // Waits for Project Night Sky to end, then brings Windows' pointers back.
-        if flag == "--guard-pointers" {
-            wait_for(dir.parse().unwrap_or(0));
-            unless_superseded(nightsky_win::pointers::restore);
             return;
         }
         // Brings back other apps' windows window motion hid for a moment:
@@ -106,10 +93,20 @@ fn main() {
         return;
     }
     // Project Night Sky was forced to stop and took its guards with it: what they'd have done.
-    if matches!(args.as_slice(), [_, flag] if flag == "--put-back") {
-        nightsky_win::pointers::restore();
-        nightsky_win::hide::reveal_left(&paths::hidden_file(), paths::HIDDEN_TABLE);
-        return;
+    // And the same with one that's still there: closed first, however stuck it is.
+    if let [_, flag] = args.as_slice() {
+        let back = match flag.as_str() {
+            "--put-back" => {
+                let mut back = true;
+                landing::unless_superseded(|| back = landing::put_back());
+                back
+            }
+            "--close" => landing::close(),
+            _ => true,
+        };
+        if matches!(flag.as_str(), "--put-back" | "--close") {
+            std::process::exit(i32::from(!back));
+        }
     }
     // The same pictures in the mode asked for, for a design check.
     if let [_, flag, dir, mode] = args.as_slice() {
@@ -118,11 +115,12 @@ fn main() {
             return;
         }
     }
-    // The dock's guard: waits for Project Night Sky to end, then brings the taskbar back.
-    if let [_, flag, pid, autohide] = args.as_slice() {
-        if flag == "--guard" {
-            guard(pid.parse().unwrap_or(0), autohide == "1");
-            return;
+    // The guard: gives Windows its desktop back however Project Night Sky ends.
+    if let [_, flag, pid, window] = args.as_slice() {
+        match flag.as_str() {
+            "--post-guard" => return landing::pass_on(pid, window),
+            "--guard" => return landing::guard(pid.parse().unwrap_or(0), window.parse().unwrap_or(0)),
+            _ => {}
         }
     }
     log::init(&paths::log_file());
@@ -152,7 +150,7 @@ fn main() {
         );
     }
     log::info(format!("Project Night Sky {} starting, {}", env!("CARGO_PKG_VERSION"), origin()));
-    while_guarding(|| ());
+    landing::while_guarding(|| ());
     // A window an earlier run hid for a moment, and never brought back
     // (it died, and so did its guard), shows again.
     let left = nightsky_win::hide::reveal_left(&paths::hidden_file(), paths::HIDDEN_TABLE);
@@ -174,7 +172,7 @@ fn main() {
 fn take_instance() -> Option<HANDLE> {
     // SAFETY: a named mutex, closed here when it isn't ours.
     unsafe {
-        let mutex = CreateMutexW(None, true, INSTANCE).ok()?;
+        let mutex = CreateMutexW(None, true, landing::INSTANCE).ok()?;
         if GetLastError() == ERROR_ALREADY_EXISTS {
             let _ = CloseHandle(mutex);
             return None;
@@ -198,7 +196,7 @@ fn move_to_task(instance: HANDLE) -> bool {
     // SAFETY: our own handle, not used again.
     let _ = unsafe { CloseHandle(instance) };
     let started = nightsky_win::task::start();
-    let up = started.is_ok() && came_up();
+    let up = started.is_ok() && landing::comes_up(TASK_START_LIMIT);
     if up {
         log::info("the task took over");
     } else {
@@ -206,18 +204,6 @@ fn move_to_task(instance: HANDLE) -> bool {
         log::warn(format!("the task didn't take over, carrying on in the job: {}", started.err().unwrap_or_else(|| "it never came up".into())));
     }
     up
-}
-
-/// Waits for another Project Night Sky to hold the instance.
-fn came_up() -> bool {
-    let until = Instant::now() + TASK_START_LIMIT;
-    while Instant::now() < until {
-        if is_running() {
-            return true;
-        }
-        std::thread::sleep(Duration::from_millis(100));
-    }
-    false
 }
 
 /// Who started this run, for when it ends by itself.
@@ -291,70 +277,6 @@ fn typing_samples() -> Vec<(&'static str, Vec<island::Show>)> {
     d.tap(&[C::SideRightUpper]);
     let digits = d.take();
     vec![("type-words", words), ("type-letters", letters), ("type-layers", layers), ("type-123", digits)]
-}
-
-fn wait_for(pid: u32) {
-    use windows::Win32::System::Threading::{INFINITE, OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject};
-    // SAFETY: waits on a process handle that lasts as long as this one.
-    unsafe {
-        if let Ok(process) = OpenProcess(PROCESS_SYNCHRONIZE, false, pid) {
-            WaitForSingleObject(process, INFINITE);
-        }
-    }
-}
-
-fn guard(pid: u32, autohide: bool) {
-    wait_for(pid);
-    // Windows window motion hid for a moment come back first, also at
-    // sign-out. The windows' own guard does this too; whichever is first.
-    nightsky_win::hide::reveal_left(&paths::hidden_file(), paths::HIDDEN_TABLE);
-    nightsky_win::window_tools::restore_all();
-    // At sign-out Explorer goes too: what's put back now would be lost, and
-    // the note of how it was has to stay for the next start.
-    if nightsky_win::dock::session_ending() {
-        return;
-    }
-    unless_superseded(|| {
-        nightsky_win::dock::put_taskbar_back(autohide);
-    });
-}
-
-/// Runs `work` while no guard is at work, as a guard. A new run holds the
-/// instance and then passes through here, so a guard either sees that run and
-/// stands aside, or finishes before the run touches anything.
-fn while_guarding(work: impl FnOnce()) {
-    // SAFETY: a named mutex, closed here.
-    unsafe {
-        let Ok(mutex) = CreateMutexW(None, false, GUARDING) else { return work() };
-        let held = WaitForSingleObject(mutex, GUARD_LIMIT_MS) == WAIT_OBJECT_0;
-        work();
-        if held {
-            let _ = ReleaseMutex(mutex);
-        }
-        let _ = CloseHandle(mutex);
-    }
-}
-
-/// What a guard does once Project Night Sky has stopped, unless a new run has taken over:
-/// then it would undo what that run just set, and the run looks after it.
-fn unless_superseded(work: impl FnOnce()) {
-    while_guarding(|| {
-        if !is_running() {
-            work();
-        }
-    });
-}
-
-/// Whether a Project Night Sky holds the instance.
-fn is_running() -> bool {
-    // SAFETY: opens a named mutex and closes it.
-    match unsafe { OpenMutexW(SYNCHRONIZATION_SYNCHRONIZE, false, INSTANCE) } {
-        Ok(mutex) => {
-            let _ = unsafe { CloseHandle(mutex) };
-            true
-        }
-        Err(_) => false,
-    }
 }
 
 fn thumbnails(dir: &std::path::Path, asked: Option<nightsky_theme::Mode>) {

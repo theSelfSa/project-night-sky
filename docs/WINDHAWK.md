@@ -26,7 +26,7 @@ Windhawk's: those steps are yours, and the list below says when.
 | --- | --- | --- | --- |
 | Windows Animations (`windows-animations`) | Window effects | Windows › Effects | Minimize, close, maximize and snap, open and switch effects |
 | Slick Window Arrangement (`slick-window-arrangement`) | Snapping | Windows › Moving and snapping | Snapping and the glide |
-| Translucent Windows (`translucent-windows`) | Glass | Windows › Glass | Glass |
+| Translucent Windows (`translucent-windows`) | Nothing: keep the mod if you want other apps see-through | | Nothing |
 | Windows 11 Notification Center Styler (`windows-11-notification-center-styler`) | Quick Settings and the clock's panel | Dock › Panels; Themes for how they're drawn | Win+A and Win+N, so Windows' panels open |
 | Shell Flyout Positions (`shell-flyout-positions`) | Where panels and Start open | Dock › Panels; Start and files › Place | Win+A and Win+N |
 | Windows 11 Start Menu Styler (`windows-11-start-menu-styler`) | Start and the Win key | Start and files; Keys and mouse › Windows' own shortcuts; Themes for how it's drawn | The dock's Start button and the Win key, so Windows' Start opens |
@@ -39,7 +39,8 @@ Windhawk's: those steps are yours, and the list below says when.
 | Alt+Tab Flip 3D (`alt-tab-flip-3d`) | Project Night Sky's Alt+Tab | Windows › Alt+Tab | Alt+Tab, Win+Tab and Ctrl+Alt+Tab (the dial still opens Project Night Sky's) |
 | Dynamic Island for Windows (`dynamic-island-for-windows`) | The island | Island | The island |
 
-Every one of these has a switch of its own on the page named above.
+Every one of these has a switch of its own on the page named above. Translucent Windows isn't taken over: keep it in
+Windhawk if you use it.
 
 ## What is different in Project Night Sky
 
@@ -49,9 +50,6 @@ Every one of these has a switch of its own on the page named above.
 - **One place for settings.** Everything above is in Project Night Sky's Settings, and its search finds it by name.
 - **Window effects** have a Random style for minimize and close, a
   dock icon to fly into, and its timing in `nightsky status`.
-- **Glass gives back what it took.** Turning it off restores each window's own backdrop, title bar
-  and corners. It never touches full-screen windows or games, and the layer inside an app goes
-  only into apps you pick.
 - **Alt+Tab** has fifteen styles with live pictures, and the dial opens it too.
 - **The island** carries live activities, timers, lyrics, a file shelf and quick lookup, all in
   your theme.
@@ -65,9 +63,8 @@ The import sheet gives the reason for each setting it can't bring over. The bigg
 - **The island's theme presets.** The island follows Project Night Sky's theme like everything else.
 - **The stylers' themes and style rules** (taskbar, Start, notification centre). Project Night Sky's look comes
   from its themes; no XAML styling carries over.
-- **Translucent Windows' colour blend over the blur, and its rules for every app at once**
-  (theme rendering, system colours, menus and tooltips). Glass uses Windows' own tint, and its
-  inside layer is per app only. Rules for a whole folder become one rule per app, added by hand.
+- **Translucent Windows.** Project Night Sky leaves other apps' windows as they are. Its own dock, island,
+  menus and Start can be frosted or clear glass, under Look › Themes.
 - **A smaller second icon size** and **the taskbar on the main screen only**. The dock has one
   icon size, and each screen's dock hides by that screen's windows.
 - **Start opening at the top or by a vertical shift.** Project Night Sky's Start always stands on the dock.

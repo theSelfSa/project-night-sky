@@ -34,7 +34,7 @@ Windows' own comes straight back.
 | ![The dock, the island and a tall column with the time, dates, weather and the PC](docs/pictures/desktop-all.jpg) | ![The dock, the time and one line of weather](docs/pictures/desktop-few.jpg) |
 
 There is more: a [clipboard panel](docs/DESKTOP.md#clipboard-panel), [Quick Look](docs/DESKTOP.md#quick-look) with
-the space bar, [virtual desktops](docs/DESKTOP.md#desktops), [glass](docs/GLASS.md) and
+the space bar, [virtual desktops](docs/DESKTOP.md#desktops) and
 [mods](docs/MODS.md). It works with mouse and keyboard, and with a [Ulanzi D100H dial](docs/DIAL.md) if you
 have one.
 
@@ -100,12 +100,15 @@ Settings opens from the icon in the tray, which may be behind the arrow by the c
 - **What it needs to work:** it listens for its shortcuts, and a small part of it runs inside Explorer to open its Start
   with the Windows key. You can switch that part off. [SECURITY.md](SECURITY.md) explains both.
 
-**Playing online games with anti-cheat?** It hasn't been tested with those. Quit it from the tray before you
-play.
+**Playing online games with anti-cheat?** It hasn't been tested with those. Close it before you play.
 
 ## Changed your mind?
 
-- **For a moment:** right-click the tray icon and choose Quit. The taskbar, Start and Alt+Tab are Windows' again.
+- **For a while:** Settings › Project Night Sky › Close it. The taskbar, Start and Alt+Tab are Windows' again at once,
+  and your settings stay for next time.
+- **From anywhere, even if something is stuck:** press **Ctrl+Alt+Shift+Esc**.
+- **If it ever crashes or freezes,** Windows' own desktop comes back by itself, and then Project Night Sky does. If it
+  keeps crashing, it stays off and tells you.
 - **For good:** Windows Settings › Apps › Installed apps › Project Night Sky › Uninstall. Tick the box to remove your
   settings as well.
 

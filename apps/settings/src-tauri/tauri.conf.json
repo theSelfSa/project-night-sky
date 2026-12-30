@@ -65,7 +65,6 @@
       "../../../target/release/nightsky-menu.exe": "nightsky-menu.exe",
       "../../../target/release/nightsky-files.exe": "nightsky-files.exe",
       "../../../target/shell/nightsky_shell.dll": "nightsky-shell.dll",
-      "../../../target/shell/nightsky_glass_hook.dll": "nightsky-glass.dll",
       "../../../THIRD-PARTY-NOTICES.md": "licences/THIRD-PARTY-NOTICES.md",
       "../../../licences/LIBRARIES.txt": "licences/LIBRARIES.txt",
       "../../../assets/fonts/chakra_petch_OFL.txt": "licences/chakra_petch_OFL.txt",

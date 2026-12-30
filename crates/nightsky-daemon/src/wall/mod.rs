@@ -183,6 +183,8 @@ pub enum Says {
     Failed { id: u64, why: String },
     /// A frame of the small preview `id`, as premultiplied BGRA.
     PreviewFrame { id: u64, pixels: Vec<u8>, width: u32, height: u32 },
+    /// Wallpaper Engine started or stopped, by itself.
+    Engine,
 }
 
 pub type Sink = Box<dyn Fn(Says) + Send>;
@@ -782,6 +784,20 @@ fn other_live() -> bool {
     crate::wallpaper::live::host_up() || crate::wallpaper::lively::running()
 }
 
+/// Whether Wallpaper Engine runs now.
+fn engine_runs() -> bool {
+    #[cfg(test)]
+    if let Some(told) = stand_in_test::engine() {
+        return told["running"] == true;
+    } else if tests::NO_ENGINE.load(Ordering::Relaxed) {
+        return false;
+    }
+    crate::wallpaper::engine::running()
+}
+
+/// How often the wall looks whether a Wallpaper Engine just started has drawn.
+const STARTED_POLL: Duration = Duration::from_millis(250);
+
 /// How often the wall looks for Lively while nothing happens; a change looks
 /// at once.
 const LIVELY_POLL: Duration = Duration::from_secs(10);
@@ -939,6 +955,9 @@ struct State {
     /// Lively, as last seen, and when to look again.
     lively: bool,
     lively_at: Instant,
+    /// Wallpaper Engine started while a still was up: it stays until the live
+    /// wallpaper has drawn.
+    engine_started: Option<live::Started>,
 }
 
 impl State {
@@ -2057,7 +2076,7 @@ impl State {
         // Without Wallpaper Engine's facts a screen it plays on can't be told.
         let facts = match &self.facts {
             Some(f) => f.clone(),
-            None if crate::wallpaper::engine::running() => {
+            None if engine_runs() => {
                 self.reconcile_due = true;
                 return;
             }
@@ -2073,10 +2092,18 @@ impl State {
         let mut wants = Vec::new();
         let all: Vec<Rect> = self.monitors.iter().map(|(_, r)| *r).collect();
         let fill = self.look.fill.unwrap_or(self.fill);
+        let plays = |s: &paper::Sheet| facts["running"].as_bool().unwrap_or(false) && engine.shown_on(&s.monitor).live();
+        let holds = self.hold_for_engine(&plays);
         for i in 0..self.paper.sheets.len() {
             let (monitor, rect) = (self.paper.sheets[i].monitor.clone(), self.paper.sheets[i].rect);
-            if facts["running"].as_bool().unwrap_or(false) && engine.shown_on(&monitor).live() {
-                self.paper.conceal(i, Shows::Clear);
+            if plays(&self.paper.sheets[i]) {
+                // A still on its way here would land over what plays.
+                if let Some((_, wants)) = &mut self.reconciling {
+                    wants.retain(|w| w.0 != i);
+                }
+                if !(holds && matches!(self.paper.sheets[i].shows, Shows::Still { .. })) {
+                    self.paper.conceal(i, Shows::Clear);
+                }
                 continue;
             }
             let current = nightsky_win::wallpaper::current_on(&monitor).map(|p| p.trim_end_matches('\0').to_string()).filter(|p| !p.is_empty() && std::path::Path::new(p).is_file());
@@ -2114,10 +2141,37 @@ impl State {
         self.paper_status();
     }
 
+    /// Whether the stills over a Wallpaper Engine that has just started stay
+    /// for now; if so, the wall looks again shortly.
+    fn hold_for_engine(&mut self, plays: &dyn Fn(&paper::Sheet) -> bool) -> bool {
+        let now = self.now();
+        let Some(started) = &mut self.engine_started else { return false };
+        let mut covered = self.paper.sheets.iter().filter(|s| plays(s) && matches!(s.shows, Shows::Still { .. })).peekable();
+        let waits = covered.peek().is_some()
+            && !started.drawn(
+                covered.all(|s| {
+                    let (x, y, w, h) = s.at();
+                    we::plays_at((x + w / 2, y + h / 2))
+                }),
+                now,
+            );
+        if waits {
+            self.reconcile_due = true;
+            self.poll_at = Instant::now() + STARTED_POLL;
+        } else {
+            self.engine_started = None;
+        }
+        waits
+    }
+
     /// What Windows shows came back decoded: each sheet shows it.
     fn reconciled(&mut self, id: u64, opened: Vec<work::Opened>) {
-        let Some((rid, wants)) = self.reconciling.take() else { return };
-        if rid != id || self.machine.busy() || self.preview.is_some() {
+        // Asked for again since: the newer one is on its way.
+        if self.reconciling.as_ref().is_none_or(|(asked, _)| *asked != id) {
+            return;
+        }
+        let Some((_, wants)) = self.reconciling.take() else { return };
+        if self.machine.busy() || self.preview.is_some() {
             self.reconcile_due = true;
             return;
         }
@@ -2157,6 +2211,13 @@ impl State {
         if other != self.other_live {
             self.other_live = other;
             self.reconcile_due = true;
+        }
+        // Wallpaper Engine writes nothing when it starts or stops, and at
+        // sign-in it often starts after us: what it plays is read again, or
+        // our still would lie over it. (While it runs this is one look at
+        // one process.)
+        if self.facts.as_ref().is_some_and(|f| f["running"].as_bool().unwrap_or(false) != engine_runs()) {
+            self.read_facts();
         }
         let layout = displays();
         if layout != self.layout {
@@ -2445,6 +2506,9 @@ impl State {
                 #[cfg(test)]
                 let facts = {
                     let mut facts = facts;
+                    if let Some(told) = stand_in_test::engine() {
+                        facts = told;
+                    }
                     if tests::NO_ENGINE.load(Ordering::Relaxed) {
                         // A live test never touches your Wallpaper Engine: as if it didn't run.
                         facts["running"] = Value::Bool(false);
@@ -2456,7 +2520,14 @@ impl State {
                     let now = self.now();
                     live::read_again(&mut self.asked, &live::Facts::from_json(&facts), now);
                     let changed = self.facts.as_ref().is_none_or(|f| f["screens"] != facts["screens"] || f["running"] != facts["running"]);
+                    let turned = self.facts.as_ref().is_some_and(|f| f["running"] != facts["running"]);
                     self.facts = Some(facts.clone());
+                    if turned {
+                        let runs = facts["running"] == true;
+                        crate::log::info(format!("wallpaper: Wallpaper Engine {}", if runs { "started" } else { "stopped" }));
+                        self.engine_started = runs.then(|| live::Started::new(now));
+                        (self.says)(Says::Engine);
+                    }
                     if changed || self.reconcile_due {
                         self.reconcile_due = true;
                         self.reconcile();
@@ -2822,6 +2893,7 @@ fn run(orders: Receiver<Order>, look: Look, says: Sink, thread: Arc<AtomicU32>, 
         other_live: other_live(),
         lively: crate::wallpaper::lively::running(),
         lively_at: Instant::now() + LIVELY_POLL,
+        engine_started: None,
     };
     // What the first change needs, read now rather than at the press; the
     // paper's windows are asked for (hidden until drawn) and show Windows'

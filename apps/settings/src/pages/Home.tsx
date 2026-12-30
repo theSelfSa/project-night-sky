@@ -39,7 +39,6 @@ const REST: [string, string, string][] = [
   ['Lock screen', 'lock.on', 'lock'],
   ["When you're away", 'desk.idle', 'lock/away'],
   ['Window effects', 'builtin.effects', 'windows/effects'],
-  ['Glass', 'glass.on', 'windows/glass'],
   ['Quick Look', 'quick_look.on', 'start/files'],
   ['Mouse buttons', 'controls.mouse', 'keys'],
   ['Windows key', 'start.win_key', 'keys/windows'],

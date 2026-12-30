@@ -1,11 +1,9 @@
 //! Mods' side of the app: what their functions read, what they ask the UI
-//! thread to do (`mod_window`, `mod_glass`), and the event sources that run
+//! thread to do (`mod_window`), and the event sources that run
 //! only while a mod listens (`mods_listen`): window moves and the network.
 
-use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-use nightsky_engine::glass::{GlassRule, GlassSettings};
 use serde_json::Value;
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
@@ -22,8 +20,6 @@ pub(super) struct ModSide {
     /// Every top-level window's moves, only while a mod listens for `window_moved`.
     moves: Option<HWINEVENTHOOK>,
     network: Option<nightsky_win::network::Watch>,
-    /// Glass looks mods asked for: mod, then app, then the rule.
-    pub(super) glass: BTreeMap<String, BTreeMap<String, GlassRule>>,
 }
 
 /// The desktops' ids in order, kept by `on_desktops` for `nightsky.windows.list()`.
@@ -185,79 +181,5 @@ impl App {
             _ => return,
         }
         log::info(format!("{kind}: window {what}"));
-    }
-
-    /// A mod's `nightsky.glass.*`: kept per mod, and Glass told what its rules
-    /// and theirs come to.
-    pub(super) fn mod_glass(&mut self, kind: &str, message: &Value) {
-        let id = kind.trim_start_matches("mod:").to_string();
-        let app = message.get("app").and_then(Value::as_str).unwrap_or_default().to_string();
-        match message.get("do").and_then(Value::as_str).unwrap_or_default() {
-            "backdrop" => {
-                let Ok(mut rule) = serde_json::from_value::<GlassRule>(message.get("rule").cloned().unwrap_or(Value::Null)) else { return };
-                rule.on = Some(true);
-                self.modding.glass.entry(id).or_default().insert(app, rule);
-            }
-            // The inside layer is the user's switch, per app, with every recipe
-            // together: one a mod asks for is on when that switch is.
-            "recipe" => {
-                log::info(format!("{kind}: inside-layer recipe for {app}"));
-                return;
-            }
-            "clear" => {
-                if let Some(apps) = self.modding.glass.get_mut(&id) {
-                    apps.remove(&app);
-                }
-            }
-            "clear_all" => {
-                self.modding.glass.remove(&id);
-            }
-            _ => return,
-        }
-        self.glass.update(self.glass_settings());
-    }
-
-    /// Glass's settings with what mods asked for: only for apps the user has
-    /// no rule of their own for and doesn't skip, and only while Glass is on.
-    pub(super) fn glass_settings(&self) -> GlassSettings {
-        with_mods(&self.engine.config().glass, &self.modding.glass)
-    }
-}
-
-pub(super) fn with_mods(user: &GlassSettings, mods: &BTreeMap<String, BTreeMap<String, GlassRule>>) -> GlassSettings {
-    let mut g = user.clone();
-    if !g.on {
-        return g;
-    }
-    for apps in mods.values() {
-        for (app, rule) in apps {
-            let taken = g.apps.keys().any(|a| a.eq_ignore_ascii_case(app) || a.eq_ignore_ascii_case(app.trim_end_matches(".exe")));
-            let skipped = g.skip.iter().any(|s| s.eq_ignore_ascii_case(app) || s.eq_ignore_ascii_case(app.trim_end_matches(".exe")));
-            if !taken && !skipped {
-                g.apps.insert(app.clone(), rule.clone());
-            }
-        }
-    }
-    g
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_mods_glass_never_overrides_the_user() {
-        let mut user = GlassSettings { on: true, ..Default::default() };
-        user.apps.insert("notepad".into(), GlassRule { backdrop: Some("mica".into()), ..Default::default() });
-        user.skip.push("calc.exe".into());
-        let mut mods = BTreeMap::new();
-        let acrylic = GlassRule { on: Some(true), backdrop: Some("acrylic".into()), ..Default::default() };
-        mods.insert("tinter".to_string(), BTreeMap::from([("notepad.exe".to_string(), acrylic.clone()), ("calc.exe".to_string(), acrylic.clone()), ("mspaint.exe".to_string(), acrylic.clone())]));
-        let g = with_mods(&user, &mods);
-        assert_eq!(g.apps["notepad"].backdrop.as_deref(), Some("mica"), "the user's own rule stands");
-        assert!(!g.apps.contains_key("calc.exe"), "skipped stays skipped");
-        assert_eq!(g.apps["mspaint.exe"], acrylic);
-        user.on = false;
-        assert!(with_mods(&user, &mods).apps.len() == 1, "Glass off: nothing from mods");
     }
 }

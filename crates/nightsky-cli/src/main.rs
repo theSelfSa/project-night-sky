@@ -45,6 +45,8 @@ Project Night Sky
 Setup
   setup                make the task that starts Project Night Sky (the installer runs this)
   setup remove         undo setup
+  close                close Project Night Sky, however stuck, and give Windows its own
+                       taskbar, Start and Alt+Tab back
   restore              bring back the taskbar if a forced stop left it hidden
   keys install         keep Alt+Tab and the volume keys Project Night Sky's own over administrator
                        windows (asks for admin rights once)
@@ -164,6 +166,7 @@ fn main() -> ExitCode {
         ["setup"] => return setup::install(),
         ["setup", "remove"] => return setup::remove(),
         ["restore"] => return setup::restore(),
+        ["close"] => return setup::close(),
         ["setup", "forget"] => {
             nightsky_win::credential::delete(nightsky_win::credential::OBS);
             Ok(())

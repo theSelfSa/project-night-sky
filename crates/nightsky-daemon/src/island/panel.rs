@@ -2611,7 +2611,7 @@ impl Panel {
         let y = well.top + 44.0;
         let warned = self.warned;
         let (pause_icon, pause) = if menu.paused { ("play", "Resume Project Night Sky") } else { ("pause", "Pause Project Night Sky") };
-        let quit = if warned.is_some() { "Dial will drop. Click again." } else { "Quit Project Night Sky" };
+        let quit = if warned.is_some() { "Dial will drop. Click again." } else { "Close Project Night Sky" };
         let lines = [
             ("dial", "Project Night Sky settings", "", Hit::Do(DockCommand::NightSky("settings"))),
             (pause_icon, pause, "", Hit::Do(DockCommand::NightSky("pause"))),

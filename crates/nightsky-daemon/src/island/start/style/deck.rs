@@ -2125,16 +2125,22 @@ pub(crate) fn face(g: &Gfx, m: &Module, landed: Option<&ID2D1Bitmap1>, focus: bo
     let tk = g.theme.clone();
     let Some(shape) = g.polygon(&m.layout_outline()) else { return };
     let r = m.layout();
-    // Opaque (no see-through panels): no desktop, black or white, takes its
-    // words under their floor, and nothing behind it shows through.
-    g.fill(&shape, tk.screen, 1.0);
+    // As solid as the theme's glass is: no desktop, black or white, takes its
+    // words under their floor.
+    g.fill(&shape, tk.screen, tk.face());
+    let light = if tk.glass.is_some() { 0.5 } else { 1.0 };
     g.push_shape(&shape);
     match m.material {
         Material::Console => {
-            g.fill_round(rect(r.x, r.y, r.w, HEAD), 0.0, tk.bezel_lit, 0.6);
+            g.fill_round(rect(r.x, r.y, r.w, HEAD), 0.0, tk.bezel_lit, 0.6 * light);
             g.line((r.x, r.y + HEAD - 0.5), (r.right(), r.y + HEAD - 0.5), tk.line, 1.0, 1.0);
         }
-        Material::Frost => g.fill_round(d2d(r), 0.0, tk.bezel_lit, 0.18),
+        Material::Frost => g.fill_round(d2d(r), 0.0, tk.bezel_lit, 0.18 * light),
+        // The gears stand behind the main screen's foot, and its keys on it.
+        _ if tk.glass.is_some() => {
+            let (top, foot) = (r.bottom() - 64.0, r.bottom());
+            g.fill_linear(rect(r.x, top, r.w, foot - top), (r.x, top), (r.x, foot), &[(0.0, tk.screen, 0.0), (0.3, tk.screen, 0.85), (1.0, tk.screen, 0.92)]);
+        }
         _ => {}
     }
     g.pop_shape();

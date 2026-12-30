@@ -55,10 +55,6 @@ const SAID: Record<string, () => string> = {
   'windows/alt-tab': () => (lastStatus()?.switcher?.held_off ? "Windhawk's is in charge" : get('switcher.desktops') === 'all' ? 'Every desktop' : 'This desktop'),
   'windows/snapping': () => (get('motion.snap') > 0 ? `Snaps within ${get('motion.snap')} pixels` : 'Off'),
   'windows/effects': () => (get('builtin.effects') ? some([get('motion.minimize') !== 'off' && `Minimise ${low(word('motion.minimize'))}`, get('motion.close') !== 'off' && `close ${low(word('motion.close'))}`], 'Some on') : 'Off'),
-  'windows/glass': () => {
-    const n = Object.keys(model().glass?.apps ?? {}).length
-    return !get('glass.on') ? 'Off' : n ? `${many(n, 'app')} with their own` : get('glass.default.on') ? 'Every app' : 'No apps yet'
-  },
   'windows/desktops': () => (get('island.dock_desktops') === 'all' ? 'The dock shows every desktop' : "The dock shows this desktop's windows"),
   'keys/windows': () => {
     const all = settingsOn('keys/windows').filter((s) => s.kind === 'toggle')

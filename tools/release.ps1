@@ -32,10 +32,6 @@ function Build-Programs {
     Run 'Lock screen' { cargo build --release -p nightsky-lock }
     # Loaded into explorer: its panics unwind to a catch, so its own profile.
     Run 'Shell' { cargo build --profile shell -p nightsky-shell }
-    # Loaded into the apps you pick for Glass; the same profile, and nightskyd
-    # carries its hash and loads no other.
-    Run 'Glass' { cargo build --profile shell -p nightsky-glass-hook }
-    $env:NIGHTSKY_GLASS_SHA256 = (Get-FileHash target\shell\nightsky_glass_hook.dll -Algorithm SHA256).Hash.ToLowerInvariant()
     $env:NIGHTSKY_KEYS_SHA256 = (Get-FileHash target\release\nightsky-keys.exe -Algorithm SHA256).Hash.ToLowerInvariant()
     $env:NIGHTSKY_LOCK_SHA256 = (Get-FileHash target\release\nightsky-lock.exe -Algorithm SHA256).Hash.ToLowerInvariant()
     Run 'Programs' { cargo build --release -p nightsky-daemon -p nightsky-cli -p nightsky-live -p nightsky-index -p nightsky-look -p nightsky-menu -p nightsky-files }

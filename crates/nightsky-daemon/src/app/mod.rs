@@ -20,9 +20,9 @@ use windows::Win32::System::Threading::ExitProcess;
 use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DispatchMessageW, EVENT_SYSTEM_FOREGROUND,
-    GetForegroundWindow, GetMessageW, KillTimer, MSG, PBT_APMSUSPEND, PostMessageW, PostQuitMessage,
+    DestroyWindow, GetForegroundWindow, GetMessageW, KillTimer, MSG, PBT_APMSUSPEND, PostMessageW, PostQuitMessage,
     RegisterClassW, RegisterWindowMessageW, SetTimer, TranslateMessage, WINDOW_EX_STYLE, WINEVENT_OUTOFCONTEXT,
-    WINEVENT_SKIPOWNPROCESS, WM_APP, WM_CONTEXTMENU, WM_DESTROY, WM_ENDSESSION, WM_LBUTTONUP, WM_POWERBROADCAST,
+    WINEVENT_SKIPOWNPROCESS, WM_APP, WM_CLOSE, WM_CONTEXTMENU, WM_DESTROY, WM_ENDSESSION, WM_LBUTTONUP, WM_POWERBROADCAST,
     SPI_SETCLIENTAREAANIMATION, SPI_SETDESKWALLPAPER, WM_DISPLAYCHANGE, WM_RBUTTONUP, WM_SETTINGCHANGE, WM_TIMECHANGE, WM_TIMER, WNDCLASSW, WS_OVERLAPPED,
 };
 use windows::core::{Result, w};
@@ -242,6 +242,8 @@ const LATER_MS: u32 = 15;
 /// Stopping normally takes a moment. Past this something is stuck, most likely
 /// a write to the dial, and the old process mustn't sit on the instance mutex:
 /// every later start would see it and quietly end.
+/// Closed to have Windows' own back ([`crate::landing::FOR_GOOD`]).
+static FOR_GOOD: AtomicBool = AtomicBool::new(false);
 const STOP_LIMIT: Duration = Duration::from_secs(3);
 
 static WINDOW: AtomicIsize = AtomicIsize::new(0);
@@ -670,8 +672,8 @@ struct App {
     /// The picker's This wallpaper page asked to edit the widgets on this
     /// picture: the editor opens once it shows (until then).
     desk_edit_on: Option<(String, std::time::Instant)>,
-    /// Glass: other apps' windows see-through (`[glass]`).
-    glass: crate::glass::Glass,
+    /// Windows let things be see-through when last asked.
+    see_through: bool,
     actions: ActionState,
     window_tools: window_tools::WindowTools,
     signals: Arc<Signals>,
@@ -774,6 +776,8 @@ pub fn run() -> Result<()> {
             None,
         )?;
         WINDOW.store(hwnd.0 as isize, Ordering::Release);
+        // Before anything of Windows' is put away.
+        crate::landing::post_guard(hwnd.0 as isize);
         TASKBAR_CREATED.store(RegisterWindowMessageW(w!("TaskbarCreated")), Ordering::Release);
         SHELL_HOOK.store(RegisterWindowMessageW(w!("SHELLHOOK")), Ordering::Release);
         let _ = windows::Win32::UI::WindowsAndMessaging::RegisterShellHookWindow(hwnd);
@@ -808,12 +812,6 @@ pub fn run() -> Result<()> {
         steps.done("desktop", Instant::now());
         // What an earlier version's depth model left, off this thread.
         let _ = std::thread::Builder::new().name("nightsky-cutout-tidy".into()).spawn(crate::desk::cutout::tidy);
-        let telling = island.clone();
-        let glass = crate::glass::Glass::start(
-            config.glass.clone(),
-            std::sync::Arc::new(move |icon: &str, title: &str, text: &str| telling.show(Show::Notice { icon: icon.into(), title: title.into(), text: text.into() })),
-        );
-        steps.done("glass", Instant::now());
         let audio = Audio::new().map_err(|e| log::warn(format!("audio control unavailable: {e}"))).ok();
         steps.done("sound", Instant::now());
         let signals = Arc::new(Signals::default());
@@ -888,12 +886,12 @@ pub fn run() -> Result<()> {
             sound: Sound::new(audio, media, media_worker, watches.0, output_watch, audio_log),
             device,
             tray: Tray::new(hwnd),
+            see_through: nightsky_win::system::see_through(),
             island,
             fly,
             wall,
             desk_edit_on: None,
             desk,
-            glass,
             actions: ActionState::default(),
             window_tools: Default::default(),
             signals,
@@ -945,6 +943,10 @@ pub fn run() -> Result<()> {
         };
         app.engine.set_typing_memory(paths::load_typing());
         app.tray.add(&app.status());
+        if crate::landing::after_crash() {
+            log::info("started again after a crash");
+            app.island.show(Show::Notice { icon: "refresh".into(), title: "Project Night Sky is back".into(), text: "It stopped by itself · Help in Settings has a report".into() });
+        }
         if let Some(e) = &config_error {
             log::error(format!("nightsky.toml has an error, using the last copy that worked: {e}"));
             app.tray.notify("Project Night Sky: nightsky.toml has an error", &short(e), true);
@@ -1009,6 +1011,10 @@ pub fn run() -> Result<()> {
             DispatchMessageW(&msg);
         }
 
+        // You closed it, rather than an update.
+        if FOR_GOOD.load(Ordering::Acquire) {
+            crate::landing::let_go();
+        }
         // Explorer gets its Start back, exactly as it was.
         nightsky_win::shell_start::stop();
         limit_stopping();
@@ -1026,8 +1032,6 @@ pub fn run() -> Result<()> {
             nightsky_win::window_tools::restore_all();
             app.tray.remove();
             app.device.shut_down();
-            // Every window's own look back, and Project Night Sky's DLL out of every app.
-            app.glass.stop();
         }
         let _ = UnhookWinEvent(foreground_hook);
         if let Some(thread) = device_thread {
@@ -1350,6 +1354,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 } else {
                     ask(hwnd, Later::SessionGoesOn);
                 }
+            }
+            WM_CLOSE => {
+                FOR_GOOD.store(wparam.0 == crate::landing::FOR_GOOD, Ordering::Release);
+                let _ = DestroyWindow(hwnd);
             }
             WM_DESTROY => PostQuitMessage(0),
             _ if msg != 0 && msg == TASKBAR_CREATED.load(Ordering::Acquire) => ask(hwnd, Later::TaskbarCreated),

@@ -13,3 +13,6 @@ nightsky-protocol.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_ignored = "0.1"
 toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }
+
+[dev-dependencies]
+serde_json.workspace = true

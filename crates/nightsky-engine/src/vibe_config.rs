@@ -68,7 +68,7 @@ pub struct OwnLook {
     pub colour: Option<String>,
     pub colour_all: bool,
     pub layers: BTreeMap<String, String>,
-    pub glass: bool,
+    pub glass: Glass,
     /// "dark" or "light", for any theme; unset, as the rest is.
     pub mode: Option<String>,
     /// The font its words are in; unset, the theme's.
@@ -82,6 +82,57 @@ impl OwnLook {
     }
 }
 
+/// How much shows through frosted glass, and through clear, as the themes
+/// have it (`nightsky_theme::FROSTED` and `CLEAR`).
+pub const FROSTED: f32 = 0.55;
+pub const CLEAR: f32 = 0.88;
+
+/// How much of what's behind the dock, the panels and the rest shows through.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Glass {
+    /// As the theme has it.
+    #[default]
+    Theme,
+    /// `true`, from when only Graphite had it: clear there, nothing elsewhere.
+    Old,
+    /// 0 is solid, 1 as clear as it goes.
+    Amount(f32),
+}
+
+const WORDS: [(&str, f32); 3] = [("solid", 0.0), ("frosted", FROSTED), ("clear", CLEAR)];
+
+impl<'de> Deserialize<'de> for Glass {
+    fn deserialize<D: serde::Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Said {
+            Old(bool),
+            Amount(f64),
+            Word(String),
+            None(()),
+        }
+        Ok(match Said::deserialize(from)? {
+            Said::Old(true) => Self::Old,
+            Said::Old(false) | Said::None(()) => Self::Theme,
+            Said::Amount(v) => Self::Amount((v as f32).clamp(0.0, 1.0)),
+            Said::Word(w) => WORDS.iter().find(|(word, _)| w.trim() == *word).map_or(Self::Theme, |(_, see)| Self::Amount(*see)),
+        })
+    }
+}
+
+impl Serialize for Glass {
+    fn serialize<S: serde::Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+        match self {
+            Self::Theme => to.serialize_none(),
+            Self::Old => to.serialize_bool(true),
+            Self::Amount(see) => match WORDS.iter().find(|(_, v)| v == see) {
+                Some((word, _)) => to.serialize_str(word),
+                None => to.serialize_f64((f64::from(*see) * 100.0).round() / 100.0),
+            },
+        }
+    }
+}
+
 /// The minute of the day `text` ("07:30") says.
 pub fn minute_of_day(text: &str) -> Option<u16> {
     let (h, m) = text.trim().split_once(':')?;
@@ -90,12 +141,17 @@ pub fn minute_of_day(text: &str) -> Option<u16> {
 }
 
 impl Appearance {
-    /// The theme to draw: the chosen one, or the glass form of it you asked for.
+    /// The theme to draw.
     pub fn drawn(&self) -> &str {
-        match self.theme.as_str() {
-            "graphite" | "" if self.glass => "crystal",
-            "" => "graphite",
-            id => id,
+        if self.theme.is_empty() { "graphite" } else { &self.theme }
+    }
+
+    /// How much of what's behind shows through; none: as the theme has it.
+    pub fn see(&self) -> Option<f32> {
+        match self.glass {
+            Glass::Theme => None,
+            Glass::Amount(see) => Some(see),
+            Glass::Old => (self.drawn() == "graphite").then_some(CLEAR),
         }
     }
 
@@ -167,6 +223,20 @@ mod tests {
         let c = Config::parse("[appearance]\nfont = \"Outfit\"\nmode = \"dark\"\n[appearance.parts.menu]\ntheme = \"sortie\"\n").unwrap();
         assert_eq!((c.appearance.font(), c.look().of_part("menu").unwrap().0.font()), (Some("Outfit"), None));
         assert!(c.appearance.turns() && c.look().of_part("menu").unwrap().0.turns());
+    }
+
+    #[test]
+    fn glass_as_the_file_says_it_and_as_older_files_did() {
+        let of = |text: &str| Config::parse(&format!("[appearance]\n{text}\n")).unwrap().appearance;
+        assert_eq!((of("").see(), of("glass = false").see(), of("glass = \"nonsense\"").see()), (None, None, None));
+        assert_eq!((of("glass = \"solid\"").see(), of("glass = \"frosted\"").see(), of("glass = \"clear\"").see()), (Some(0.0), Some(FROSTED), Some(CLEAR)));
+        assert_eq!((of("glass = 0.7").see(), of("glass = 1").see(), of("glass = 7").see()), (Some(0.7), Some(1.0), Some(1.0)));
+        // Graphite's old switch: its clear glass, and nothing on another theme.
+        assert_eq!((of("glass = true").see(), of("theme = \"graphite\"\nglass = true").see(), of("theme = \"washi\"\nglass = true").see()), (Some(CLEAR), Some(CLEAR), None));
+        let part = of("glass = \"clear\"\n[appearance.parts.menu]\ntheme = \"sortie\"\nglass = \"solid\"");
+        assert_eq!(part.of_part("menu").unwrap().0.see(), Some(0.0));
+        let kept = |g: Glass| serde_json::to_value(g).unwrap();
+        assert_eq!([Glass::Theme, Glass::Old, Glass::Amount(0.0), Glass::Amount(CLEAR), Glass::Amount(0.7)].map(kept), [serde_json::json!(null), true.into(), "solid".into(), "clear".into(), 0.7.into()]);
     }
 
     #[test]

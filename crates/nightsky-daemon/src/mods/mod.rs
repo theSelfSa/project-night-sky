@@ -22,7 +22,7 @@ mod tests;
 
 use std::cell::{Cell, RefCell};
 use std::collections::hash_map::DefaultHasher;
-use std::collections::{BTreeSet, HashMap, VecDeque};
+use std::collections::{HashMap, VecDeque};
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -396,27 +396,13 @@ pub type Post = Box<dyn Fn(&str, Value) + Send + Sync>;
 /// Where what mods do goes.
 pub struct Outlets {
     /// A message for the app (`notify`, `chip`, `activity`, `run`,
-    /// `mod_window`, `mod_glass`, `mods_listen`), with the mod's id.
+    /// `mod_window`, `mods_listen`), with the mod's id.
     pub post: Post,
     /// An order for the overlay host.
     pub draw: Box<dyn Fn(overlay::Order) + Send + Sync>,
     pub reads: Reads,
     /// `%LOCALAPPDATA%\Project Night Sky\mods`: each mod's `store.json` is in a folder of its own here.
     pub store_root: PathBuf,
-}
-
-/// What a mod running needs to know of the rest of Project Night Sky's settings.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct Context {
-    pub glass_on: bool,
-    /// Apps with Glass's inside layer switched on by the user.
-    pub glass_inside: Vec<String>,
-}
-
-impl Context {
-    pub fn of(config: &Config) -> Self {
-        Self { glass_on: config.glass.on, glass_inside: config.glass.apps.iter().filter(|(_, r)| r.inside == Some(true)).map(|(app, _)| app.clone()).collect() }
-    }
 }
 
 /// A mod that should be running, read and checked.
@@ -441,7 +427,7 @@ impl Wanted {
 }
 
 enum Job {
-    Sync(Vec<Wanted>, Context),
+    Sync(Vec<Wanted>),
     Event(Event),
     /// "Start again" for a mod its strikes stopped, or one that couldn't start.
     Restart(String),
@@ -496,7 +482,7 @@ pub struct Mods {
     status: Arc<Mutex<Value>>,
     /// Hotkeys wanted: (mod, its field, the combination).
     hotkeys: Vec<(String, String, String)>,
-    last: Option<(Vec<Wanted>, Context)>,
+    last: Option<Vec<Wanted>>,
 }
 
 impl Mods {
@@ -516,9 +502,8 @@ impl Mods {
         if wanted.is_empty() && self.jobs.is_none() {
             return;
         }
-        let context = Context::of(config);
-        self.last = Some((wanted.clone(), context.clone()));
-        self.job(Job::Sync(wanted, context));
+        self.last = Some(wanted.clone());
+        self.job(Job::Sync(wanted));
     }
 
     /// Hands an event to the mods listening for it; nothing is sent when none is.
@@ -569,9 +554,9 @@ impl Mods {
             self.jobs = None;
             if !std::mem::replace(&mut self.restarted, true) && self.spawn() {
                 log::warn("mods: the worker started again");
-                if let Some((wanted, context)) = self.last.clone() {
+                if let Some(wanted) = self.last.clone() {
                     if let Some(tx) = &self.jobs {
-                        let _ = tx.send(Job::Sync(wanted, context));
+                        let _ = tx.send(Job::Sync(wanted));
                     }
                 }
             } else {
@@ -710,7 +695,6 @@ struct OverlayState {
 /// What a mod's functions share with the host.
 struct ModState {
     id: String,
-    manifest: Manifest,
     deadline: Cell<Instant>,
     /// The command coroutine running now: `nightsky.wait` may yield it.
     command: RefCell<Option<Thread>>,
@@ -722,9 +706,6 @@ struct ModState {
     overlays: RefCell<Vec<OverlayState>>,
     next_overlay: Cell<u32>,
     windows_pace: Cell<(Instant, u32)>,
-    /// Apps it asked Glass about, cleared when it stops.
-    glass: RefCell<BTreeSet<String>>,
-    context: RefCell<Context>,
     settings: RefCell<toml::Table>,
 }
 
@@ -873,17 +854,12 @@ impl Running {
         }
     }
 
-    /// Everything it holds outside its VM goes: timers, overlays, Glass
-    /// requests; its store is written.
+    /// Everything it holds outside its VM goes: timers and overlays; its store is written.
     fn let_go(&mut self, out: &Outlets) {
         self.st.timers.borrow_mut().clear();
         if !self.st.overlays.borrow().is_empty() {
             self.st.overlays.borrow_mut().clear();
             (out.draw)(overlay::Order::CloseAll { id: self.id().to_string() });
-        }
-        if !self.st.glass.borrow().is_empty() {
-            self.st.glass.borrow_mut().clear();
-            (out.post)(self.id(), json!({ "op": "mod_glass", "do": "clear_all" }));
         }
         self.st.store.borrow_mut().write();
     }
@@ -936,7 +912,6 @@ struct Host {
     /// Mods that couldn't start, kept for Start again: (what was wanted, why).
     failed: Vec<(Wanted, String)>,
     out: Arc<Outlets>,
-    context: Context,
     gate: Gate,
     sleeping: bool,
     locked: bool,
@@ -951,7 +926,7 @@ fn worker(jobs: Receiver<Job>, out: Arc<Outlets>, status: Arc<Mutex<Value>>, lis
     unsafe {
         let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED);
     }
-    let mut host = Host { running: Vec::new(), failed: Vec::new(), out, context: Context::default(), gate: Gate::default(), sleeping: false, locked: false, status, listening, known: HashMap::new() };
+    let mut host = Host { running: Vec::new(), failed: Vec::new(), out, gate: Gate::default(), sleeping: false, locked: false, status, listening, known: HashMap::new() };
     loop {
         let now = Instant::now();
         let first = match host.next_due() {
@@ -981,7 +956,7 @@ impl Host {
     fn job(&mut self, job: Job) {
         let now = Instant::now();
         match job {
-            Job::Sync(wanted, context) => self.sync(wanted, context),
+            Job::Sync(wanted) => self.sync(wanted),
             Job::Restart(id) => self.restart(&id),
             Job::Event(e) => {
                 match e {
@@ -1115,10 +1090,8 @@ impl Host {
     }
 
     /// Brings what runs in line with what's wanted.
-    fn sync(&mut self, wanted: Vec<Wanted>, context: Context) {
+    fn sync(&mut self, wanted: Vec<Wanted>) {
         let out = self.out.clone();
-        let context_changed = context != self.context;
-        self.context = context.clone();
         self.failed.retain(|(w, _)| wanted.iter().any(|x| x.manifest.id == w.manifest.id && x.stamp == w.stamp && x.granted == w.granted));
         // Off, or gone.
         let mut kept = Vec::new();
@@ -1139,9 +1112,6 @@ impl Host {
             if let Some(i) = at {
                 let r = &mut self.running[i];
                 if r.wanted.stamp == w.stamp && r.wanted.granted == w.granted {
-                    if context_changed {
-                        *r.st.context.borrow_mut() = context.clone();
-                    }
                     if r.wanted.settings != w.settings {
                         let changed: Vec<String> = w.settings.iter().filter(|(k, v)| r.wanted.settings.get(*k) != Some(v)).map(|(k, _)| k.clone()).collect();
                         r.wanted.settings = w.settings.clone();
@@ -1159,7 +1129,7 @@ impl Host {
 
     fn start(&mut self, w: Wanted) {
         let (id, name) = (w.manifest.id.clone(), w.manifest.name.clone());
-        match load(w.clone(), &self.out, &self.context) {
+        match load(w.clone(), &self.out) {
             Ok(r) => {
                 log::info(format!("mod {id} started"));
                 self.running.push(r);
@@ -1260,12 +1230,11 @@ fn where_in(traceback: &str) -> Option<String> {
 
 /// A fresh sandboxed VM with the `nightsky` table this mod's grants allow; runs
 /// `main.luau` and then the mod's `start`.
-fn load(w: Wanted, out: &Arc<Outlets>, context: &Context) -> Result<Running, String> {
+fn load(w: Wanted, out: &Arc<Outlets>) -> Result<Running, String> {
     let lua = Lua::new();
     let id = w.manifest.id.clone();
     let st = Rc::new(ModState {
         id: id.clone(),
-        manifest: w.manifest.clone(),
         deadline: Cell::new(Instant::now() + LOAD_BUDGET),
         command: RefCell::new(None),
         listens: Cell::new(0),
@@ -1275,8 +1244,6 @@ fn load(w: Wanted, out: &Arc<Outlets>, context: &Context) -> Result<Running, Str
         overlays: RefCell::new(Vec::new()),
         next_overlay: Cell::new(1),
         windows_pace: Cell::new((Instant::now(), 0)),
-        glass: RefCell::new(BTreeSet::new()),
-        context: RefCell::new(context.clone()),
         settings: RefCell::new(w.settings.clone()),
     });
     api::build(&lua, &w, &st, out).map_err(|e| e.to_string())?;

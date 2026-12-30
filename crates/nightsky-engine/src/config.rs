@@ -712,8 +712,9 @@ pub struct Appearance {
     /// Parts taken from other themes: colour, glass, shape, motion, type,
     /// pointer or effects, each a theme's id.
     pub layers: BTreeMap<String, String>,
-    /// Graphite as clear glass, so more of the screen shows through.
-    pub glass: bool,
+    /// How much of what's behind shows through everything: "solid", "frosted",
+    /// "clear" or an amount from 0 to 1; unset, as the theme has it.
+    pub glass: crate::vibe_config::Glass,
     /// Parts with a look of their own, which nothing above changes: "wheel",
     /// "dock", "island", "menu" (the right-click menu) or "start".
     pub parts: BTreeMap<String, crate::vibe_config::OwnLook>,
@@ -1972,8 +1973,6 @@ pub struct Config {
     pub panels: PanelsSettings,
     /// Project Night Sky's Alt+Tab: keys, which windows, the pointer, the background.
     pub switcher: SwitcherSettings,
-    /// See-through windows: `[glass]`.
-    pub glass: crate::glass::GlassSettings,
     pub launch: LaunchSettings,
     /// How wallpapers change and the picker looks.
     pub wallpaper: WallpaperSettings,
@@ -2038,6 +2037,8 @@ const FILE_VERSION: i64 = 1;
 const RETIRED: &[&str] = &[
     // The desktops' strip on the dock: desktops are on keys, the dial and the island now.
     "island.desktop_strip",
+    // See-through windows of other apps.
+    "glass",
 ];
 
 impl Config {

@@ -19,7 +19,7 @@ PowerShell:
 Open Settings. It says so and starts it. `nightsky start` does the same. If it stops again, open the log under
 Project Night Sky › Help › Log.
 
-If the taskbar is missing after a forced stop, run `nightsky restore`.
+If it stops by itself more than twice in ten minutes, it stays off and says so, and Windows' own desktop is back.
 
 ## You can't read anything
 
@@ -95,5 +95,23 @@ Only volume and media work then. Windows keeps other programs out of the lock sc
 
 ## Go back to Windows' own
 
-Turn off a part in Settings, and Windows' own is back. Quit Project Night Sky from the tray, and all of them are.
+Turn off a part in Settings, and Windows' own is back. To have all of Windows' own back, close Project Night Sky,
+in any of these ways:
+
+- Settings › Project Night Sky › Close it.
+- The dock: right-click Project Night Sky's icon, then Close Project Night Sky. Without the dock, it's the icon by
+  Windows' clock.
+- **Ctrl+Alt+Shift+Esc**, from anywhere. It works even when something is stuck, and over windows that run as
+  administrator.
+
+The taskbar, Start, Alt+Tab, the right-click menu, the pointers and, if they followed the theme, Windows' light and
+dark are as they were. Your settings stay. It starts again when you sign in, unless you turn off Start with Windows.
+The lock screen has a switch of its own, on its page.
+
+**If it crashes or freezes,** a small guard beside it does the same by itself, and then starts it again. A freeze
+takes about half a minute to be sure of; the keys above don't wait. After Task Manager's End task it stays off.
+
+**If the taskbar is still missing,** because the guard was ended too, open Project Night Sky from Start: that puts it
+back. `nightsky restore` does the same.
+
 [STORAGE.md](STORAGE.md#what-uninstalling-removes) says what uninstalling removes.

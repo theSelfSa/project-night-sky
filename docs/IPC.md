@@ -52,9 +52,8 @@ An unknown `op` is written to the log and otherwise ignored. Only these get a re
 | `{"op":"pause"}` / `{"op":"resume"}` | Hands the dial back to its stored shortcuts / takes it again (so does a double click on the paused dial's knob). |
 | `{"op":"reload"}` | Reads `nightsky.toml` again. |
 | `{"op":"reload_data"}` | Reads the dock's pins (`dock.json`) and what typing learned (`typing.json`) again, for after an import. Project Night Sky otherwise reads them only when it starts, and writes over them. Typing that's open closes. |
-| `{"op":"glass","do":"kill"}` | Glass's kill switch: Project Night Sky's DLL leaves every app and stays out. `"do":"revive"` lets it back in; `"do":"allow","app":"C:\…\app.exe"` allows an app the crash watch turned off again. |
 | `{"op":"autostart","on":true}` | Start with Windows on or off (the scheduled task's sign-in trigger; the per-user Run key on a build with no task). |
-| `{"op":"quit"}` | Stops Project Night Sky; it hands the dial back first. |
+| `{"op":"quit"}` | Stops Project Night Sky; it hands the dial back first. For an update: Windows' light and dark stay as they follow the theme. |
 
 ### Widgets
 
@@ -78,7 +77,7 @@ for a `{"type":"widgets","list":{…}}` whenever the list changes, whoever chang
 For checks: `nightsky widgets edit`, `nightsky widgets curtain`, `nightsky widgets reset`.
 
 The settings window itself may send only `status`, `pause`, `resume`, `edit_mode`, `autostart`,
-`theme_try`, `theme_try_end`, `look`, `reload_data`, `desktops`, `desktop`, `usage`, `usage_clear`, `glass`,
+`theme_try`, `theme_try_end`, `look`, `reload_data`, `desktops`, `desktop`, `usage`, `usage_clear`,
 `mods_status`, `mod_restart`, `wallpaper`, `widgets`, `cutout` and `lock`. The Rust side refuses
 anything else, so a page that went wrong can't start things on your PC.
 
@@ -112,10 +111,9 @@ These are listed so that the log makes sense. They can change at any time.
 | `{"op":"wheel_pointer","what":0,"far":0}` | Tests: what the wheel's window reports about the pointer. |
 | `{"op":"chip","label":"…","icon":"…","tone":"good"}` | A mod's `nightsky.chip`. |
 | `{"op":"mod_window","do":"minimize","id":42}` | A mod's `nightsky.windows` functions. |
-| `{"op":"mod_glass","do":"backdrop","app":"notepad.exe","rule":{}}` | A mod's `nightsky.glass` functions: `backdrop`, `recipe`, `clear` or `clear_all`. |
 | `{"op":"mods_listen","bits":0}` | The mods' thread: which events any mod listens to, so the rest cost nothing. |
 
-`chip`, `mod_window` and `mod_glass` are taken only from a mod (a client whose kind starts with
+`chip` and `mod_window` are taken only from a mod (a client whose kind starts with
 `mod:`), and `mods_listen` only from the mods' thread. See [MODS.md](MODS.md) for what a mod may do.
 
 ## Project Night Sky to client
@@ -167,13 +165,6 @@ In `status`:
   chosen: a file, `we:<id>` or a video), its `name` and whether it `has` a cutout; how many are
   `kept`, whether one is being kept or forgotten now (`working`), and how the `last` went (`what`,
   the `picture`'s name, an `error`).
-- `glass` says what Glass does to other apps' windows: `on`, `active` (on and held by nothing),
-  `held_by` (Windhawk's Translucent Windows while it's on), the `windows` it changed and
-  `applied` changes so far, per app its `rule`, `windows`, whether its `inside` layer is in, and
-  which values went back as the app's defaults (`restored_as_default`), because Windows can't read
-  them; under `inside`, whether an app `wanted` it, what `held` it, the `dll` it uses, the
-  `kill_key`, and the apps the crash watch `turned_off`. `errors` lists the latest things that
-  went wrong.
 
 ## Example (PowerShell)
 

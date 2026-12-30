@@ -2195,16 +2195,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6877bb514081ee2a7ff5ef9de3281f14a4dd4bceac4c09388074a6b5df8a139a"
 
 [[package]]
-name = "minhook"
-version = "0.9.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "455e088cb1600ffa5f1524c9702c9eeb0ba3604e0f4932efa165b99973272a8d"
-dependencies = [
- "cc",
- "tracing",
-]
-
-[[package]]
 name = "minisign-verify"
 version = "0.2.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2361,7 +2351,7 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "nightsky-cli"
-version = "1.1.0"
+version = "1.0.0"
 dependencies = [
  "nightsky-device",
  "nightsky-ipc",
@@ -2376,7 +2366,7 @@ dependencies = [
 
 [[package]]
 name = "nightsky-daemon"
-version = "1.1.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
  "miniz_oxide 0.8.9",
@@ -2384,7 +2374,6 @@ dependencies = [
  "naga",
  "nightsky-device",
  "nightsky-engine",
- "nightsky-glass",
  "nightsky-ipc",
  "nightsky-lock",
  "nightsky-lockart",
@@ -2407,7 +2396,7 @@ dependencies = [
 
 [[package]]
 name = "nightsky-device"
-version = "1.1.0"
+version = "1.0.0"
 dependencies = [
  "nightsky-protocol",
  "windows-sys 0.61.2",
@@ -2415,17 +2404,18 @@ dependencies = [
 
 [[package]]
 name = "nightsky-engine"
-version = "1.1.0"
+version = "1.0.0"
 dependencies = [
  "nightsky-protocol",
  "serde",
  "serde_ignored",
+ "serde_json",
  "toml 1.1.8+spec-1.1.0",
 ]
 
 [[package]]
 name = "nightsky-files"
-version = "1.1.0"
+version = "1.0.0"
 dependencies = [
  "nightsky-paint",
  "nightsky-win",
@@ -2437,25 +2427,8 @@ dependencies = [
 ]
 
 [[package]]
-name = "nightsky-glass"
-version = "1.1.0"
-dependencies = [
- "nightsky-engine",
- "nightsky-win",
- "sha2 0.11.0",
- "windows 0.62.2",
-]
-
-[[package]]
-name = "nightsky-glass-hook"
-version = "1.1.0"
-dependencies = [
- "minhook",
-]
-
-[[package]]
 name = "nightsky-index"
-version = "1.1.0"
+version = "1.0.0"
 dependencies = [
  "nightsky-search",
  "serde_json",
@@ -2465,7 +2438,7 @@ dependencies = [
 
 [[package]]
 name = "nightsky-ipc"
-version = "1.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2474,7 +2447,7 @@ dependencies = [
 
 [[package]]
 name = "nightsky-keys"
-version = "1.1.0"
+version = "1.0.0"
 dependencies = [
  "nightsky-win",
  "tauri-winres",
@@ -2482,7 +2455,7 @@ dependencies = [
 
 [[package]]
 name = "nightsky-live"
-version = "1.1.0"
+version = "1.0.0"
 dependencies = [
  "nightsky-ipc",
  "nightsky-win",
@@ -2495,7 +2468,7 @@ dependencies = [
 
 [[package]]
 name = "nightsky-lock"
-version = "1.1.0"
+version = "1.0.0"
 dependencies = [
  "nightsky-lockart",
  "nightsky-paint",
@@ -2506,7 +2479,7 @@ dependencies = [
 
 [[package]]
 name = "nightsky-lockart"
-version = "1.1.0"
+version = "1.0.0"
 dependencies = [
  "nightsky-paint",
  "png 0.18.1",
@@ -2516,7 +2489,7 @@ dependencies = [
 
 [[package]]
 name = "nightsky-look"
-version = "1.1.0"
+version = "1.0.0"
 dependencies = [
  "nightsky-paint",
  "nightsky-win",
@@ -2528,7 +2501,7 @@ dependencies = [
 
 [[package]]
 name = "nightsky-menu"
-version = "1.1.0"
+version = "1.0.0"
 dependencies = [
  "nightsky-ipc",
  "nightsky-win",
@@ -2539,7 +2512,7 @@ dependencies = [
 
 [[package]]
 name = "nightsky-paint"
-version = "1.1.0"
+version = "1.0.0"
 dependencies = [
  "serde_json",
  "windows 0.62.2",
@@ -2548,7 +2521,7 @@ dependencies = [
 
 [[package]]
 name = "nightsky-paperfx"
-version = "1.1.0"
+version = "1.0.0"
 dependencies = [
  "miniz_oxide 0.8.9",
  "naga",
@@ -2559,15 +2532,15 @@ dependencies = [
 
 [[package]]
 name = "nightsky-protocol"
-version = "1.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "nightsky-search"
-version = "1.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "nightsky-settings"
-version = "1.1.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.23.1",
  "miniz_oxide 0.8.9",
@@ -2588,11 +2561,11 @@ dependencies = [
 
 [[package]]
 name = "nightsky-shell"
-version = "1.1.0"
+version = "1.0.0"
 
 [[package]]
 name = "nightsky-theme"
-version = "1.1.0"
+version = "1.0.0"
 dependencies = [
  "miniz_oxide 0.8.9",
  "serde_json",
@@ -2600,7 +2573,7 @@ dependencies = [
 
 [[package]]
 name = "nightsky-widgets"
-version = "1.1.0"
+version = "1.0.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -2608,7 +2581,7 @@ dependencies = [
 
 [[package]]
 name = "nightsky-win"
-version = "1.1.0"
+version = "1.0.0"
 dependencies = [
  "nightsky-theme",
  "windows 0.62.2",
@@ -4723,7 +4696,6 @@ version = "0.1.44"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "63e71662fa4b2a2c3a26f570f037eb95bb1f85397f3cd8076caed2f026a6d100"
 dependencies = [
- "log",
  "pin-project-lite",
  "tracing-attributes",
  "tracing-core",

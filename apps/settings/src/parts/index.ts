@@ -17,13 +17,12 @@ const PARTS = new Map<string, Part>([
   ...from(() => import('./menu'), 'MenuStyle MenuHow'),
   ...from(() => import('./own'), 'OwnLook'),
   ...from(() => import('./widgets'), 'WidgetList EditWidgets WidgetGallery WidgetDesktops ArrangeWidgets WidgetStyle WidgetFonts'),
-  ...from(() => import('./glass'), 'GlassApps GlassInside GlassStop GlassKeys'),
   ...from(() => import('./keys'), 'BuiltIn Mappings OpenKey ItsKey AdminKeys SameAppKey'),
   ...from(() => import('./wheels'), 'Wheels RingApps SteamGames RingGames MostUsed'),
   ...from(() => import('./dial'), 'UseDial DialKeys Typing'),
   ...from(() => import('./apps'), 'AppList AppNote'),
   ...from(() => import('./mods'), 'ModList Windhawk'),
-  ...from(() => import('./system'), 'CheckAudio FullVolume SoundPack ObsPassword Govee CodingHook PowerShellHook Extensions Autostart Pause Version SettingsFile Licences Changes Backup StartOver OnlyInFile HelpList Report Log WelcomeAgain'),
+  ...from(() => import('./system'), 'CheckAudio FullVolume SoundPack ObsPassword Govee CodingHook PowerShellHook Extensions Autostart Pause Close Remove Version SettingsFile Licences Changes Backup StartOver OnlyInFile HelpList Report Log WelcomeAgain'),
 ])
 
 export const partOf = (name: string): Part => PARTS.get(name)!

@@ -178,6 +178,34 @@ pub fn read_again(asked: &mut Vec<Asked>, named: &Facts, now: f64) {
     asked.retain(|a| a.counts(&named.shown_on(&a.monitor), now));
 }
 
+/// How long after its window is there a Wallpaper Engine just started has
+/// surely drawn in it (a video takes the longest).
+pub const STARTED_DRAWS: f64 = 3.0;
+/// And how long it's waited for with no window seen.
+pub const STARTED_CAP: f64 = 10.0;
+
+/// Wallpaper Engine started while the paper showed a still, as it does at
+/// sign-in when Project Night Sky is up first. The still stays until the live
+/// wallpaper is drawn under it, so its black window is never seen.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Started {
+    since: f64,
+    window: Option<f64>,
+}
+
+impl Started {
+    pub fn new(now: f64) -> Self {
+        Self { since: now, window: None }
+    }
+
+    /// Whether the still may go, `window` being whether Wallpaper Engine has
+    /// one on every screen it plays on.
+    pub fn drawn(&mut self, window: bool, now: f64) -> bool {
+        self.window = if window { self.window.or(Some(now)) } else { None };
+        self.window.is_some_and(|at| now - at >= STARTED_DRAWS) || now - self.since >= STARTED_CAP
+    }
+}
+
 /// A Wallpaper Engine item a change goes to.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Target {
@@ -531,6 +559,18 @@ mod tests {
 
     fn both() -> Vec<String> {
         vec![A.into(), B.into()]
+    }
+
+    #[test]
+    fn a_still_goes_once_a_started_wallpaper_engine_has_drawn() {
+        let mut s = Started::new(100.0);
+        assert!(!s.drawn(false, 101.0), "no window yet");
+        assert!(!s.drawn(true, 102.0) && !s.drawn(true, 104.9), "its window is there, black at first");
+        assert!(s.drawn(true, 102.0 + STARTED_DRAWS));
+        let mut s = Started::new(100.0);
+        assert!(!s.drawn(true, 101.0) && !s.drawn(false, 103.0), "it took its window away again");
+        assert!(!s.drawn(true, 104.5), "so the wait starts again");
+        assert!(s.drawn(false, 100.0 + STARTED_CAP), "never longer than this, whatever it does");
     }
 
     #[test]

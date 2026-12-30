@@ -698,8 +698,7 @@ pub fn pump_beat() {
     let now = now_ms();
     PUMP.store(now, Ordering::Relaxed);
     let hwnd = HWND(TARGET.load(Ordering::Relaxed) as *mut _);
-    // SAFETY: our own window; a stale handle only fails.
-    let _ = unsafe { SetPropW(hwnd, PUMPING, Some(HANDLE(now as usize as *mut _))) };
+    crate::answers::note(hwnd.0 as isize, now);
 }
 
 unsafe extern "system" fn watch(code: i32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {

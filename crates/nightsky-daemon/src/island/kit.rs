@@ -305,13 +305,11 @@ pub(super) fn plate(d: &Draw, (slot, slots): (usize, usize), deg: f32, half: f32
     }
     let pts = plate_points(deg, inner, outer, half, 12.0);
     let shadow: Vec<(f32, f32)> = pts.iter().map(|p| (p.0 + 6.0 + ext * 4.0, p.1 + 8.0 + ext * 5.0)).collect();
-    if let Some(s) = g.polygon(&shadow) {
-        g.fill(&s, BLACK, 0.3 * pa);
-    }
+    g.shadow(&shadow, &pts, BLACK, 0.3 * pa);
     let Some(shape) = g.polygon(&pts) else { return };
     g.fill(&shape, if chosen { d.p.hot_shade } else { d.p.plate_shade }, if chosen { d.p.hot_opacity } else { d.p.plate_opacity } * pa);
     if let Some(lit) = g.polygon(&lit_part(&pts)) {
-        g.fill(&lit, if chosen { d.p.hot_lit } else { d.p.plate_lit }, d.p.plate_lit_mix * pa);
+        g.fill(&lit, if chosen { d.p.hot_lit } else { d.p.plate_lit }, if chosen { d.p.plate_lit_mix } else { d.p.plate_light() } * pa);
     }
     // A press's flash over it, as light (`impact`: how much is left).
     if impact > 0.0 {
@@ -529,12 +527,11 @@ pub(super) struct Surface {
     pub alpha: f32,
 }
 
-/// What `material` means here: glass is a lighter tint than frost, and with
-/// Windows' transparency effects off, anything blurred becomes solid.
+/// What `material` means here: with Windows' transparency effects off,
+/// anything blurred is solid.
 pub(super) fn surface(g: &Gfx, material: Material, tint: u32, strength: f32) -> Surface {
     match material {
-        Material::Glass if g.glassy() => Surface { blurred: true, tint, alpha: strength * nightsky_theme::GLASS },
-        Material::Frost if g.glassy() => Surface { blurred: true, tint, alpha: strength },
+        m if g.glassy() && g.theme.sees_through(m) => Surface { blurred: true, tint, alpha: strength },
         Material::Amoled => Surface { blurred: false, tint: BLACK, alpha: 0.97 },
         _ => Surface { blurred: false, tint, alpha: 0.97 },
     }

@@ -642,7 +642,11 @@ impl Gfx {
                 Err(e) => crate::log::warn(format!("theme fonts unavailable: {e}")),
             }
         }
-        self.theme = theme;
+        // Where nothing behind can be blurred after all, all of it is solid.
+        self.theme = if theme.glass.is_some() && !self.glassy() { Arc::new((*theme).clone().opaque()) } else { theme };
+        if let Some(glass) = &self.glass {
+            glass.dress(self.theme.glass);
+        }
     }
 
     fn bind(&mut self) -> Result<()> {
@@ -1132,6 +1136,30 @@ impl Gfx {
             sink.EndFigure(D2D1_FIGURE_END_CLOSED);
             sink.Close().ok()?;
             Some(Geometry(path.cast().ok()?))
+        }
+    }
+
+    /// The hard shadow `cast` of the body `by`: round the body only where the
+    /// body is glass, which would show it through.
+    pub fn shadow(&self, cast: &[(f32, f32)], by: &[(f32, f32)], rgb: u32, alpha: f32) {
+        use windows::Win32::Graphics::Direct2D::D2D1_COMBINE_MODE_EXCLUDE;
+        let Some(cast) = self.polygon(cast) else { return };
+        if self.theme.glass.is_none() {
+            return self.fill(&cast, rgb, alpha);
+        }
+        let Some(by) = self.polygon(by) else { return };
+        // SAFETY: a new path of the one outline without the other, closed before it's drawn.
+        let round = unsafe {
+            (|| -> Result<Geometry> {
+                let path = self.factory.CreatePathGeometry()?;
+                let sink = path.Open()?;
+                cast.0.CombineWithGeometry(&by.0, D2D1_COMBINE_MODE_EXCLUDE, None, 0.25, &sink)?;
+                sink.Close()?;
+                Ok(Geometry(path.cast()?))
+            })()
+        };
+        if let Ok(round) = round {
+            self.fill(&round, rgb, alpha);
         }
     }
 
@@ -1725,6 +1753,8 @@ pub struct Glass {
     deep: RefCell<[Deep; DEEP_PANES]>,
     /// The desktop shows through, blurred.
     pub blur: bool,
+    /// What the glass does to it; none: just that.
+    through: Cell<Option<nightsky_theme::Pane>>,
 }
 
 /// Blurred panes after pane 0 that a window of parts can have, one per tier
@@ -1775,11 +1805,6 @@ impl PaneState {
     }
 }
 
-/// Windows' "Transparency effects" switch (blur needs it).
-pub fn transparency_on() -> bool {
-    nightsky_win::registry::dword("Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", "EnableTransparency") != Some(0)
-}
-
 impl Glass {
     fn new(hwnd: HWND, swapchain: &IDXGISwapChain1, factory: ID2D1Factory1) -> Result<Self> {
         Self::build(hwnd, Some(swapchain), factory, None)
@@ -1828,7 +1853,7 @@ impl Glass {
             None => (None, None),
         };
 
-        let blur = transparency_on();
+        let blur = nightsky_win::system::see_through();
         if blur {
             use windows::core::BOOL;
             use windows::Win32::Graphics::Dwm::{DWMWA_USE_HOSTBACKDROPBRUSH, DwmSetWindowAttribute};
@@ -1878,7 +1903,7 @@ impl Glass {
             None => None,
         };
         target.SetRoot(&root)?;
-        Ok(Self { compositor, _target: target, _root: root, _content: content, layer, cut, over, factory, panes, wanted: RefCell::default(), told: RefCell::default(), outlined, deep: RefCell::default(), blur })
+        Ok(Self { compositor, _target: target, _root: root, _content: content, layer, cut, over, factory, panes, wanted: RefCell::default(), told: RefCell::default(), outlined, deep: RefCell::default(), blur, through: Cell::new(None) })
     }
 
     /// A new part on the sheet, `w` × `h` pixels, over every part before it.
@@ -1987,7 +2012,7 @@ impl Glass {
     /// The brush for a pane `extra` pixels more blurred than Windows' own
     /// backdrop (none: just that), or clear without transparency effects.
     fn backdrop(&self, extra: Option<f32>) -> Result<CompositionBrush> {
-        if self.blur { backdrop_brush(&self.compositor, extra) } else { self.compositor.CreateColorBrushWithColor(windows::UI::Color { A: 0, R: 0, G: 0, B: 0 })?.cast() }
+        if self.blur { backdrop_brush(&self.compositor, extra, self.through.get()) } else { self.compositor.CreateColorBrushWithColor(windows::UI::Color { A: 0, R: 0, G: 0, B: 0 })?.cast() }
     }
 
     /// A deep pane, over the other panes and under every part, `extra`
@@ -2002,6 +2027,27 @@ impl Glass {
         let last = &self.panes[PANES - 1].0;
         last.Parent()?.Children()?.InsertAbove(&visual, last)?;
         Ok((visual, shape))
+    }
+
+    /// What's blurred comes through as `pane` has it from now on.
+    pub fn dress(&self, pane: Option<nightsky_theme::Pane>) {
+        // Glass that's going is left as it is: it fades out.
+        if pane.is_none() || self.through.replace(pane) == pane || !self.blur {
+            return;
+        }
+        let made = (|| -> Result<()> {
+            let brush = self.backdrop(None)?;
+            self.panes.iter().try_for_each(|(p, _)| p.SetBrush(&brush))?;
+            for d in self.deep.borrow().iter() {
+                if let Some((p, _)) = &d.made {
+                    p.SetBrush(&self.backdrop(Some(d.told.extra))?)?;
+                }
+            }
+            Ok(())
+        })();
+        if let Err(e) = made {
+            crate::log::warn(format!("the glass can't take the theme's colours: {e}"));
+        }
     }
 
     /// Moves the whole sheet (physical pixels in the window): its top left at
@@ -2190,56 +2236,90 @@ fn put(parent: &ContainerVisual, visual: &Visual, below: Option<&Visual>) -> Res
     }
 }
 
-/// What's behind the window as Windows blurs it (the brush pane 0 has),
-/// with `extra` pixels more Gaussian blur over it when given.
-pub fn backdrop_brush(c: &Compositor, extra: Option<f32>) -> Result<CompositionBrush> {
-    use windows::Graphics::Effects::{IGraphicsEffect, IGraphicsEffectSource};
+/// What's behind the window as Windows blurs it (the brush pane 0 has), with
+/// `extra` pixels more Gaussian blur over it when given, through
+/// the theme's glass.
+pub fn backdrop_brush(c: &Compositor, extra: Option<f32>, pane: Option<nightsky_theme::Pane>) -> Result<CompositionBrush> {
+    use windows::Graphics::Effects::IGraphicsEffect;
     use windows::UI::Composition::CompositionEffectSourceParameter;
+    use windows::Win32::Graphics::Direct2D::{CLSID_D2D1ColorMatrix, CLSID_D2D1GammaTransfer, CLSID_D2D1GaussianBlur, D2D1_GAUSSIANBLUR_OPTIMIZATION_BALANCED, Common::{D2D1_ALPHA_MODE_PREMULTIPLIED, D2D1_BORDER_MODE_HARD}};
     let host = c.CreateHostBackdropBrush()?;
-    let Some(sigma) = extra.filter(|s| *s > 0.0) else { return host.cast() };
-    let source: IGraphicsEffectSource = CompositionEffectSourceParameter::Create(&HSTRING::from("backdrop"))?.cast()?;
-    let effect: IGraphicsEffect = Blur { sigma, source }.into();
-    let brush = c.CreateEffectFactory(&effect)?.CreateBrush()?;
+    let extra = extra.filter(|s| *s > 0.0);
+    if extra.is_none() && pane.is_none() {
+        return host.cast();
+    }
+    let mut source: windows::Graphics::Effects::IGraphicsEffectSource = CompositionEffectSourceParameter::Create(&HSTRING::from("backdrop"))?.cast()?;
+    let mut last: Option<IGraphicsEffect> = None;
+    let mut then = |id, props| -> Result<()> {
+        let effect: IGraphicsEffect = Effect { id, props, source: source.clone() }.into();
+        source = effect.cast()?;
+        last = Some(effect);
+        Ok(())
+    };
+    if let Some(sigma) = extra {
+        then(CLSID_D2D1GaussianBlur, vec![Prop::Number(sigma), Prop::Word(D2D1_GAUSSIANBLUR_OPTIMIZATION_BALANCED.0 as u32), Prop::Word(D2D1_BORDER_MODE_HARD.0 as u32)])?;
+    }
+    if let Some(p) = pane {
+        // Away from grey by `colour`: more of the channel, less of the brightness.
+        let (r, g, b) = (0.2126 * (1.0 - p.colour), 0.7152 * (1.0 - p.colour), 0.0722 * (1.0 - p.colour));
+        let k = p.colour;
+        #[rustfmt::skip]
+        let matrix = vec![r + k, r, r, 0.0, g, g + k, g, 0.0, b, b, b + k, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0];
+        then(CLSID_D2D1ColorMatrix, vec![Prop::Numbers(matrix), Prop::Word(D2D1_ALPHA_MODE_PREMULTIPLIED.0 as u32), Prop::Flag(true)])?;
+        let mut all: Vec<Prop> = (0..3).flat_map(|i| [Prop::Number(p.amount[i]), Prop::Number(p.bend), Prop::Number(p.floor[i]), Prop::Flag(false)]).collect();
+        all.extend([Prop::Number(1.0), Prop::Number(1.0), Prop::Number(0.0), Prop::Flag(true), Prop::Flag(true)]);
+        then(CLSID_D2D1GammaTransfer, all)?;
+    }
+    let brush = c.CreateEffectFactory(&last.expect("one of the two"))?.CreateBrush()?;
     brush.SetSourceParameter(&HSTRING::from("backdrop"), &host)?;
     brush.cast()
 }
 
-/// Direct2D's Gaussian blur as Windows' compositor takes an effect: `sigma`
-/// pixels over the source named "backdrop", with hard edges.
+/// One of an effect's settings, in Direct2D's own order.
+enum Prop {
+    Number(f32),
+    Numbers(Vec<f32>),
+    Word(u32),
+    Flag(bool),
+}
+
+/// One of Direct2D's effects as Windows' compositor takes it, over `source`.
 #[windows::core::implement(windows::Graphics::Effects::IGraphicsEffect, windows::Graphics::Effects::IGraphicsEffectSource, windows::Win32::System::WinRT::Graphics::Direct2D::IGraphicsEffectD2D1Interop)]
-struct Blur {
-    sigma: f32,
+struct Effect {
+    id: windows::core::GUID,
+    props: Vec<Prop>,
     source: windows::Graphics::Effects::IGraphicsEffectSource,
 }
 
-impl windows::Graphics::Effects::IGraphicsEffect_Impl for Blur_Impl {
+impl windows::Graphics::Effects::IGraphicsEffect_Impl for Effect_Impl {
     fn Name(&self) -> Result<HSTRING> {
-        Ok(HSTRING::from("blur"))
+        Ok(HSTRING::new())
     }
     fn SetName(&self, _name: &HSTRING) -> Result<()> {
         Ok(())
     }
 }
 
-impl windows::Graphics::Effects::IGraphicsEffectSource_Impl for Blur_Impl {}
+impl windows::Graphics::Effects::IGraphicsEffectSource_Impl for Effect_Impl {}
 
-impl windows::Win32::System::WinRT::Graphics::Direct2D::IGraphicsEffectD2D1Interop_Impl for Blur_Impl {
+impl windows::Win32::System::WinRT::Graphics::Direct2D::IGraphicsEffectD2D1Interop_Impl for Effect_Impl {
     fn GetEffectId(&self) -> Result<windows::core::GUID> {
-        Ok(windows::Win32::Graphics::Direct2D::CLSID_D2D1GaussianBlur)
+        Ok(self.id)
     }
     fn GetNamedPropertyMapping(&self, _name: &windows::core::PCWSTR, _index: *mut u32, _mapping: *mut windows::Win32::System::WinRT::Graphics::Direct2D::GRAPHICS_EFFECT_PROPERTY_MAPPING) -> Result<()> {
         Err(windows::Win32::Foundation::E_INVALIDARG.into())
     }
     fn GetPropertyCount(&self) -> Result<u32> {
-        Ok(3)
+        Ok(self.props.len() as u32)
     }
     fn GetProperty(&self, index: u32) -> Result<windows::Foundation::IPropertyValue> {
         use windows::Foundation::PropertyValue;
-        match index {
-            0 => PropertyValue::CreateSingle(self.sigma)?.cast(),
-            1 => PropertyValue::CreateUInt32(windows::Win32::Graphics::Direct2D::D2D1_GAUSSIANBLUR_OPTIMIZATION_BALANCED.0 as u32)?.cast(),
-            2 => PropertyValue::CreateUInt32(windows::Win32::Graphics::Direct2D::Common::D2D1_BORDER_MODE_HARD.0 as u32)?.cast(),
-            _ => Err(windows::Win32::Foundation::E_INVALIDARG.into()),
+        match self.props.get(index as usize) {
+            Some(Prop::Number(v)) => PropertyValue::CreateSingle(*v)?.cast(),
+            Some(Prop::Numbers(v)) => PropertyValue::CreateSingleArray(v)?.cast(),
+            Some(Prop::Word(v)) => PropertyValue::CreateUInt32(*v)?.cast(),
+            Some(Prop::Flag(v)) => PropertyValue::CreateBoolean(*v)?.cast(),
+            None => Err(windows::Win32::Foundation::E_INVALIDARG.into()),
         }
     }
     fn GetSource(&self, index: u32) -> Result<windows::Graphics::Effects::IGraphicsEffectSource> {

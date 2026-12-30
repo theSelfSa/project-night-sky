@@ -2,6 +2,7 @@
 // Rust side, fed by the built-in mapping (see the preview_model test).
 import { emit } from '@tauri-apps/api/event'
 import { mockIPC, mockWindows } from '@tauri-apps/api/mocks'
+import { seen } from './lookrules'
 
 // ?window=widgets is the widget editor's side panel.
 // ?theme=washi&light=1&dial=0&large=1&trouble=1&off=1&page=dock&welcome=1 look at it another way.
@@ -63,6 +64,8 @@ export async function install() {
     const mode = ['light', 'dark'].includes(look.mode) ? look.mode : look.mode === 'wallpaper' ? 'dark' : t?.modes.length === 1 ? t.modes[0] : windows
     const values = { ...(t?.[look.colour === 'wallpaper' && look.colour_all ? 'wall' : 'in'][mode] ?? model.appearance.values), ...(look.font ? { 'font-ui': look.font, 'font-display': look.font } : {}) }
     const one = look.colour?.startsWith('#') ? look.colour : look.colour === 'wallpaper' ? t?.wall[mode].signal : look.colour === 'windows' ? '#2F6FD8' : null
+    const see = seen(look)
+    if (see !== null) values['see-through'] = String(see)
     return { mode, values: one ? { ...values, signal: one, accent: one } : values }
   }
   // Made-up states: one mod running, one stopped by its errors.
@@ -74,6 +77,7 @@ export async function install() {
   model.controls.mine = {}
   model.changes = []
   model.mine = []
+  model.appearance.solid = has('solid')
   model.appearance.theme = asked.get('theme') ?? 'graphite'
   /** Each part's own look, as Rust would draw it: its theme, light or dark. */
   const drawOwn = () => {
@@ -81,7 +85,7 @@ export async function install() {
     const now = drawn(a)
     a.values = now.values
     a.own = Object.fromEntries(Object.entries(a.parts ?? {}).map(([part, own]: [string, any]) => [part, drawn({ ...own, mode: own.mode || now.mode }).values]))
-    a.keep = { theme: a.theme, colour: a.colour === 'wallpaper' ? '#4F7F5B' : a.colour ?? null, colour_all: !!a.colour_all, layers: a.layers ?? {}, glass: !!a.glass, mode: now.mode, font: a.font ?? null }
+    a.keep = { theme: a.theme, colour: a.colour === 'wallpaper' ? '#4F7F5B' : a.colour ?? null, colour_all: !!a.colour_all, layers: a.layers ?? {}, glass: a.glass ?? null, mode: now.mode, font: a.font ?? null }
   }
   // As someone matching the wallpaper has it, with one part kept apart.
   if (has('match')) Object.assign(model.appearance, { colour: 'wallpaper', colour_all: true, mode: 'wallpaper' })
@@ -96,12 +100,11 @@ export async function install() {
   if (!dial) model.controls.dial = false
   const status = {
     type: 'status', connected: dial, paused: false, profile: 'YouTube', context: 'Video', battery: dial ? 82 : null,
-    focus: { exe: 'zen.exe', title: 'YouTube', url: '' }, clients: ['settings'], autostart: true, version: '1.1.0', memory_kb: 4500,
+    focus: { exe: 'zen.exe', title: 'YouTube', url: '' }, clients: ['settings'], autostart: true, version: '1.0.0', memory_kb: 4500,
     shortcuts_taken: has('trouble') ? ['ctrl+alt+j'] : [], shortcuts_typing: [],
     // Stands in for Windhawk's mods holding pieces off.
     windhawk: has('trouble') ? { installed: true, on: ['alt-tab-flip-3d'], held: { switcher: ['alt-tab-flip-3d'] } } : { installed: false, on: [], held: {} },
     window_effects: { minimize: 'on', close: 'on', glide: true, snap: true, get held_by() { return model.motion?.mode === 'calm' ? ['calm motion'] : [] } },
-    glass: { on: false, windows: 0, errors: [], held_by: [], paused: false },
     desk: { on: true, widgets: ['clock'], editing: false },
     look: { trying_s: null, plain: false, dark: true, wallpaper: null, windows_mode: null, exports: {} },
   }
